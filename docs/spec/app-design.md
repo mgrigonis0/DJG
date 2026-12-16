@@ -1,6 +1,6 @@
 # DJ Graph: app design spec
 
-**Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026 (21:08).
+**Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026 (22:35).
 
 This records the app's functional design as Martynas described it in the project chat. It is meant to be safe and
 retraceable, so it keeps his own terms and does not merge, simplify or add functions he has not decided on.
@@ -93,6 +93,8 @@ What can influence the offerings:
    and whether the user has notes on that transition (19:20). **On-the-fly play gets recorded** (19:38) and **saved** (19:38).
    A saved play is not a separate thing that has to be turned into a graph: "there's no turning anything Into anything.
    Its saved, therefore on the workspace and a workspace Is a workspace" (20:58). So it can be edited like any graph.
+   Only the graph is saved, with no separate log of order or times: "maybe the graph alone for now. this looks like a
+   versioning or offspringing, or logging function" (22:35).
 3. **Play from a pre-made graph**: "play out of a pre-meditated graph" (19:20). Nothing is logged or saved separately
    for now: "since I played an existing set, there's no new save there seperately. maybe for now, nothing gets logged,
    It's just a followable graph" (21:08).
@@ -205,6 +207,8 @@ The app "will have to have history" to remember (19:38):
   later, for first versions, not essential ... these pimp-outs ... either doesn't come or comes way later, when the
   core Is solid" (19:38).
 - **Versioning** (undo, several versions of a graph or set): "probably, but not the current focus" (19:38).
+- **Logging plays** (what was played, in what order and when, kept apart from the graph): seen as "a versioning or
+  offspringing, or logging function" (22:35), so later. This covers plays from a pre-made graph too (21:08).
 - **Mapping tracks onto the energy curve by how long each actually plays**: "might need to come a bit later In the
   progression, these are pimp-my-ride sort of additions, we need a good core first. If we cement the first steps
   wrongly, might be troublesome to backtrack later" (20:08). The pre-drawn energy curve itself (3.4) is part of the idea.
@@ -256,6 +260,7 @@ The app "will have to have history" to remember (19:38):
 - **16 Dec 2026, 20:58**: tag ratings 1 to 5 and optional (7.2); plain track ratings (7.2.1); same track allowed on
   different branches but not played twice in a set (3.2); a saved play is a workspace graph like any other (4).
   Saved filter presets (5, 20:59). Playing from a pre-made graph logs nothing for now, and a graph doesn't remember
-  its filter preset for now (4, 21:08). Open items 15 to 17 added. Data model: [`data-model.md`](data-model.md).
+  its filter preset for now (4, 21:08). Open items 15 to 17 added.
+- **16 Dec 2026, 22:35**: on-the-fly play saves the graph alone; logging plays moved to later (4, 10). Data model: [`data-model.md`](data-model.md).
 - **16 Dec 2026**: first version, from the project chat discussion of 16 Dec 2026 (17:12 to 20:09 UTC), plus
   background from 10 and 11 Dec.

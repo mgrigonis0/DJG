@@ -1,7 +1,7 @@
 # DJ Graph: data model proposal
 
 **Status:** proposal for Martynas to review, 16 Dec 2026. Nothing here is built yet.
-Updated the same day (20:58 to 21:08) with his answers on tag ratings, track ratings, repeated tracks, recorded plays and filter presets.
+Updated the same day (20:58 to 22:35) with his answers on tag ratings, track ratings, repeated tracks, recorded plays and filter presets.
 
 This describes how the app would store its data: tracks and their analysis, A→B transitions, the user's own layer
 (ratings, notes, tags), workspace graphs (pre-set or recorded while playing), and history. It follows [`app-design.md`](app-design.md) (the spec) and
@@ -25,8 +25,7 @@ There are three layers, and they only point "downwards":
 ```
  ┌──────────────────────────────────────────────────────────────┐
  │ 3. WORKSPACE   Graphs: nodes + directed links, however made  │
- │                (built in advance or recorded while playing),  │
- │                plus a record of what was played, when         │
+ │                (built in advance or recorded while playing)   │
  └───────────────▲──────────────────────────────────────────────┘
                  │ every link between two tracks IS a transition
  ┌───────────────┴──────────────────────────────────────────────┐
@@ -328,35 +327,13 @@ saved is a graph from section 5, and it can be opened, branched and edited like 
   new is saved, for now** (21:08): "since I played an existing set, there's no new save there separately ... It's just
   a followable graph."
 
-For on-the-fly play there is one thing the graph alone stops showing once you edit it (for example add branches to it
-afterwards): *which route was actually played, in what order, and when*. So an on-the-fly play also keeps a small
-**play record** next to its graph. It's a log, not a second structure: it points at the graph's own nodes.
-⚑ F17 asks whether even this is wanted.
+**The graph is all that gets saved, for now** (22:35). There is no separate log of the order or times of what was
+played. Martynas sees that as part of a later versioning, "offspringing" or logging function (spec 10). Because every
+step of an on-the-fly play is a link in its graph, playing B after A still lands on the transition A→B (section 3), so
+rating or noting a transition while playing goes into the same global layer.
 
-**Play record** (one per on-the-fly play)
-
-| Field | What it is |
-|---|---|
-| record id | |
-| graph id | The graph it belongs to |
-| started at, ended at | |
-
-**Played step** (one per track played, in order)
-
-| Field | What it is |
-|---|---|
-| record id | |
-| position | 1, 2, 3, … |
-| node id | Which node of the graph was played |
-| track id | Kept too, so the record still makes sense if that node is later edited away |
-| at | When it was marked as played, if known ⚑ F13 |
-
-Each pair of consecutive steps follows a link, which is a transition A→B (section 3), so rating or noting a transition
-while playing lands in the same global layer. The "not twice in a set" rule from 5.1 applies here as well: a play
-record can't hold the same track twice.
-
-If logging plays from pre-made graphs is wanted later, the same play record can be attached to those graphs too,
-without changing anything else.
+If logging is added later, it can sit next to graphs as a separate list pointing at their nodes, without changing
+anything in this model.
 
 ---
 
@@ -364,7 +341,7 @@ without changing anything else.
 
 Spec 8 lists what the app must remember: ratings on transitions, notes, constructed graphs, on-the-fly plays.
 In this model that is simply everything in layers 2 and 3, stored permanently, with a "created at" and "updated at" on
-each record. Play records are history by nature.
+each record.
 
 What this does **not** include is a record of every change (who changed what rating when, undo, older versions of a
 graph). The spec puts versioning in "probably, but not the current focus" (spec 10). It can be added later as a
@@ -378,7 +355,7 @@ change log next to the current tables, without changing them. ⚑ F15
 
 | File | Holds | Why separate |
 |---|---|---|
-| `library.db` | Tracks, your layer (ratings, keys, transitions, notes, tags, filter presets), graphs and their play records | This is the irreplaceable part. It stays small (a few MB even with thousands of tracks), so backing it up or syncing it is easy. |
+| `library.db` | Tracks, your layer (ratings, keys, transitions, notes, tags, filter presets), graphs (including those recorded while playing) | This is the irreplaceable part. It stays small (a few MB even with thousands of tracks), so backing it up or syncing it is easy. |
 | `analysis.db` | Analysis results, including the bulky per-track blocks | Can always be rebuilt from the audio (about 1 to 2.6 hours per 1,000 tracks on the 2015 MacBook Pro). Larger: roughly 0.5–1 MB per track. |
 
 Why SQLite:
@@ -423,7 +400,7 @@ Rules that make swapping safe:
 4. **Two separate stores**, matching the two files: `LibraryStore` (your data, irreplaceable) and `AnalysisStore`
    (rebuildable). One can be replaced without touching the other.
 5. **One shared test suite** that any implementation must pass (create a transition, rate it, tag it, build a branching
-   graph, refuse a link that would play a track twice, record a play, re-analyse a track and check the ratings
+   graph, refuse a link that would play a track twice, record an on-the-fly play as a graph, re-analyse a track and check the ratings
    survive, …). A new store is "done" when the suite is
    green. This is what stops a restructure from silently breaking things.
 6. **The stored layout carries a version number**, and each store migrates its own data forward when the layout
@@ -456,10 +433,7 @@ LibraryStore
                 remove_link(from_node, to_node)
                 load_graph(id) -> nodes + links, ready to draw                    (5)
                 graphs_using_transition(from_track, to_track)
-  playing       start_play_record(graph_id) -> PlayRecord / end_play_record(record_id)    (6, on the fly only)
-                add_played_step(record_id, node_id, played_at?)
-                list_play_records(graph_id)
-                (on the fly = create_graph + add_node/add_link as you go + a play record)
+  (on-the-fly play needs no operations of its own: create_graph, then add_node + add_link as you go)   (6)
 
 AnalysisStore
                 save_analysis(track_id, versions, summary, key_candidates, detail)
@@ -495,9 +469,6 @@ erDiagram
     GRAPH ||--o{ LINK : "contains"
     NODE ||--o{ LINK : "from / to"
     LINK }o--|| TRANSITION : "is (looked up by A,B)"
-    GRAPH ||--o{ PLAY_RECORD : "played as"
-    PLAY_RECORD ||--o{ PLAYED_STEP : "in order"
-    NODE ||--o{ PLAYED_STEP : "route taken"
 ```
 
 (Analysis lives in `analysis.db`, everything else in `library.db`. The arrow from LINK to TRANSITION is a lookup by
@@ -523,11 +494,11 @@ These are things the spec doesn't settle. The model above leaves room for either
 | F10 | ~~Save filter settings?~~ **Answered 20:59:** yes, as saved filter-combination presets. | Done (4.4). |
 | F11 | Is the pre-drawn energy curve saved with a graph, or drawn per request? (spec 11.6) | Not stored yet; a graph can gain a curve field later. |
 | F12 | Does a single branch need to be saved or reused on its own, apart from its graph? | A branch is saved as part of its graph. |
-| F13 | How a play knows a track is being played (you mark it, or later from DJ software, spec 10). | Stores the time if known. |
+| F13 | How the app knows a track is being played during on-the-fly play (you add it, or later from DJ software, spec 10). | Nothing timed is stored; the graph grows as tracks are added. |
 | F14 | ~~Turn a recorded play into a graph?~~ **Answered 20:58:** nothing is turned into anything; a saved play is in the workspace like any graph. | Done (6). |
 | F15 | Does "history" also mean a log of changes (old ratings, edit history)? | Current values plus created/updated times only. |
 | F16 | ~~Can a graph loop back?~~ Settled by F9: a loop would play a track twice. | Refused (5.1). |
-| F17 | ~~Playing from a pre-made graph: where is it recorded?~~ **Answered 21:08:** nothing logged for now, it's just a followable graph. Still to confirm: should an on-the-fly play keep its small play record (order and times), so the played route stays visible after the graph is edited? | Kept for on-the-fly only (6). |
+| F17 | ~~Playing from a pre-made graph: where is it recorded?~~ **Answered 21:08:** nothing logged for now, it's just a followable graph. On-the-fly play: **the graph alone, for now** (22:35); logging belongs to later versioning. | No log (6). |
 | F18 | ~~Graph remembers its filter preset?~~ **Not for now** (21:08); you pick a preset when you open a graph. Could be added later. | Not stored. |
 
 ---
@@ -629,22 +600,6 @@ CREATE TABLE graph_link (
   to_node       INTEGER NOT NULL REFERENCES graph_node(id),
   PRIMARY KEY (from_node, to_node)
   -- "no track twice on one route" (5.1) is checked in code when a link is added
-);
-
-CREATE TABLE play_record (            -- spec 4, section 6; on-the-fly plays only, for now
-  id            INTEGER PRIMARY KEY,
-  graph_id      INTEGER NOT NULL REFERENCES graph(id),
-  started_at    TEXT NOT NULL,
-  ended_at      TEXT
-);
-CREATE TABLE played_step (
-  record_id     INTEGER NOT NULL REFERENCES play_record(id),
-  position      INTEGER NOT NULL,
-  node_id       INTEGER REFERENCES graph_node(id) ON DELETE SET NULL,
-  track_id      INTEGER NOT NULL REFERENCES track(id),
-  played_at     TEXT,                 -- F13
-  PRIMARY KEY (record_id, position),
-  UNIQUE (record_id, track_id)        -- not twice in a set, for now
 );
 
 -- analysis.db ------------------------------------------------------------
