@@ -1,0 +1,17 @@
+# Audio stays out of git (see README: "Test audio")
+*.mp3
+*.wav
+*.flac
+*.aiff
+*.m4a
+*.zip
+harmonic-meshing/audio/
+energy/test_tracks_fma/*
+!energy/test_tracks_fma/CREDITS_and_LICENSES.csv
+
+# Python / numba caches
+__pycache__/
+*.pyc
+*.nbi
+*.nbc
+.venv/

@@ -1,0 +1,62 @@
+# Fast analysis pipeline (key + energy), Dec 16 (second pass the same day)
+
+`djg_fast.py` runs the whole key pipeline (analyze.py -> beats.py -> beats_final.py -> beats_stable.py) and energy v3.1
+for each track in one pass, several tracks at a time. **Outputs are identical to the original scripts**: on 9 FMA test
+tracks every value matched exactly (raw.json 40,575 values, beats_stable.json 124,338, final data9.json 161,562, energy 10,332).
+
+Run:
+```
+python djg_fast.py OUT_DIR WORKERS track1.mp3 track2.mp3 ...
+cd OUT_DIR && python score.py 0 0 0 0 0.75 0.1 0.7 && python merge_stable.py   # unchanged, <1 s, paths pointed at OUT_DIR
+```
+Writes OUT_DIR/raw.json, beats_stable.json (same format as before), energy.json, timings.json.
+Set WORKERS to the number of physical cores, and at most (RAM in GB) / 2.
+
+## What changed (none of it changes results)
+1. **Decode once** instead of 6 times (5 key scripts + energy).
+2. **One STFT and one harmonic/percussive split** shared by every step. The split was computed 6 times; the margin-1 and margin-2
+   versions and energy's power-spectrogram version all come from the same two median filters.
+3. **Dead work removed.** beats.py's note bands (its R, a 252-bin CQT and a 2nd STFT) and beats_final.py's mid/high bands were
+   computed and then overwritten downstream; only the parts later scripts read are kept.
+4. **Exact median filter in numba** (`fastmed.py`): same output as scipy's, 8x faster (6.3 s -> 0.74 s on a 3-min track).
+5. **pYIN bass tracker 2x faster** (`fastpyin.py`): librosa's per-frame Python loop moved to numba, same arithmetic; f0 and voicing
+   bit-identical on test tracks (`pyintest.py`).
+6. **Parallel workers**, one per core.
+
+`energy_core.py` = energy.py v3.1 plus an `analyse_shared()` entry point that accepts the shared spectrogram; its CLI and `analyse()` are unchanged.
+
+## Second pass (all still bit-identical on the 9 test tracks)
+7. **Viterbi decoding in the pitch tracker 6-8x faster** (`fastviterbi.py`): the allowed pitch moves lie on ~190 diagonals of the
+   666x666 transition matrix, so each step runs diagonal by diagonal as a vectorised max/select over contiguous memory.
+   Same additions, same tie-breaking. It also keeps 2 rows of scores instead of all of them, and 16-bit back-pointers.
+8. **Median filter 2x faster again** (`fastmed2.py`): 32 columns at once, each keeping its window sorted with branch-free
+   delete/insert (`w'[i] = w[i] < old ? w[i] : w[i+1]`, then `w''[i] = max(w'[i-1], min(w'[i], new))`), which vectorises.
+9. **All three soft masks in one pass** (`fastmed.hpss_masks`): 10x faster than three librosa.util.softmask calls, same float32 maths.
+10. **Decoding 1.5x faster** (`load_mono`): librosa averaged the two channels through a slow strided path; (L+R)/2 in float32 is the same number.
+11. **np.add.at replaced** by plain row sums in the same order (it was 5% of the time).
+12. **Lower memory**: the complex spectrogram and masks are freed right after the three inverse STFTs, and the Viterbi changes
+    above. Peak per worker: 3-min track 1.0 -> 0.73 GB, 10-min track 2.4 -> 1.6 GB.
+
+Tried and not kept: caching CQT filter banks across tracks (no measurable gain; also showed why the output check matters, since
+librosa rescales those filters in place). Not tried because they change results: lower sample rate, float32 everywhere,
+a different MP3 decoder, sharing one tempogram between the energy tempo steps (they use different window lengths).
+The STFT and CQTs can't share FFTs: the CQT runs its own frame sizes per octave.
+
+## Speed (cloud container, Xeon 2.3 GHz)
+| | seconds of CPU per audio minute |
+|---|---|
+| Original scripts (measured end to end) | 18.4 |
+| First pass | 2.3 |
+| Second pass | 1.65 (11x faster than the original) |
+
+Remaining cost per audio minute: pitch tracker + note CQTs 0.57, beat tracking + chroma 0.47, energy 0.20, inverse STFTs 0.17,
+median filters + masks 0.14, decode 0.11.
+Parallel (18 tracks, 57 audio-min): 1 worker 95 s, 4 workers 32 s (3x), total memory 3.4 GB.
+
+## 1000 tracks on a 2015 MacBook Pro (6-min average; x2/3 for 4-min tracks)
+Assumes its cores are 1.3-2x slower than the container's.
+| | original scripts | now |
+|---|---|---|
+| 13" (2 cores) | 43-66 h (one at a time) | 1.7-2.6 h |
+| 15" (4 cores) | 43-66 h (one at a time) | 1-1.8 h |
+Memory: ~0.7-1.1 GB per worker for 3-6 min tracks, so 4 workers fit in 8 GB.

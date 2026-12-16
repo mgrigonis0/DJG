@@ -1,0 +1,8 @@
+# Versions the results were produced with (Dec 2026): librosa 1.1.0, numpy 2.5, scipy 1.18.
+librosa
+numpy
+scipy
+numba
+soundfile
+soxr
+pandas

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harmonic meshing mockup</title>
+<meta name="claude:search" content="A DJ tool mockup that scores, beat by beat and per register, how well the phrases of two tracks mesh harmonically, in a normal or strict mode, with phrases detected from changes in the music. Pick a playing and an incoming track, audition them beat-matched, then set a position in the playing track and read a red-to-green score strip above the incoming track's waveform, and audition any pair of phrases together. Dark mixer-style layout with two deck colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a club booth tool, calm and exact
+   IDEA: a two-deck mixer screen, with a harmony matrix between the decks
+   PICTURE: two waveforms, the incoming one crowned by a live red-green score strip
+   COLOUR and TYPE: plum-black booth, deck A blue, deck B lilac, red-amber-green only for scores; Archivo
+   LAYOUT: controls row, deck A, deck B with its score strip, transport, then details */
+:root{color-scheme:dark;--bg:#141119;--panel:#1d1924;--line:#2d2836;--ink:#ece8f2;--mute:#9a93a8;--a:#6f9dff;--b:#d29bff;--hi:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1280px;margin:0 auto;padding:20px max(3vw,14px) 40px}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.05;margin:0 0 4px;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 18px;max-width:72ch}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:14px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+select,button{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:42px;padding:0 12px}
+select:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+button{cursor:pointer}button:hover{border-color:#4a4256}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:var(--panel)}
+.seg button[aria-pressed=true]{background:#3a3346;color:var(--hi)}
+.deck{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin-bottom:10px}
+.dh{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:6px}
+.dh b{font-size:17px}.tag{font-size:12px;font-weight:800;color:#141119;border-radius:4px;padding:1px 6px}
+.meta{color:var(--mute);font-size:13px;white-space:nowrap}.meta strong{color:var(--ink);font-weight:600}
+.wv{position:relative;height:92px;cursor:pointer}.wb{height:122px}.wv canvas{position:absolute;inset:0;width:100%;height:100%}
+.main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:12px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.hm{position:relative;aspect-ratio:1/1;max-height:720px;width:100%}.hm canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.leg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:8px;flex-wrap:wrap}
+.ramp{height:10px;width:160px;border-radius:5px;background:linear-gradient(90deg,#d84a4a,#e2a23b 50%,#3fb86d)}
+.big{font-size:44px;font-weight:800;line-height:1}.row{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:6px 0;font-size:14px}
+.row span:first-child{color:var(--mute)}
+.chroma{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;align-items:end;height:70px;margin-top:8px}
+.chroma div{display:flex;gap:1px;align-items:end;height:100%}.chroma i{flex:1;border-radius:2px 2px 0 0;min-height:1px}
+.nl{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;font-size:11px;color:var(--mute);text-align:center}
+.nl .o{color:#ff8a7a;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.btns button{flex:1}
+.mix{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute)}
+input[type=range]{width:100%;accent-color:#bba8d6;min-height:30px}
+.note{font-size:12.5px;color:var(--mute);margin-top:8px}
+.top{margin-top:12px}.top button{display:flex;justify-content:space-between;width:100%;margin-top:6px;font-size:14px}
+details{margin-top:16px;color:var(--mute);font-size:14px;max-width:80ch}summary{cursor:pointer;color:var(--ink)}
+#status{font-size:13px;color:var(--mute);min-height:20px}
+.rate{display:flex;gap:6px}.rate button{min-height:40px;padding:0 10px;font-size:18px}.rate button[aria-pressed=true]{background:#3a3346;border-color:#bba8d6}
+.tl{display:flex;gap:1px;height:10px;margin-top:4px}.tl i{flex:1;border-radius:1px}
+small{font-size:11px;color:var(--mute)}
+.nudge{background:var(--panel2,#2a2533);color:inherit;border:1px solid #3a3346;border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer}
+</style></head><body><div class="wrap">
+<h1>Harmonic meshing</h1>
+<p class="sub">Every phrase of the playing track scored against every phrase of the incoming track, by music theory: interval dissonance between the two tracks and notes outside the playing key. Click anywhere in track A to set where you are; the strip above track B turns green or red phrase by phrase. Hover a B phrase for details, click it to hear it with A.</p>
+<div class="ctl">
+ <label class="f">Playing (A)<select id="sa"></select></label>
+ <button id="swap" aria-label="Swap tracks" title="Swap">⇄</button>
+ <label class="f">Incoming (B)<select id="sb"></select></label>
+ <label class="f">Phrases<span class="seg" id="len"><button data-l="auto">Detected</button><button data-l="auto4">Detected + 16 beats</button><button data-l="4">16 beats</button><button data-l="8">8 bars</button><button data-l="16">16 bars</button></span></label>
+ <label class="f">Scoring<span class="seg" id="mode"><button data-m="0">Normal</button><button data-m="3">Strict</button></span></label>
+ <label class="f">Model<span class="seg" id="mdl"><button data-v="2" title="Roughness of the mix compared with every other key relation (research-based)">New (research)</button><button data-v="1" title="The previous rule-based scorer">Old</button></span></label>
+ <label class="f" id="alf">Alignment<span class="seg" id="al"><button data-a="0" title="Average over every beat offset: however you drop or loop B">Any offset (average)</button><button data-a="1" title="Both phrases start together on their first downbeat">Phrase starts</button></span></label>
+</div>
+<div class="deck"><div class="dh" id="ha"></div><div class="wv"><canvas id="wa"></canvas></div><div class="note" id="apos"></div></div>
+<div class="deck"><div class="dh" id="hb"></div><div class="wv wb"><canvas id="wb"></canvas></div>
+ <div class="leg"><span>Clash</span><span class="ramp"></span><span>Meshes</span><span>· strip shows how each B phrase meshes with where you are in A · solid lines are detected phrase changes, dashed lines are 16-bar (or 16-beat) splits inside a phrase · striped: one side is drums only (no steady notes), harmonically safe</span></div></div>
+<div class="btns" style="max-width:640px"><button id="playA">▶ Play A</button><button id="play">▶ Play A + B</button><button id="stop">■ Stop</button></div>
+<div class="mix" style="max-width:640px"><span>A</span><input type="range" id="xf" min="0" max="1" step="0.01" value="0.5" aria-label="Crossfader"><span>B</span></div>
+<div class="mix" style="max-width:640px;margin-top:6px"><span style="white-space:nowrap">Nudge B</span><button id="nl" class="nudge" title="B earlier by 10 ms">◀ 10 ms</button><span id="nv" style="min-width:70px;text-align:center">0 ms</span><button id="nr" class="nudge" title="B later by 10 ms">10 ms ▶</button></div>
+<div id="status"></div>
+<div class="main">
+ <div class="card" id="det"><div id="info"></div></div>
+ <div class="card"><div class="note" style="margin-top:0">Best B phrases for the current A phrase</div><div class="top" id="best" style="margin-top:0"></div>
+  <div class="note" style="margin-top:14px">Your ratings: <span id="rc"></span>. They stay in this browser.</div><div class="btns"><button id="copyr">Copy ratings</button><button id="clearr">Clear</button></div><div class="note" id="rmsg"></div></div>
+</div>
+<details><summary>How the new score works</summary>
+<p>Music theory only: which intervals the two tracks form and which incoming notes are outside the playing phrase's key. Frequencies beating, low-end mud and tuning are not scored (tuning is shown for information).</p>
+<p><b>Intervals</b>: every note of A against every note of B, weighted by how loud each is, using interval dissonance that is the same in every register (from the overtones notes share): semitone, ♭9 and major 7th harshest, then whole tone and ♭7, then tritone; 3rds, 6ths, 4ths, 5ths and unisons smooth. Across registers the direction counts (a note a semitone above the bass is a ♭9). Bass notes count against the other track's mids and highs, but bass against bass is skipped, since two basslines never play together in a mix. The result is compared with the same two phrases with B transposed to each of the 12 keys, so a busy track isn't punished for being busy: above 50 is smoother than an average key relation, below 50 rougher.</p>
+<p><b>Common scale of the sum</b>: A's and B's notes are added together (each track weighted equally) and the common scale that fits the sum best is found (major, natural/harmonic/melodic minor, dorian, mixolydian, lydian, phrygian). Notes left outside every common scale, beyond what each track has outside on its own, lower the score; the details show the scale the two form together and which notes fall outside it.</p>
+<p><b>Key</b>: each phrase's likely keys are estimated from its notes (Krumhansl–Kessler key profiles, weighted over every key it could be in, so a phrase that never plays its 3rd isn't forced into one), and B's notes that don't fit A's keys lower the score (A's notes that don't fit B count half).</p>
+<p>Averaged over every beat offset, so it holds wherever you drop or loop B. <b>Strict</b> also weighs the roughest 2-bar overlaps. Notes that bend between two pitches count only a little. Phrases with few steady notes on one side (mostly drums) lean toward safe.</p></details>
+<details><summary>How the old score works</summary>
+<p>Beats and bars come from beat tracking on a constant-tempo grid. For every beat, the harmonic part of the full mix is turned into note energies in three registers: bass (C1–B2), mid (C3–B4) and high (C5 and up). The bass register is read with a pitch tracker: only frames with a clear, steady pitch count, and each track's kick pitch (one note that always sits on the start of the beat) is removed. Each register is scaled on its own, so quiet melodies and pads are not drowned out by the bass. In the mid and high registers a note only counts if its pitch sits within ±20 cents of a real note and holds for at least half a beat, so slides, vocal swoops, risers and FX sweeps are ignored. Energy a semitone from a clearly stronger note is treated as smear (detuned layers), not a second note. Each phrase of B is laid beat by beat against the A phrase, as it would sound beat-matched.</p>
+<p><b>Consonance</b> (half the score): the roughness that mixing adds, beyond what each track already has on its own (a track against itself adds none). In the same register, semitones are harshest, then tritones and whole tones; 3rds and 6ths are nearly free, and unisons, 4ths and 5ths are free. Across registers the direction matters: a ♭9 above a lower note is harsh, a major 7th is milder, a 9th mild. Any clash involving the bass counts 1.5×. A tritone between the 3rd and ♭7 of the current bass note (a dominant 7th) is mostly forgiven.</p>
+<p><b>Scale fit</b> (the other half): incoming notes that are foreign to the playing phrase are penalised; A's notes foreign to B count half. A note is foreign only if A doesn't play it and no scale that fits A's notes about as well as the best one contains it (major, natural, harmonic and melodic minor, dorian, mixolydian, lydian, phrygian). So a phrase that never plays its 3rd leaves both 3rds open instead of guessing one.</p>
+<p><b>Tuning</b>: each track's offset from A = 440 Hz is measured. A gap over about 15 cents starts to lower the score, since shared notes will beat against each other; the penalty shrinks when the measurement is uncertain (heavily detuned or noisy sounds).</p>
+<p><b>Strict mode</b>: when the same two notes form a harsh interval (semitone, ♭9 or tritone) that neither track had on its own, and keep clashing on 2 or more beats in a row (a held clash, not a passing note), the pair is capped: at 60 for one such 2-beat clash, sliding down to 30 for a bar or more of it, with at least one of its notes outside the other track's scale. A tuning gap over 25 cents caps it at 40.</p>
+<p><b>Detected phrases</b>: bar-level changes in harmony, timbre and energy are measured, and boundaries are chosen on bar lines (preferring 4- and 8-bar grid points) where the music changes most, giving sections of 4 to 32 bars. Sections longer than 16 bars are split again every 16 bars (dashed lines), since the harmony can move inside a long phrase; "Detected + 16 beats" splits every phrase into 4-bar pieces instead, still starting each piece on a detected change.</p>
+<p><b>Alignment</b>: by default (Any offset) each B phrase is scored at every beat offset against the A phrase, looping inside its own phrase, and the scores are averaged, so the number holds wherever you drop or loop it. The details also show the worst offset and the score if both phrases start together. "Phrase starts" scores only that one alignment.</p>
+<p>BPM and key are shown for information only in the scoring. For listening, B is time-stretched (pitch kept) to A's tempo and its phrase starts on A's downbeat.</p></details>
+</div>
+<script src="score.js"></script><script src="score2.js"></script>
+<script>
+{
+const N=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const IC=[0,1,.45,.12,.08,0,.8];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let D=null,A=0,B=3,L='auto',SM=0,AL=0,MV=2,aPos=0,bHov=null,bSel=null,playing=0;// 0 stopped,1 A only,2 both
+$('status').textContent='Loading analysis…';
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;init()}).catch(()=>{$('status').textContent='Could not load the analysis data.'});
+function col(s,a=1){const t=Math.max(0,Math.min(1,(s-40)/50));const c1=[216,74,74],c2=[226,162,59],c3=[63,184,109];const [p,q,u]=t<.5?[c1,c2,t*2]:[c2,c3,t*2-1];
+ return `rgba(${p.map((v,i)=>Math.round(v+(q[i]-v)*u)).join(',')},${a})`}
+const P=k=>D.tracks[k?B:A].phrases[L];
+const cache={};function row(i){const k=A+'-'+B+'-'+L+'-'+i+'-'+AL+'-'+MV;return cache[k]||(cache[k]=P(1).map(pb=>(MV===2?HM2.score:AL?HM.score:HM.scoreAny)(D.tracks[A],P(0)[i],D.tracks[B],pb)))}
+const sc=r=>SM?r.st:r.s;
+const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+const curA=()=>posA();
+const curB=()=>posB();
+const idxAt=(k,t)=>{const ph=P(k);let i=ph.findIndex(p=>t>=p.t0&&t<p.t1);return i<0?(t<ph[0].t0?0:ph.length-1):i};
+const ai=()=>idxAt(0,curA());
+function init(){
+ const opts=D.tracks.map(t=>`<option value="${t.id}">${esc(t.artist)} – ${esc(t.title)}</option>`).join('');
+ $('sa').innerHTML=opts;$('sb').innerHTML=opts;$('sa').value=A;$('sb').value=B;
+ $('sa').onchange=e=>{A=+e.target.value;if(A===B){B=D.tracks.find(t=>t.id!==A).id;$('sb').value=B}aPos=0;reset()};
+ $('sb').onchange=e=>{B=+e.target.value;if(A===B){A=D.tracks.find(t=>t.id!==B).id;$('sa').value=A;aPos=0}reset()};
+ $('swap').onclick=()=>{[A,B]=[B,A];$('sa').value=A;$('sb').value=B;aPos=0;reset()};
+ document.querySelectorAll('#len button').forEach(b=>b.onclick=()=>{L=b.dataset.l;reset()});
+ document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{SM=+b.dataset.m;modeBtns();update()});
+ document.querySelectorAll('#al button').forEach(b=>b.onclick=()=>{AL=+b.dataset.a;modeBtns();update()});
+ document.querySelectorAll('#mdl button').forEach(b=>b.onclick=()=>{MV=+b.dataset.v;modeBtns();update()});
+ const wa=$('wa'),wb=$('wb');
+ new ResizeObserver(drawAll).observe(wa.parentNode);new ResizeObserver(drawAll).observe(wb.parentNode);
+ wa.onclick=e=>{const pos=posOf(e,0);if(playing===2){stopAudio(false);aPos=pos;update();playBoth();return}if(playing){const tA=D.tracks[A],now=posA(),np=Math.max(0,barAtOrBefore(tA,pos)+(now-barAtOrBefore(tA,now)));restartAt(np);update()}else{aPos=pos;update()}};
+ wb.onmousemove=e=>{const j=idxAt(1,posOf(e,1));if(j!==bHov){bHov=j;drawWave(1);showInfo()}};
+ wb.onmouseleave=()=>{bHov=null;drawWave(1);showInfo()};
+ wb.onclick=e=>{bSel=idxAt(1,posOf(e,1));update();playBoth()};
+ $('playA').onclick=playA;$('play').onclick=playBoth;$('stop').onclick=()=>stopAudio();
+ $('xf').oninput=mix;
+ const nset=d=>{nudge=Math.round((nudge+d)*1000)/1000;$('nv').textContent=(nudge>0?'+':'')+Math.round(nudge*1000)+' ms';if(playing===2)restartAt(posA())};$('nl').onclick=()=>nset(-.01);$('nr').onclick=()=>nset(.01);
+ $('copyr').onclick=()=>{navigator.clipboard.writeText(JSON.stringify(ratings(),null,1)).then(()=>{$('rmsg').textContent='Copied. Paste them into the chat.'},()=>{$('rmsg').textContent='Copy was blocked by the browser.'})};
+ $('clearr').onclick=()=>{try{localStorage.removeItem(RK)}catch(e){}rcount();showInfo()};rcount();
+ $('status').textContent='';reset();
+}
+function posOf(e,k){const r=e.currentTarget.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*D.tracks[k?B:A].dur}
+function modeBtns(){document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===SM));document.querySelectorAll('#al button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.a===AL));document.querySelectorAll('#mdl button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===MV));$('alf').style.display=MV===2?'none':''}
+function reset(){stop();document.querySelectorAll('#len button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===String(L)));modeBtns();
+ bHov=null;bSel=null;
+ for(const [k,id] of [[0,'ha'],[1,'hb']]){const t=D.tracks[k?B:A];
+  $(id).innerHTML=`<span class="tag" style="background:var(--${k?'b':'a'})">${k?'B incoming':'A playing'}</span><b>${esc(t.artist)} – ${esc(t.title)}</b><span class="meta"><strong>${t.bpm}</strong> BPM</span><span class="meta">Key <strong>${esc(t.key)}</strong> (${esc(t.camelot)})</span><span class="meta">Tuning <strong>${t.tuning>=0?'+':''}${Math.round(t.tuning*100)}</strong> cents${t.tconf<.35?' (uncertain)':''}</span><span class="meta">${P(k).length} phrases</span>`}
+ update();
+}
+let lastAi=-1;
+function update(){const i=ai();lastAi=i;const pa=P(0)[i];
+ $('apos').innerHTML=`You are in <b style="color:var(--a)">A${i+1}</b> (${fmt(pa.t0)}–${fmt(pa.t1)}, ${esc(pa.scale)}). Click elsewhere in A to move.`;
+ const all=row(i).map((c,j)=>[sc(c),j]).sort((a,b)=>b[0]-a[0]);
+ $('best').innerHTML=all.slice(0,6).map(([s,j])=>`<button data-j="${j}"><span>B${j+1} · ${fmt(P(1)[j].t0)} · ${esc(P(1)[j].scale)}</span><b style="color:${col(s)}">${s}</b></button>`).join('');
+ $('best').querySelectorAll('button').forEach(b=>b.onclick=()=>{bSel=+b.dataset.j;update();playBoth()});
+ drawAll();showInfo();
+}
+function cvs(c){const r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return [g,r.width,r.height]}
+function drawAll(){if(!D)return;drawWave(0);drawWave(1)}
+function drawWave(k){
+ const c=$(k?'wb':'wa'),[g,W,H]=cvs(c),t=D.tracks[k?B:A],ph=P(k),accent=k?'#d29bff':'#6f9dff';
+ const i=ai(),rw=row(i),strip=k?30:0,top=strip+(k?4:0),x=s=>s/t.dur*W;
+ const ci=k?(bHov??bSel??-1):i;
+ ph.forEach((p,j)=>{g.fillStyle=j%2?'#221d2b':'#1a1621';g.fillRect(x(p.t0),top,x(p.t1)-x(p.t0),H-top);
+  if(k){const tn=rw[j].cov<.15;g.fillStyle=col(sc(rw[j]),.16);g.fillRect(x(p.t0),top,x(p.t1)-x(p.t0),H-top);
+   g.fillStyle=col(sc(rw[j]));g.fillRect(x(p.t0)+.5,0,x(p.t1)-x(p.t0)-1,strip);
+   if(tn){g.save();g.beginPath();g.rect(x(p.t0)+.5,0,x(p.t1)-x(p.t0)-1,strip);g.clip();g.strokeStyle='rgba(20,17,25,.35)';g.lineWidth=2;for(let q=x(p.t0)-strip;q<x(p.t1);q+=7){g.beginPath();g.moveTo(q,strip);g.lineTo(q+strip,0);g.stroke()}g.restore()}}});
+ if(ci>=0){const p=ph[ci];g.fillStyle=accent+'30';g.fillRect(x(p.t0),top,x(p.t1)-x(p.t0),H-top)}
+ const pk=t.peaks,n=pk.length,mid=(top+H)/2+5;
+ for(let q=0;q<n;q++){const X=q/n*W,s=q/n*t.dur,inC=ci>=0&&s>=ph[ci].t0&&s<ph[ci].t1;g.fillStyle=inC?accent:'#6e6680';const h=pk[q]*((H-top)/2-9);g.fillRect(X,mid-h,Math.max(1,W/n),h*2)}
+ g.font='700 11px Archivo,sans-serif';g.textBaseline='middle';
+ ph.forEach((p,j)=>{const w=x(p.t1)-x(p.t0);
+  if(k&&w>24){g.fillStyle='rgba(20,17,25,.85)';g.fillText(String(sc(rw[j])),x(p.t0)+4,strip/2)}
+  if(w>20||j===ci){g.fillStyle=j===ci?'#fff':'#8d859c';g.font='600 11px Archivo,sans-serif';g.fillText((k?'B':'A')+(j+1),x(p.t0)+3,top+9);g.font='700 11px Archivo,sans-serif'}
+  if(p.sub){g.fillStyle='#4a4258';for(let yy=top;yy<H;yy+=6)g.fillRect(x(p.t0),yy,1,3)}else if(j>0){g.fillStyle='#e8e2f2';g.fillRect(x(p.t0)-1,k?0:top,2,H-(k?0:top))}else{g.fillStyle='#3a3346';g.fillRect(x(p.t0),top,1,H-top)}});
+ if(k&&bSel!=null&&bSel!==ci){const p=ph[bSel];g.strokeStyle=accent;g.lineWidth=1.5;g.strokeRect(x(p.t0)+1,top+1,x(p.t1)-x(p.t0)-2,H-top-2)}
+ const pos=k?curB():curA();if(pos!=null){g.fillStyle='#ffe27a';g.fillRect(x(pos)-1,top,3,H-top)}
+}
+function notes(c){const s=[...c].sort((a,b)=>a-b),md=(s[5]+s[6])/2,v=c.map(x=>Math.max(0,x-md)),t=v.reduce((a,b)=>a+b,0)||1;return v.map(x=>x/t)}
+const SC={'major':[0,2,4,5,7,9,11],'natural minor':[0,2,3,5,7,8,10],'harmonic minor':[0,2,3,5,7,8,11],'melodic minor':[0,2,3,5,7,9,11],'dorian':[0,2,3,5,7,9,10],'mixolydian':[0,2,4,5,7,9,10],'lydian':[0,2,4,6,7,9,11],'phrygian':[0,1,3,5,7,8,10]};
+function scaleSet(name){const sp=name.indexOf(' '),r=N.indexOf(name.slice(0,sp));return new Set(SC[name.slice(sp+1)].map(i=>(r+i)%12))}
+const INAME=['unison','semitone','whole tone','minor 3rd','major 3rd','4th/5th','tritone'];
+function showInfo2(i,j,pa,pb,r,s){
+ const sh=r.shift,shs=sh===0?'none: this key relation is already the most consonant':`${sh>0?'+':''}${sh} semitone${Math.abs(sh)>1?'s':''} would be most consonant`;
+ const IV2=c=>{const lo=c.p<=c.q?[c.x,c.y]:[c.y,c.x];const d=(lo[1]-lo[0]+12)%12;return c.p===c.q?['unison','semitone','whole tone','minor 3rd','major 3rd','4th','tritone','5th','minor 6th','major 6th','minor 7th','major 7th'][Math.min(d,12-d)===d?d:12-d]:['octave','♭9','9th','minor 3rd','major 3rd','11th','♯11 (tritone)','5th','minor 6th','major 6th','minor 7th','major 7th'][d]};
+ const cl=r.list.map(c=>`A ${N[c.x]} <small>(${HM.REG[c.p]})</small> + B ${N[c.y]} <small>(${HM.REG[c.q]})</small>: ${IV2(c)}, ${Math.round(c.share*100)}%`).join('<br>')||'nothing stands out';
+ const tl=r.clash.map(c=>`<i style="background:${c?'#ff6a5a':'#3a3346'}"></i>`).join('');
+ const key=`${A}|${B}|${L}|${i}|${j}|v2`,mine=ratings().find(x=>x.k===key);
+ $('info').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:end;gap:8px"><div><div class="big" style="color:${col(s)}">${s}</div><div class="meta">${SM?'Strict':'Normal'} · other mode ${SM?r.s:r.st}</div></div>
+ <div class="rate"><button data-r="1" aria-pressed="${mine?.r===1}" title="Sounds good">👍</button><button data-r="-1" aria-pressed="${mine?.r===-1}" title="Sounds bad">👎</button></div>
+ <div class="meta" style="text-align:right"><span style="color:var(--a)">A${i+1}</span> ${fmt(pa.t0)}–${fmt(pa.t1)}<br><span style="color:var(--b)">B${j+1}</span> ${fmt(pb.t0)}–${fmt(pb.t1)}</div></div>
+ <div class="row"><span>Interval dissonance vs other keys</span><span>${r.c>=0?'+':''}${r.c.toFixed(2)} <small>(−1 most dissonant key relation, 0 average, +1 most consonant)</small></span></div>
+ <div class="row"><span>Together (A + B notes)</span><span>${esc(r.tg.scale)} · ${r.tg.foreign.length?'outside it: '+r.tg.foreign.map(f=>`<b style="color:#ff8a7a">${f.n}</b> <small>(${f.from})</small>`).join(' '):'no notes outside it'}</span></div>
+ <div class="row"><span>Alone</span><span>A ${esc(r.tg.sa)} · B ${esc(r.tg.sb)}</span></div>
+ <div class="row"><span>Key fit</span><span>${r.fit}</span></div>
+ <div class="row"><span>Worst 2-bar overlap</span><span>${r.lo}</span></div>
+ <div class="row"><span>Key shift for B</span><span>${shs}</span></div>
+ <div class="row"><span>Tuning difference</span><span style="color:${r.cents>25?'#ff8a7a':r.cents>12?'#e2a23b':'inherit'}">${r.cents} cents${r.conf<1?' (uncertain)':''}</span></div>
+ <div class="note">Beat by beat with both phrases starting together: red beats are more dissonant than an average key relation</div><div class="tl">${tl}</div>
+ <div class="chroma">${N.map((n,k)=>`<div><i style="height:${pa.chroma[k]*100}%;background:var(--a)"></i><i style="height:${pb.chroma[k]*100}%;background:var(--b)"></i></div>`).join('')}</div>
+ <div class="nl">${N.map(n=>`<span>${n}</span>`).join('')}</div>
+ <div class="row" style="margin-top:8px"><span>Most dissonant note pairs</span><span style="text-align:right">${cl}</span></div>
+ ${r.te<.5?'<div class="note">One side has few steady notes here (mostly drums), so little can clash: leaning safe.</div>':''}
+ <div class="note">Blue bars are A, lilac bars are B (note energy in this phrase).</div>`;
+ $('info').querySelectorAll('.rate button').forEach(bt=>bt.onclick=()=>{rate_(key,+bt.dataset.r,r);showInfo()});
+}
+function showInfo(){
+ const i=ai(),j=bHov??bSel??(curB()!=null?idxAt(1,curB()):null);
+ if(j==null){$('info').innerHTML='<div class="note" style="margin-top:0">Hover a phrase of track B to see why it scores the way it does.</div>';return}
+ const pa=P(0)[i],pb=P(1)[j],r=row(i)[j],s=sc(r),inA=new Set(HM.openMask(pa).map((x,k)=>x?k:-1).filter(k=>k>=0)),b=notes(pb.chroma);
+ if(r.v===2)return showInfo2(i,j,pa,pb,r,s);
+ const out=[...Array(12).keys()].filter(k=>!inA.has(k)&&b[k]>.06).map(k=>N[k]);
+ const tn=r.cov<.15;
+ const IV=(c)=>{const lo=c.p<c.q?c:{...c,p:c.q,x:c.y,q:c.p,y:c.x};if(c.p===c.q){const ic=Math.min((c.x-c.y+12)%12,(c.y-c.x+12)%12);return ic===6?'tritone':'semitone'}const d=(lo.y-lo.x+12)%12;return d===1?'♭9 over the lower note':d===11?'major 7th':d===6?'tritone (♯11)':'clash'};
+ const cl=r.list.slice(0,4).map(c=>`${c.nx} ${N[c.x]} <small>(${HM.REG[c.p]})</small> vs ${c.ny} ${N[c.y]} <small>(${HM.REG[c.q]})</small>: ${IV(c)}, ${r.any?Math.round(c.frac*100)+'% of offsets':c.held+' beats'}`).join('<br>')||'none';
+ const tl=(r.any?r.lock:r).clash.map(c=>`<i style="background:${c?'#ff6a5a':'#3a3346'}"></i>`).join('');
+ const key=`${A}|${B}|${L}|${i}|${j}`,mine=ratings().find(x=>x.k===key);
+ $('info').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:end;gap:8px"><div><div class="big" style="color:${col(s)}">${s}</div><div class="meta">${SM?'Strict':'Normal'} · other mode ${SM?r.s:r.st}</div></div>
+ <div class="rate"><button data-r="1" aria-pressed="${mine?.r===1}" title="Sounds good">👍</button><button data-r="-1" aria-pressed="${mine?.r===-1}" title="Sounds bad">👎</button></div>
+ <div class="meta" style="text-align:right"><span style="color:var(--a)">A${i+1}</span> ${fmt(pa.t0)}–${fmt(pa.t1)}<br><span style="color:var(--b)">B${j+1}</span> ${fmt(pb.t0)}–${fmt(pb.t1)}</div></div>
+ ${r.any?`<div class="row"><span>Over all ${r.offs} beat offsets</span><span>average ${s} · worst ${SM?r.stMin:r.sMin} · ${Math.round(r.clean*100)}% without held clashes</span></div><div class="row"><span>If both phrases start together</span><span>${SM?r.lock.st:r.lock.s}</span></div>`:''}<div class="note">Beat by beat${r.any?', with both phrases starting together':''} (beat-matched): red beats have a held clash</div><div class="tl">${tl}</div>
+ <div class="chroma">${N.map((n,k)=>`<div><i style="height:${pa.chroma[k]*100}%;background:var(--a)"></i><i style="height:${pb.chroma[k]*100}%;background:${inA.has(k)?'var(--b)':'#ff8a7a'}"></i></div>`).join('')}</div>
+ <div class="nl">${N.map((n,k)=>`<span class="${inA.has(k)?'':'o'}">${n}</span>`).join('')}</div>
+ <div class="row" style="margin-top:8px"><span>Consonance</span><span>${r.cons}</span></div>
+ <div class="row"><span>Scale fit</span><span>${r.fit}</span></div>
+ <div class="row"><span>Tuning difference</span><span style="color:${r.cents>25?'#ff8a7a':r.cents>12?'#e2a23b':'inherit'}">${r.cents} cents${r.conf<1?' (uncertain)':''}</span></div>
+ <div class="row"><span>A local scale · chord</span><span>${esc(pa.scale)} · ${esc(pa.chord)}</span></div>
+ <div class="row"><span>B local scale · chord</span><span>${esc(pb.scale)} · ${esc(pb.chord)}</span></div>
+ <div class="row"><span>B notes foreign to A</span><span>${out.join(' ')||'none'}</span></div>
+ <div class="row"><span>Held clashes (2+ beats in a row)</span><span style="text-align:right;color:${r.list.length?'#ff8a7a':'inherit'}">${cl}</span></div>
+ ${tn?'<div class="note">One side has no steady notes here (drums only), so nothing can clash: harmonically safe.</div>':''}
+ <div class="note">Blue bars are A, lilac bars are B; red note names are foreign to A here (outside its scale and not already sounding in it).</div>`;
+ $('info').querySelectorAll('.rate button').forEach(bt=>bt.onclick=()=>{rate_(key,+bt.dataset.r,r);showInfo()});
+}
+const RK='hm-ratings-v1';
+function ratings(){try{return JSON.parse(localStorage.getItem(RK)||'[]')}catch(e){return []}}
+function rate_(key,v,r){const all=ratings().filter(x=>x.k!==key);const [a,b,l,i,j]=key.split('|');
+ const cur=ratings().find(x=>x.k===key);if(!cur||cur.r!==v)all.push({k:key,a:D.tracks[a].title,b:D.tracks[b].title,phrases:l,ai:+i+1,bj:+j+1,r:v,normal:r.s,strict:r.st,saved:new Date().toLocaleString()});
+ try{localStorage.setItem(RK,JSON.stringify(all))}catch(e){}rcount()}
+function rcount(){const n=ratings().length;$('rc').textContent=n?`${n} pair${n>1?'s':''} rated`:'No ratings yet'}
+// ---- playback: Web Audio, sample-accurate. B is time-stretched once (WSOLA, pitch kept) to A's tempo, so nothing drifts.
+let AC=null,gA=null,gB=null,srcA=null,srcB=null,T0=0,aAnc=0,bAnc=0,bOff=0,rate=1,nudge=0,gen=0;
+const bufs={},sCache={};
+function ctx(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();gA=AC.createGain();gB=AC.createGain();gA.connect(AC.destination);gB.connect(AC.destination)}if(AC.state==='suspended')AC.resume();return AC}
+function load(id){return bufs[id]||(bufs[id]=fetch(D.tracks[id].file).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Promise((res,rej)=>ctx().decodeAudioData(a,res,rej))).catch(e=>{delete bufs[id];throw e}))}
+// WSOLA time-stretch of buf from s0 (seconds) for `dur` output seconds, played `r` times faster, pitch unchanged
+function wsola(b,r,s0,dur){
+ const sr=b.sampleRate,C=b.numberOfChannels,i0=Math.max(0,Math.floor(s0*sr)),inN=Math.min(b.length-i0,Math.ceil((dur*r+1)*sr));
+ const F=2048,Hs=1024,Ha=Hs*r,TOL=512,L=1024,outN=Math.max(0,Math.floor((inN-F)/r));
+ const inp=[...Array(C)].map((_,c)=>b.getChannelData(c).subarray(i0,i0+inN)),mono=new Float32Array(inN);
+ for(let c=0;c<C;c++){const d=inp[c];for(let i=0;i<inN;i++)mono[i]+=d[i]}
+ const out=AC.createBuffer(C,outN+F,sr),od=[...Array(C)].map((_,c)=>out.getChannelData(c)),win=new Float32Array(F);
+ for(let i=0;i<F;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/F);
+ const corr=(a,b2,step)=>{let s=0;for(let i=0;i<L;i+=step)s+=mono[a+i]*mono[b2+i];return s};
+ let prev=0;
+ for(let k=0,op=0;op<outN;k++,op+=Hs){let best=Math.round(k*Ha);
+  if(k>0){const nat=prev+Hs,lo=Math.max(0,best-TOL),hi=Math.min(inN-F-1,best+TOL);
+   if(nat+L<inN&&hi>=lo){let bv=-Infinity,bd=best;for(let d=lo;d<=hi;d+=8){const v=corr(nat,d,4);if(v>bv){bv=v;bd=d}}
+    const l2=Math.max(lo,bd-7),h2=Math.min(hi,bd+7);for(let d=l2;d<=h2;d++){const v=corr(nat,d,2);if(v>bv){bv=v;bd=d}}best=bd}}
+  if(best+F>inN)break;
+  for(let c=0;c<C;c++){const src=inp[c],dst=od[c];for(let i=0;i<F;i++)dst[op+i]+=src[best+i]*win[i]}
+  prev=best}
+ return out}
+const SEG=150; // seconds of B prepared per start
+function stretched(id,r,s0){const k=id+'@'+r.toFixed(6)+'@'+s0.toFixed(3);if(sCache[k])return sCache[k];
+ return sCache[k]=load(id).then(b=>new Promise(res=>setTimeout(()=>res(Math.abs(r-1)<1e-4?{buf:b,off:s0}:{buf:wsola(b,r,s0,SEG),off:0}),20)))}
+const barLen=t=>(t.bars[t.bars.length-1]-t.bars[0])/(t.bars.length-1);
+const barAtOrBefore=(t,x)=>{let b=t.bars[0];for(const v of t.bars){if(v<=x+1e-3)b=v;else break}return b};
+const nextBar=(t,x)=>t.bars.find(v=>v>x)??x;
+function posA(){return playing&&AC?aAnc+Math.max(0,AC.currentTime-T0):aPos}
+function posB(){return playing===2&&AC?bAnc+Math.max(0,AC.currentTime-T0-nudge)*rate:null}
+function killSrc(){for(const s of [srcA,srcB])if(s){s.onended=null;try{s.stop()}catch(e){}}srcA=srcB=null}
+async function go(withB){
+ const g=++gen,tA=D.tracks[A],tB=D.tracks[B];rate=barLen(tB)/barLen(tA);ctx();
+ if(withB&&bSel==null)bSel=row(ai()).map((c,j)=>[sc(c),j]).sort((p,q)=>q[0]-p[0])[0][1];
+ stopAudio(false);gen=g;
+ // A+B: both start together, A from the start of its current phrase, B from the start of the chosen phrase
+ const ta=withB?P(0)[ai()].t0:aPos,bStart=withB?P(1)[bSel].t0:0;
+ $('status').textContent=withB?'Preparing B (time-stretching to A\'s tempo)…':'Loading audio…';
+ try{
+  const [ba,sb]=await Promise.all([load(A),withB?stretched(B,rate,bStart):null]);if(g!==gen)return;
+  aAnc=ta;bAnc=bStart;A0=ta;Bs=bStart;curSB=sb;bOff=sb?bOffsetFor(bStart):0;startSources(ba,sb,ta,0);
+  playing=withB?2:1;mix();status(withB);tick();
+ }catch(e){if(g===gen){stopAudio();$('status').textContent='Audio could not start in this browser.'}}}
+let curSB=null,curBA=null;
+function startSources(ba,sb,ta,lead){killSrc();const t=AC.currentTime+.12;T0=t;curBA=ba;curSB=sb;
+ srcA=AC.createBufferSource();srcA.buffer=ba;srcA.connect(gA);srcA.start(t,Math.max(0,ta));const g=gen;srcA.onended=()=>{if(g===gen&&playing)stopAudio()};
+ if(sb){srcB=AC.createBufferSource();srcB.buffer=sb.buf;srcB.connect(gB);
+  // nudge > 0 starts B later; < 0 starts it earlier (skips into it)
+  if(nudge>=0)srcB.start(t+nudge,bOff);else srcB.start(t,bOff-nudge)}}
+let A0=0,Bs=0;
+function bOffsetFor(bpos){return curSB&&curSB.off?bpos:(bpos-Bs)/rate} // where B's position sits in the prepared buffer
+function restartAt(ta){ // move A (and B with it, keeping their beat relation) without reloading
+ if(!playing)return;aAnc=ta;if(playing===2){bAnc=Bs+(ta-A0)*rate;bOff=bOffsetFor(bAnc)}startSources(curBA,playing===2?curSB:null,ta,0)}
+function status(withB){$('status').textContent=withB?`Playing A with B${bSel+1}, B time-stretched ${rate>=1?'+':''}${((rate-1)*100).toFixed(1)}% to ${D.tracks[A].bpm} BPM (pitch kept), both from their phrase starts, sample-locked. Space or Stop to stop.`:'Playing A. Space or Stop to stop.'}
+const playA=()=>go(false),playBoth=()=>go(true);
+function mix(){if(!AC)return;const x=playing===2?+$('xf').value:0;gA.gain.value=playing?Math.cos(x*Math.PI/2):0;gB.gain.value=playing===2?Math.cos((1-x)*Math.PI/2):0}
+function stopAudio(redraw=true){gen++;if(playing)aPos=posA();killSrc();playing=0;if(gA){gA.gain.value=0;gB.gain.value=0}if(redraw){$('status').textContent='';drawAll()}}
+const stop=stopAudio;
+function tick(){if(!playing)return;if(ai()!==lastAi)update();else{drawAll();if(bHov==null&&bSel==null)showInfo()}requestAnimationFrame(tick)}
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();if(playing)stopAudio();else playA()}});
+
+}
+</script></body></html>
