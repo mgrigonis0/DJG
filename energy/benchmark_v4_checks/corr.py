@@ -1,0 +1,6 @@
+exec(open('/tmp/v4/base.py').read())
+allk=fmak+merpk+crk; ks=list(en.WEIGHTS)
+A=np.array([[en.scale(F[k][0][a],*en.ANCHORS[a]).mean() for a in ks] for k in allk])
+C=np.corrcoef(A.T)
+print('       '+' '.join(f'{a[:5]:>6s}' for a in ks))
+for i,a in enumerate(ks): print(f'{a:6s} '+' '.join(f'{C[i,j]:+6.2f}' for j in range(len(ks))))

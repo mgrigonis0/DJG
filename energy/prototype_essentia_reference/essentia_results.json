@@ -1,0 +1,98 @@
+{
+ "0bf5c893-1e80-43bc-b44c-1c7e4a90006d": {
+  "artist": "Lazywax",
+  "title": "Santa Catarina",
+  "bpm": 116.0,
+  "ess_loudness_lufs": -10.118148803710938,
+  "ess_lra": 3.108872413635254,
+  "ess_dyn_complexity": 3.981228828430176,
+  "ess_danceability": 1.8736599683761597,
+  "ess_onset_rate": 5.880555629730225,
+  "ess_centroid_hz": 3338.3649277906893,
+  "ess_hfc_log": 1.9120318999553025
+ },
+ "4ba8e721-1db2-4529-8d10-00262dc890e4": {
+  "artist": "OFlynn",
+  "title": "Ashiko",
+  "bpm": 122.1,
+  "ess_loudness_lufs": -9.033864974975586,
+  "ess_lra": 6.355396747589111,
+  "ess_dyn_complexity": 3.261949062347412,
+  "ess_danceability": 1.1867133378982544,
+  "ess_onset_rate": 4.0,
+  "ess_centroid_hz": 2671.619818356139,
+  "ess_hfc_log": 1.9684869321496483
+ },
+ "5e2d8df7-078b-4719-995d-46eae1602e91": {
+  "artist": "Austin Ato",
+  "title": "Susana",
+  "bpm": 124.0,
+  "ess_loudness_lufs": -11.189791679382324,
+  "ess_lra": 2.57735538482666,
+  "ess_dyn_complexity": 3.405198812484741,
+  "ess_danceability": 2.524470090866089,
+  "ess_onset_rate": 4.470983028411865,
+  "ess_centroid_hz": 3229.29284847758,
+  "ess_hfc_log": 1.9781770051023937
+ },
+ "77205119-aa35-4f38-9a58-47178c9888c9": {
+  "artist": "Masarima",
+  "title": "Freak Like U Club Mix",
+  "bpm": 134.0,
+  "ess_loudness_lufs": -11.070391654968262,
+  "ess_lra": 3.1902904510498047,
+  "ess_dyn_complexity": 5.352260589599609,
+  "ess_danceability": 2.3094840049743652,
+  "ess_onset_rate": 6.659154891967773,
+  "ess_centroid_hz": 3718.909582657477,
+  "ess_hfc_log": 1.8071408021408006
+ },
+ "bfa5f4ce-fe5a-4a33-b871-8528e391694d": {
+  "artist": "Blue Hawaii",
+  "title": "I Felt Love",
+  "bpm": 133.0,
+  "ess_loudness_lufs": -9.884871482849121,
+  "ess_lra": 3.659907341003418,
+  "ess_dyn_complexity": 4.705938816070557,
+  "ess_danceability": 1.4650698900222778,
+  "ess_onset_rate": 4.244752407073975,
+  "ess_centroid_hz": 2368.7219079383194,
+  "ess_hfc_log": 1.8290918295405332
+ },
+ "d951cbab-818b-40e8-9b10-02f75adae13b": {
+  "artist": "Eden Burns",
+  "title": "invercargirl",
+  "bpm": 127.0,
+  "ess_loudness_lufs": -11.079839706420898,
+  "ess_lra": 3.7894277572631836,
+  "ess_dyn_complexity": 3.530165195465088,
+  "ess_danceability": 1.8537938594818115,
+  "ess_onset_rate": 8.029945373535156,
+  "ess_centroid_hz": 3709.0364789543346,
+  "ess_hfc_log": 1.728744088956185
+ },
+ "ed676072-23c2-4390-a241-650156cdd19a": {
+  "artist": "Yere",
+  "title": "Where The Party At",
+  "bpm": 128.0,
+  "ess_loudness_lufs": -9.69503116607666,
+  "ess_lra": 7.374898910522461,
+  "ess_dyn_complexity": 3.6765189170837402,
+  "ess_danceability": 1.2718932628631592,
+  "ess_onset_rate": 4.468294620513916,
+  "ess_centroid_hz": 2839.4235489585185,
+  "ess_hfc_log": 2.0644181092536544
+ },
+ "f892e413-1ff8-40c5-9ab9-2dff5c138468": {
+  "artist": "The Hacker",
+  "title": "The Beach",
+  "bpm": 131.1,
+  "ess_loudness_lufs": -8.764986991882324,
+  "ess_lra": 3.8763251304626465,
+  "ess_dyn_complexity": 4.6354289054870605,
+  "ess_danceability": 1.5307012796401978,
+  "ess_onset_rate": 5.474452495574951,
+  "ess_centroid_hz": 3202.1168185662577,
+  "ess_hfc_log": 2.3146877887608084
+ }
+}
