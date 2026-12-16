@@ -1,9 +1,10 @@
 # DJ Graph: data model proposal
 
 **Status:** proposal for Martynas to review, 16 Dec 2026. Nothing here is built yet.
+Updated the same day (20:58) with his answers on tag ratings, track ratings, repeated tracks, recorded plays and filter presets.
 
 This describes how the app would store its data: tracks and their analysis, A→B transitions, the user's own layer
-(ratings, notes, tags), graphs, recorded plays, and history. It follows [`app-design.md`](app-design.md) (the spec) and
+(ratings, notes, tags), workspace graphs (pre-set or recorded while playing), and history. It follows [`app-design.md`](app-design.md) (the spec) and
 refers to its sections as "spec 3.3" and so on. It does not cover any UI.
 
 Rules this proposal keeps to:
@@ -23,13 +24,14 @@ There are three layers, and they only point "downwards":
 
 ```
  ┌──────────────────────────────────────────────────────────────┐
- │ 3. USES        Graphs (pre-set sets)     Plays (on-the-fly,   │
- │                nodes + directed links    or from a graph)     │
- └───────────────▲───────────────────────────────▲──────────────┘
-                 │ every link / step between two tracks IS a transition
- ┌───────────────┴───────────────────────────────┴──────────────┐
+ │ 3. WORKSPACE   Graphs: nodes + directed links, however made  │
+ │                (built in advance or recorded while playing),  │
+ │                plus a record of what was played, when         │
+ └───────────────▲──────────────────────────────────────────────┘
+                 │ every link between two tracks IS a transition
+ ┌───────────────┴──────────────────────────────────────────────┐
  │ 2. YOUR LAYER  Transitions A→B: rating 1–5, notes, tags       │
- │ (global)       Tracks: notes, tags, your chosen key(s)        │
+ │ (global)       Tracks: rating, notes, tags, chosen key(s)     │
  │                Tags: symbol and/or name                       │
  └───────────────▲──────────────────────────────────────────────┘
                  │ refers to tracks by a stable track id
@@ -43,11 +45,11 @@ There are three layers, and they only point "downwards":
 Why it's built this way:
 
 1. **Your layer is global (spec 7.1), so it lives once, not inside each graph.** A rating on A→B is stored on the
-   transition A→B itself. Every graph and every play that goes from A to B looks up that same record, so a rating made
+   transition A→B itself. Every graph that goes from A to B looks up that same record, so a rating made
    in one graph shows up everywhere, including on-the-fly play.
 2. **Your layer never depends on the analysis.** Analysis can be re-run (energy is on its fourth version already) and
    your ratings, notes and tags stay attached to the track, not to one analysis run.
-3. **Graphs and plays only hold structure** (which track comes after which). All meaning (ratings, notes, tags) comes
+3. **Graphs only hold structure** (which track comes after which). All meaning (ratings, notes, tags) comes
    from layer 2, so nothing is duplicated and nothing can get out of step.
 
 ---
@@ -135,7 +137,8 @@ One record per **ordered** pair of tracks (spec 3.3). A→B and B→A are two di
 Notes and tags on a transition hang off this record (section 4).
 
 **When does a transition record exist?** As soon as anything links A to B: you rate it, note it, tag it, put A→B in a
-graph, or play B after A. A transition with no rating, notes or tags is simply "this pair has been used".
+graph (which includes playing B after A, section 6). A transition with no rating, notes or tags is simply
+"this pair has been used".
 This means the app can answer "have I ever played or planned A→B?" and "show every graph that goes A→B" from one place.
 ⚑ F4 asks whether that is wanted.
 
@@ -185,7 +188,7 @@ Two parts:
 |---|---|
 | tag id | Which tag |
 | on | either a track or a transition (exactly one) |
-| rating | The rating that goes with this tag on this item. ⚑ F7 (scale, and whether it's required) |
+| rating | 1 to 5, or left empty: a tag can be put on without touching its rating (20:58) |
 | created at, updated at | |
 
 A tag can be put on a given track or transition only once (re-assigning changes its rating). Searching "all tracks with
@@ -196,8 +199,30 @@ and a tag can exist before it's used.
 
 ### 4.3 Track ratings
 
-The spec gives a plain 1–5 rating to **transitions** (3.3). For **tracks** it mentions ratings only as part of tags
-(7.2). This proposal therefore does **not** add a separate star rating on tracks. ⚑ F8
+Tracks get their own plain rating, as transitions do. A tag is a secondary way of rating something (20:58).
+
+| Field | What it is |
+|---|---|
+| track id | |
+| rating | 1 to 5, or empty if not rated. ⚑ F8 (scale assumed to match transitions) |
+
+It sits in your layer, next to the track, so it survives re-analysis like everything else you enter.
+
+### 4.4 Filter presets
+
+A saved, named combination of filters and their settings, to pick again later (20:59, "that would be lovely to have").
+
+| Field | What it is |
+|---|---|
+| preset id | |
+| name | |
+| settings | Which filters are on, their values (key, BPM range, energy, your tags, ratings, …) and their weights |
+| created at, updated at | |
+
+Which filters exist and how weights work (sliders or otherwise) is still open (spec 5, 11.3). So the settings are
+stored as one flexible block of named values rather than a fixed column per filter: adding a filter or changing how
+weights work later doesn't change the table, and older presets still load (a filter they don't mention is simply off).
+⚑ F18 asks whether a graph should remember which preset was used with it.
 
 ---
 
@@ -242,7 +267,16 @@ No special "branch" object is needed, so any shape you draw can be stored.
 | graph id | Which graph |
 | track id | Which track sits here |
 
-Nodes are separate from tracks so the same track could appear more than once in a graph. ⚑ F9
+Nodes are separate from tracks, so the same track can sit on several branches of one graph, which is allowed (20:58).
+
+**One rule: a track is not played twice in a set, for now (20:58).** In graph terms: no route you could follow
+through the links may pass the same track twice. The storage checks this when a link is added. Adding a link X→Y is
+refused if any track that can come before or at X (following links backwards) also comes at or after Y (following links
+forwards). Because every such pair really does lie on one route through X→Y, the check refuses exactly the forbidden
+cases and nothing else. Two branches that each hold the same track and later rejoin are fine, because no single route
+goes through both branches. A side effect: a graph can never loop back on itself, since a loop would replay a track.
+That answers F16. As this rule is "for now", it lives in one function in the storage code and can be lifted later
+without changing the data.
 
 **Link**
 
@@ -267,8 +301,8 @@ The structure supports each way of asking for a track (spec 3.4) without merging
 | Merging track | the ends of two or more branches → candidates that fit all of them |
 | Insert by filters | any point in the graph → same, with the chosen filters |
 
-Filters, weights and the pre-drawn energy curve are inputs to those requests. Whether any of them is **saved** with a
-graph is not in the spec. ⚑ F10, F11
+Filters, weights and the pre-drawn energy curve are inputs to those requests. Filter combinations can be saved as
+named presets (4.4). Whether a preset or a curve is saved *with a graph* is open. ⚑ F11, F18
 
 ### 5.3 Saved graphs
 
@@ -280,38 +314,46 @@ later without changing anything else.
 
 ---
 
-## 6. Plays (layer 3)
+## 6. Recorded plays are graphs too (layer 3)
 
 Spec 4: on-the-fly play gets recorded and saved; you can also play from a pre-made graph.
 
-A **play** is what actually happened, in time order. It's kept apart from graphs because a graph is a plan with
-options and a play is one route actually taken.
+Martynas (20:58): there is no turning anything into anything. A recorded play is saved, so it is in the workspace,
+and "a workspace is a workspace". So there is **no separate kind of object for plays**. Whatever the mode, what gets
+saved is a graph from section 5, and it can be opened, branched and edited like any other.
 
-**Play**
+- **On the fly:** playing starts a new graph. Each track you play becomes a node, linked from the one before. When you
+  stop, you have a linear graph, and it's already a normal graph.
+- **From a pre-made graph:** you play through the graph's nodes, choosing a route at each branch.
+
+What the graph alone can't show is *which route was actually taken, in what order, and when*. That is kept as a
+**play record** attached to the graph. It's a log, not a second structure: it points at the graph's own nodes.
+
+**Play record** (one per time a graph is played)
 
 | Field | What it is |
 |---|---|
-| play id | |
-| mode | "on the fly" or "from a graph" |
-| graph id | The graph it was played from, if any |
+| record id | |
+| graph id | The graph it belongs to |
 | started at, ended at | |
-| name | Optional |
 
-**Play step** (one per track played, in order)
+**Played step** (one per track played, in order)
 
 | Field | What it is |
 |---|---|
-| play id | |
+| record id | |
 | position | 1, 2, 3, … |
-| track id | |
-| graph node | When playing from a graph, which node this was, so the route taken through the branches is known |
+| node id | Which node of the graph was played |
+| track id | Kept too, so the record still makes sense if that node is later edited away |
 | at | When it was marked as played, if known ⚑ F13 |
 
-Each pair of consecutive steps is a transition A→B (section 3), so rating or noting a transition during a play lands
-in the same global layer.
+Each pair of consecutive steps follows a link, which is a transition A→B (section 3), so rating or noting a transition
+while playing lands in the same global layer. The "not twice in a set" rule from 5.1 applies here as well: a play
+record can't hold the same track twice.
 
-Because all modes share one workspace (spec 3.1), a recorded play can be shown in the workspace as a linear graph.
-Whether it can then be turned into an editable graph (for example to add branches to it) is not in the spec. ⚑ F14
+⚑ F17: when you play from a pre-made graph, should the record go on that same graph, or should the night's route be
+saved as a graph of its own? The model handles both. Until decided, it attaches the record to the graph you played from,
+since that keeps "a workspace is a workspace".
 
 ---
 
@@ -319,7 +361,7 @@ Whether it can then be turned into an editable graph (for example to add branche
 
 Spec 8 lists what the app must remember: ratings on transitions, notes, constructed graphs, on-the-fly plays.
 In this model that is simply everything in layers 2 and 3, stored permanently, with a "created at" and "updated at" on
-each record. Plays are history by nature.
+each record. Play records are history by nature.
 
 What this does **not** include is a record of every change (who changed what rating when, undo, older versions of a
 graph). The spec puts versioning in "probably, but not the current focus" (spec 10). It can be added later as a
@@ -333,7 +375,7 @@ change log next to the current tables, without changing them. ⚑ F15
 
 | File | Holds | Why separate |
 |---|---|---|
-| `library.db` | Tracks, your layer (keys, transitions, notes, tags), graphs, plays | This is the irreplaceable part. It stays small (a few MB even with thousands of tracks), so backing it up or syncing it is easy. |
+| `library.db` | Tracks, your layer (ratings, keys, transitions, notes, tags, filter presets), graphs and their play records | This is the irreplaceable part. It stays small (a few MB even with thousands of tracks), so backing it up or syncing it is easy. |
 | `analysis.db` | Analysis results, including the bulky per-track blocks | Can always be rebuilt from the audio (about 1 to 2.6 hours per 1,000 tracks on the 2015 MacBook Pro). Larger: roughly 0.5–1 MB per track. |
 
 Why SQLite:
@@ -378,7 +420,8 @@ Rules that make swapping safe:
 4. **Two separate stores**, matching the two files: `LibraryStore` (your data, irreplaceable) and `AnalysisStore`
    (rebuildable). One can be replaced without touching the other.
 5. **One shared test suite** that any implementation must pass (create a transition, rate it, tag it, build a branching
-   graph, record a play, re-analyse a track and check the ratings survive, …). A new store is "done" when the suite is
+   graph, refuse a link that would play a track twice, record a play, re-analyse a track and check the ratings
+   survive, …). A new store is "done" when the suite is
    green. This is what stops a restructure from silently breaking things.
 6. **The stored layout carries a version number**, and each store migrates its own data forward when the layout
    changes. Changing the tables inside SQLite is then a private matter of the SQLite store.
@@ -389,6 +432,7 @@ The operations, grouped by area. Names are a sketch for the developer; each maps
 LibraryStore
   tracks        add_track(path, fingerprint, artist, title, duration) -> Track
                 get_track(id) / list_tracks(query) / update_track_path(id, path)
+                set_track_rating(track_id, rating | none)                       (4.3)
                 find_track_by_fingerprint(fingerprint)                          (F1)
   keys          get_key_choice(track_id) / set_key_choice(track_id, mode, keys) (2.3)
   transitions   get_or_create_transition(from_track, to_track) -> Transition    (3)
@@ -397,18 +441,22 @@ LibraryStore
                 set_transition_rating(transition_id, rating | none)
   notes         add_note(target, text) / update_note(id, text) / delete_note(id)
                 list_notes(target)                     target = a track or a transition (4.1)
+  presets       save_preset(name, settings) / update_preset(id, ...) / delete_preset(id)   (4.4)
+                list_presets() / get_preset(id)
   tags          create_tag(symbol?, name?) / update_tag(id, ...) / delete_tag(id)
                 search_tags(text)
                 assign_tag(tag_id, target, rating?) / unassign_tag(tag_id, target)
                 list_tag_assignments(tag_id=?, target=?)                         (4.2)
   graphs        create_graph(name) / get_graph(id) / list_graphs() / rename_graph / delete_graph
                 add_node(graph_id, track_id) -> Node / remove_node(node_id)
-                add_link(from_node, to_node) / remove_link(from_node, to_node)
+                add_link(from_node, to_node)       refuses a track twice on one route (5.1)
+                remove_link(from_node, to_node)
                 load_graph(id) -> nodes + links, ready to draw                    (5)
                 graphs_using_transition(from_track, to_track)
-  plays         start_play(mode, graph_id?) -> Play / end_play(play_id)
-                add_play_step(play_id, track_id, graph_node_id?, played_at?)
-                get_play(id) / list_plays()                                        (6)
+  playing       start_play_record(graph_id) -> PlayRecord / end_play_record(record_id)    (6)
+                add_played_step(record_id, node_id, played_at?)
+                list_play_records(graph_id)
+                (on the fly = create_graph + add_node/add_link as you go + a play record)
 
 AnalysisStore
                 save_analysis(track_id, versions, summary, key_candidates, detail)
@@ -434,16 +482,19 @@ erDiagram
     TRANSITION ||--o{ NOTE : "has"
     TAG ||--o{ TAG_ASSIGNMENT : "used in"
     TRACK ||--o{ TAG_ASSIGNMENT : "tagged with"
+    FILTER_PRESET {
+        text name
+        json settings
+    }
     TRANSITION ||--o{ TAG_ASSIGNMENT : "tagged with"
     GRAPH ||--o{ NODE : "contains"
     TRACK ||--o{ NODE : "placed as"
     GRAPH ||--o{ LINK : "contains"
     NODE ||--o{ LINK : "from / to"
     LINK }o--|| TRANSITION : "is (looked up by A,B)"
-    PLAY ||--o{ PLAY_STEP : "in order"
-    GRAPH |o--o{ PLAY : "played from"
-    TRACK ||--o{ PLAY_STEP : "played"
-    NODE |o--o{ PLAY_STEP : "route taken"
+    GRAPH ||--o{ PLAY_RECORD : "played as"
+    PLAY_RECORD ||--o{ PLAYED_STEP : "in order"
+    NODE ||--o{ PLAYED_STEP : "route taken"
 ```
 
 (Analysis lives in `analysis.db`, everything else in `library.db`. The arrow from LINK to TRANSITION is a lookup by
@@ -463,16 +514,18 @@ These are things the spec doesn't settle. The model above leaves room for either
 | F4 | Should a transition count as existing just because it's used in a graph or a play, without a rating or note? | Yes, so "have I used A→B" can be answered. Easy to change. |
 | F5 | One note per track/transition, or several dated notes? | Stores a list, which covers both. |
 | F6 | What a tag "symbol" is: an emoji, a character you type, a colour, an icon from a set? | Stores it as text. |
-| F7 | What scale the rating on a tag uses (1–5 like transitions?), and whether a tag can be put on without a rating. | Stores a number, scale undecided. |
-| F8 | Do tracks get their own plain rating, outside tags? | No, because the spec only mentions transition ratings and tag ratings. |
-| F9 | Can the same track appear more than once in one graph (for example on two branches)? | Allowed by the structure. |
-| F10 | Are filter choices and weights saved (with a graph, or as presets), or set each time? | Not stored. |
+| F7 | ~~Tag rating scale~~ **Answered 20:58:** 1–5, and can be left empty. | Done (4.2). |
+| F8 | ~~Plain track rating?~~ **Answered 20:58:** yes, tags are secondary. Still to confirm: is it 1–5 like transitions? | 1–5 assumed (4.3). |
+| F9 | ~~Same track twice in a graph?~~ **Answered 20:58:** yes on different branches; not played twice in a set, for now. | Done (5.1). |
+| F10 | ~~Save filter settings?~~ **Answered 20:59:** yes, as saved filter-combination presets. | Done (4.4). |
 | F11 | Is the pre-drawn energy curve saved with a graph, or drawn per request? (spec 11.6) | Not stored yet; a graph can gain a curve field later. |
 | F12 | Does a single branch need to be saved or reused on its own, apart from its graph? | A branch is saved as part of its graph. |
 | F13 | How a play knows a track is being played (you mark it, or later from DJ software, spec 10). | Stores the time if known. |
-| F14 | Can a recorded play be turned into an editable graph? | Plays and graphs are separate, so either answer fits. |
+| F14 | ~~Turn a recorded play into a graph?~~ **Answered 20:58:** nothing is turned into anything; a saved play is in the workspace like any graph. | Done (6). |
 | F15 | Does "history" also mean a log of changes (old ratings, edit history)? | Current values plus created/updated times only. |
-| F16 | Can a graph loop back on itself (a link back to an earlier node)? Spec 3.2 describes branching and rejoining but not loops. | Not prevented by the structure. |
+| F16 | ~~Can a graph loop back?~~ Settled by F9: a loop would play a track twice. | Refused (5.1). |
+| F17 | Playing from a pre-made graph: record the route on that graph, or save it as a graph of its own? | Record on the graph played from (6). |
+| F18 | Should a graph remember which filter preset was used with it? | Not stored; presets stand on their own. |
 
 ---
 
@@ -487,6 +540,7 @@ interface. Names may change.
 CREATE TABLE track (
   id            INTEGER PRIMARY KEY,
   path          TEXT NOT NULL,
+  rating        INTEGER CHECK (rating BETWEEN 1 AND 5),  -- your rating (4.3), F8
   fingerprint   TEXT,                 -- F1
   artist        TEXT,
   title         TEXT,
@@ -539,12 +593,20 @@ CREATE TABLE tag_assignment (
   tag_id        INTEGER NOT NULL REFERENCES tag(id),
   track_id      INTEGER REFERENCES track(id),
   transition_id INTEGER REFERENCES transition(id),
-  rating        REAL,                 -- F7
+  rating        INTEGER CHECK (rating BETWEEN 1 AND 5),  -- may be empty
   created_at    TEXT NOT NULL,
   updated_at    TEXT NOT NULL,
   CHECK ((track_id IS NULL) <> (transition_id IS NULL)),
   UNIQUE (tag_id, track_id),
   UNIQUE (tag_id, transition_id)
+);
+
+CREATE TABLE filter_preset (          -- 4.4
+  id            INTEGER PRIMARY KEY,
+  name          TEXT NOT NULL,
+  settings      TEXT NOT NULL,        -- JSON: filters on, values, weights; shape still open (spec 11.3)
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
 );
 
 CREATE TABLE graph (                  -- spec 3.2
@@ -563,23 +625,23 @@ CREATE TABLE graph_link (
   from_node     INTEGER NOT NULL REFERENCES graph_node(id),
   to_node       INTEGER NOT NULL REFERENCES graph_node(id),
   PRIMARY KEY (from_node, to_node)
+  -- "no track twice on one route" (5.1) is checked in code when a link is added
 );
 
-CREATE TABLE play (                   -- spec 4
+CREATE TABLE play_record (            -- spec 4, section 6
   id            INTEGER PRIMARY KEY,
-  mode          TEXT NOT NULL CHECK (mode IN ('on_the_fly','from_graph')),
-  graph_id      INTEGER REFERENCES graph(id),
-  name          TEXT,
+  graph_id      INTEGER NOT NULL REFERENCES graph(id),
   started_at    TEXT NOT NULL,
   ended_at      TEXT
 );
-CREATE TABLE play_step (
-  play_id       INTEGER NOT NULL REFERENCES play(id),
+CREATE TABLE played_step (
+  record_id     INTEGER NOT NULL REFERENCES play_record(id),
   position      INTEGER NOT NULL,
+  node_id       INTEGER REFERENCES graph_node(id) ON DELETE SET NULL,
   track_id      INTEGER NOT NULL REFERENCES track(id),
-  graph_node_id INTEGER REFERENCES graph_node(id),
   played_at     TEXT,                 -- F13
-  PRIMARY KEY (play_id, position)
+  PRIMARY KEY (record_id, position),
+  UNIQUE (record_id, track_id)        -- not twice in a set, for now
 );
 
 -- analysis.db ------------------------------------------------------------

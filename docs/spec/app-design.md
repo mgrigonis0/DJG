@@ -1,6 +1,6 @@
 # DJ Graph: app design spec
 
-**Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026.
+**Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026 (20:59).
 
 This records the app's functional design as Martynas described it in the project chat. It is meant to be safe and
 retraceable, so it keeps his own terms and does not merge, simplify or add functions he has not decided on.
@@ -50,6 +50,8 @@ First versions are "for getting a feel for this Idea, Is It okay, what Is It lac
 - **Rejoining:** branches "may tie up In some place and continue as one no longer split, so you have options where to go" (19:38).
   The purpose: "several routes you can take depending on how you want the music to go, but Inevitably end up at the same track" (19:20).
 - **Branchings can be saved** (19:20).
+- **The same track on different branches** of one graph: "definintely allowed" (20:58).
+- **A track is not played twice in a set**, "for now" (20:58).
 
 ### 3.3 Transitions (A→B)
 
@@ -89,6 +91,8 @@ What can influence the offerings:
    rejoins and inserted tracks (19:38).
 2. **On the fly**: play without any pre-graphing. You are suggested tracks based on filters, user evaluation,
    and whether the user has notes on that transition (19:20). **On-the-fly play gets recorded** (19:38) and **saved** (19:38).
+   A saved play is not a separate thing that has to be turned into a graph: "there's no turning anything Into anything.
+   Its saved, therefore on the workspace and a workspace Is a workspace" (20:58). So it can be edited like any graph.
 3. **Play from a pre-made graph**: "play out of a pre-meditated graph" (19:20).
 
 ## 5. Filters and weighting
@@ -106,6 +110,7 @@ What can influence the offerings:
 - **No simplification before an alpha/beta:** "let's not get Into simplifications before any of this Is tied Into
   at least a alpha/beta version" (20:00).
 - **User's own custom tags work as filters** (section 7.2).
+- **Saved filter presets:** a filter combination can be saved as a preset, "that would be lovely to have" (20:59).
 - **Cold start:** a new user has no ratings or tags, so the first suggestions rely on the off-the-shelf metrics,
   "which are exactly key, bpm, energy" (20:08).
 
@@ -159,8 +164,14 @@ From 19:38:
 - The user can **create their own filters**, which "mean something only to him".
 - They work **like creating tags**: you give a tag **a symbol and/or a name**.
 - You can assign **that tag plus a rating** to **a track or a transition**.
+- The tag's rating is **1 to 5**, and a tag can be added with the rating **left untouched** (20:58).
 - Purpose: "the freedom to create your own workspace with your own custom markings".
 - Tags are **searchable**, which "helps with finding what you need".
+
+### 7.2.1 Track ratings
+
+- Tracks have a **plain rating** of their own: "plain rating as well. tag Is a secondary way of rating something" (20:58).
+  The scale is not stated; 1 to 5 like transitions is assumed until confirmed.
 
 ### 7.3 Notes
 
@@ -213,7 +224,10 @@ The app "will have to have history" to remember (19:38):
 12. **Ratings tied to mix points** within a pair: not for now (20:08), so possibly later.
 13. **Per-graph meaning of ratings/notes**: global "for now" (20:08), so possibly revisited.
 14. **Window size and always-on-top behaviour** in practice (17:12).
-15. Anything Martynas "might've missed": "as we build, I can always come back to It" (19:44).
+15. **Filter presets with graphs**: presets are wanted (20:59); whether a graph remembers which preset was used is open.
+16. **Playing from a pre-made graph**: whether the route taken is recorded on that graph or saved as a graph of its own.
+17. **Track rating scale**: assumed 1 to 5 (20:58).
+18. Anything Martynas "might've missed": "as we build, I can always come back to It" (19:44).
 
 ## 12. Not adopted (Claude suggestions, kept for the record)
 
@@ -237,5 +251,8 @@ The app "will have to have history" to remember (19:38):
 
 ## Change log
 
+- **16 Dec 2026, 20:58**: tag ratings 1 to 5 and optional (7.2); plain track ratings (7.2.1); same track allowed on
+  different branches but not played twice in a set (3.2); a saved play is a workspace graph like any other (4).
+  Saved filter presets (5, 20:59). Open items 15 to 17 added. Data model: [`data-model.md`](data-model.md).
 - **16 Dec 2026**: first version, from the project chat discussion of 16 Dec 2026 (17:12 to 20:09 UTC), plus
   background from 10 and 11 Dec.
