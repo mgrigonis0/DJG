@@ -1,6 +1,6 @@
 # DJ Graph: app design spec
 
-**Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026 (20:59).
+**Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026 (21:08).
 
 This records the app's functional design as Martynas described it in the project chat. It is meant to be safe and
 retraceable, so it keeps his own terms and does not merge, simplify or add functions he has not decided on.
@@ -93,7 +93,9 @@ What can influence the offerings:
    and whether the user has notes on that transition (19:20). **On-the-fly play gets recorded** (19:38) and **saved** (19:38).
    A saved play is not a separate thing that has to be turned into a graph: "there's no turning anything Into anything.
    Its saved, therefore on the workspace and a workspace Is a workspace" (20:58). So it can be edited like any graph.
-3. **Play from a pre-made graph**: "play out of a pre-meditated graph" (19:20).
+3. **Play from a pre-made graph**: "play out of a pre-meditated graph" (19:20). Nothing is logged or saved separately
+   for now: "since I played an existing set, there's no new save there seperately. maybe for now, nothing gets logged,
+   It's just a followable graph" (21:08).
 
 ## 5. Filters and weighting
 
@@ -224,8 +226,8 @@ The app "will have to have history" to remember (19:38):
 12. **Ratings tied to mix points** within a pair: not for now (20:08), so possibly later.
 13. **Per-graph meaning of ratings/notes**: global "for now" (20:08), so possibly revisited.
 14. **Window size and always-on-top behaviour** in practice (17:12).
-15. **Filter presets with graphs**: presets are wanted (20:59); whether a graph remembers which preset was used is open.
-16. **Playing from a pre-made graph**: whether the route taken is recorded on that graph or saved as a graph of its own.
+15. **Filter presets with graphs**: a graph does not remember which preset was used, for now (21:08); could come later.
+16. **Logging plays from a pre-made graph**: not for now (21:08), so possibly later.
 17. **Track rating scale**: assumed 1 to 5 (20:58).
 18. Anything Martynas "might've missed": "as we build, I can always come back to It" (19:44).
 
@@ -253,6 +255,7 @@ The app "will have to have history" to remember (19:38):
 
 - **16 Dec 2026, 20:58**: tag ratings 1 to 5 and optional (7.2); plain track ratings (7.2.1); same track allowed on
   different branches but not played twice in a set (3.2); a saved play is a workspace graph like any other (4).
-  Saved filter presets (5, 20:59). Open items 15 to 17 added. Data model: [`data-model.md`](data-model.md).
+  Saved filter presets (5, 20:59). Playing from a pre-made graph logs nothing for now, and a graph doesn't remember
+  its filter preset for now (4, 21:08). Open items 15 to 17 added. Data model: [`data-model.md`](data-model.md).
 - **16 Dec 2026**: first version, from the project chat discussion of 16 Dec 2026 (17:12 to 20:09 UTC), plus
   background from 10 and 11 Dec.

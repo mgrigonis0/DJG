@@ -1,7 +1,7 @@
 # DJ Graph: data model proposal
 
 **Status:** proposal for Martynas to review, 16 Dec 2026. Nothing here is built yet.
-Updated the same day (20:58) with his answers on tag ratings, track ratings, repeated tracks, recorded plays and filter presets.
+Updated the same day (20:58 to 21:08) with his answers on tag ratings, track ratings, repeated tracks, recorded plays and filter presets.
 
 This describes how the app would store its data: tracks and their analysis, A→B transitions, the user's own layer
 (ratings, notes, tags), workspace graphs (pre-set or recorded while playing), and history. It follows [`app-design.md`](app-design.md) (the spec) and
@@ -222,7 +222,7 @@ A saved, named combination of filters and their settings, to pick again later (2
 Which filters exist and how weights work (sliders or otherwise) is still open (spec 5, 11.3). So the settings are
 stored as one flexible block of named values rather than a fixed column per filter: adding a filter or changing how
 weights work later doesn't change the table, and older presets still load (a filter they don't mention is simply off).
-⚑ F18 asks whether a graph should remember which preset was used with it.
+A graph does not remember which preset was used with it, for now (21:08, F18).
 
 ---
 
@@ -302,7 +302,7 @@ The structure supports each way of asking for a track (spec 3.4) without merging
 | Insert by filters | any point in the graph → same, with the chosen filters |
 
 Filters, weights and the pre-drawn energy curve are inputs to those requests. Filter combinations can be saved as
-named presets (4.4). Whether a preset or a curve is saved *with a graph* is open. ⚑ F11, F18
+named presets (4.4); a graph doesn't store its preset, for now (F18). Whether a curve is saved with a graph is open. ⚑ F11
 
 ### 5.3 Saved graphs
 
@@ -324,12 +324,16 @@ saved is a graph from section 5, and it can be opened, branched and edited like 
 
 - **On the fly:** playing starts a new graph. Each track you play becomes a node, linked from the one before. When you
   stop, you have a linear graph, and it's already a normal graph.
-- **From a pre-made graph:** you play through the graph's nodes, choosing a route at each branch.
+- **From a pre-made graph:** you follow the graph, choosing a route at each branch. **Nothing is logged and nothing
+  new is saved, for now** (21:08): "since I played an existing set, there's no new save there separately ... It's just
+  a followable graph."
 
-What the graph alone can't show is *which route was actually taken, in what order, and when*. That is kept as a
-**play record** attached to the graph. It's a log, not a second structure: it points at the graph's own nodes.
+For on-the-fly play there is one thing the graph alone stops showing once you edit it (for example add branches to it
+afterwards): *which route was actually played, in what order, and when*. So an on-the-fly play also keeps a small
+**play record** next to its graph. It's a log, not a second structure: it points at the graph's own nodes.
+⚑ F17 asks whether even this is wanted.
 
-**Play record** (one per time a graph is played)
+**Play record** (one per on-the-fly play)
 
 | Field | What it is |
 |---|---|
@@ -351,9 +355,8 @@ Each pair of consecutive steps follows a link, which is a transition A→B (sect
 while playing lands in the same global layer. The "not twice in a set" rule from 5.1 applies here as well: a play
 record can't hold the same track twice.
 
-⚑ F17: when you play from a pre-made graph, should the record go on that same graph, or should the night's route be
-saved as a graph of its own? The model handles both. Until decided, it attaches the record to the graph you played from,
-since that keeps "a workspace is a workspace".
+If logging plays from pre-made graphs is wanted later, the same play record can be attached to those graphs too,
+without changing anything else.
 
 ---
 
@@ -453,7 +456,7 @@ LibraryStore
                 remove_link(from_node, to_node)
                 load_graph(id) -> nodes + links, ready to draw                    (5)
                 graphs_using_transition(from_track, to_track)
-  playing       start_play_record(graph_id) -> PlayRecord / end_play_record(record_id)    (6)
+  playing       start_play_record(graph_id) -> PlayRecord / end_play_record(record_id)    (6, on the fly only)
                 add_played_step(record_id, node_id, played_at?)
                 list_play_records(graph_id)
                 (on the fly = create_graph + add_node/add_link as you go + a play record)
@@ -524,8 +527,8 @@ These are things the spec doesn't settle. The model above leaves room for either
 | F14 | ~~Turn a recorded play into a graph?~~ **Answered 20:58:** nothing is turned into anything; a saved play is in the workspace like any graph. | Done (6). |
 | F15 | Does "history" also mean a log of changes (old ratings, edit history)? | Current values plus created/updated times only. |
 | F16 | ~~Can a graph loop back?~~ Settled by F9: a loop would play a track twice. | Refused (5.1). |
-| F17 | Playing from a pre-made graph: record the route on that graph, or save it as a graph of its own? | Record on the graph played from (6). |
-| F18 | Should a graph remember which filter preset was used with it? | Not stored; presets stand on their own. |
+| F17 | ~~Playing from a pre-made graph: where is it recorded?~~ **Answered 21:08:** nothing logged for now, it's just a followable graph. Still to confirm: should an on-the-fly play keep its small play record (order and times), so the played route stays visible after the graph is edited? | Kept for on-the-fly only (6). |
+| F18 | ~~Graph remembers its filter preset?~~ **Not for now** (21:08); you pick a preset when you open a graph. Could be added later. | Not stored. |
 
 ---
 
@@ -628,7 +631,7 @@ CREATE TABLE graph_link (
   -- "no track twice on one route" (5.1) is checked in code when a link is added
 );
 
-CREATE TABLE play_record (            -- spec 4, section 6
+CREATE TABLE play_record (            -- spec 4, section 6; on-the-fly plays only, for now
   id            INTEGER PRIMARY KEY,
   graph_id      INTEGER NOT NULL REFERENCES graph(id),
   started_at    TEXT NOT NULL,
