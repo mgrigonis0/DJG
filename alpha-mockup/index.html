@@ -229,7 +229,7 @@ body{font-size:13px}
 .undo{min-height:32px;padding:0 12px;font-weight:600}
 .savebtn{min-height:30px;font-weight:700;padding:0 14px}
 button.armd{background:var(--warn);border-color:var(--warn);color:#fff;font-weight:600}
-.nxs{padding:8px 12px;border-bottom:1px solid var(--line)}.nxs input{width:100%;min-height:32px}
+.nxs{padding:2px 12px 6px;background:#191919}.nxs input{width:100%;min-height:30px}.lh.libh{position:static;border-bottom:0;padding-bottom:4px}.lh.fl{background:none;font-weight:500;padding:3px 12px}
 .nr.miss .t,.nr.miss .a{opacity:.55}
 .node.miss{border-style:dashed;border-color:oklch(.62 .12 25)}.node.miss .t{opacity:.6}
 tr.miss td{opacity:.5}
@@ -244,15 +244,16 @@ tr.miss td{opacity:.5}
 #compact{display:none}
 body.cmp #frame,body.cmp footer{display:none}
 body.cmp #compact{display:flex;flex-direction:column;width:440px;margin:0 auto;height:calc(100vh - 42px);border-left:1px solid var(--line);border-right:1px solid var(--line);background:var(--panel);overflow:hidden}
-body.cmp #nowbar{display:none}.cph button{white-space:nowrap;flex:none}.cph{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}.cph b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cpn,.cpx{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
+body.cmp #nowbar{display:none}.cph button{white-space:nowrap;flex:none}.cph{display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid var(--line);font-size:13px}.cph b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpn,.cpx{padding:7px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}.cpn .eb{height:20px}
 .cpx{border-left:3px solid var(--bc,transparent)}
 .cpl{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--mute)}.cpl .sp{flex:1}
 .cpt{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cpn .tl{font-size:22px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums}
+.cpr{display:flex;align-items:baseline;gap:10px}.cpr .cpt{flex:1;min-width:0}.cpn .tl{font-size:19px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums;flex:none}
+.cpg{display:flex;align-items:center;gap:8px}.cpg .mesh{flex:1 1 0;min-width:0;width:auto}#nphrc{font-size:12px;color:var(--mute);white-space:nowrap;flex:none;width:96px;text-align:right}
 .cpm{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cpn .mesh,.cpx .mesh{height:14px;position:relative}
-.cpa{display:flex;gap:8px}.cpa .mixin{flex:1;min-height:40px;font-size:15px}
+.cpa{display:flex;gap:8px;margin-top:3px}.cpa .mixin{flex:1;min-height:34px;font-size:14px}.cpa .undo{min-height:34px}
 .cpl2{flex:1;overflow:auto}
 #cmpB{display:none}#cmpB.on{display:inline-flex}
 </style></head>
@@ -677,20 +678,23 @@ const curDiv=t=>{const n=Math.max(2,Math.min(64,Math.round(barsOf(t)/S.harm.grid
 function gridNow(t){const bars=barsOf(t);const n=Math.max(2,Math.min(64,Math.round(bars/S.harm.grid)));const at=P.pos/durOf(t)*n;
   return Array.from({length:n},(_,i)=>`<span class="${i+1<=at?'old':i<=at?'now':''}"></span>`).join('')+`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`}
 function nextPhrase(t){const bar=P.pos*t.bpm/240;const ph=phrases(t);const nx=ph.find(b=>b>bar+.5);return nx==null?null:{bar:nx,sec:(nx-bar)*240/t.bpm}}
+function phraseShort(t){const n=nextPhrase(t);return n?`phrase in ${fmt(n.sec)}`:'no phrase left'}
 function nextPhraseTxt(t){const n=nextPhrase(t);return n?`Next phrase in ${fmt(n.sec)} · bar ${n.bar+1}`:'No phrase change left in this track'}
 function playRight(){
   const g=PG();const c=pCur(),t=c?T[c.t]:null;const go=graphOpts(g);const x={before:t?[t]:[],after:[]};const pl=played();const gT=new Set(go.ids.map(i=>nodeById(g,i).track));const free=g.id==='FREE';
   const isOn=(n,tid)=>P.pick&&P.pick.t===tid&&(P.pick.n||'')===(n||'');const bm=branchMap(g,go.ids);
-  let h=`<div class="nxs"><input id="nxQ" type="search" placeholder="Search the whole library" value="${esc(U.nxQ)}" aria-label="Search the whole library"></div>`;
-  const q=U.nxQ.trim().toLowerCase();
-  if(q){const hits=TRACKS.filter(tt=>tt.id!==t?.id&&(tt.artist+' '+tt.title).toLowerCase().includes(q)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>(b.s??-1)-(a.s??-1)||a.tt.title.localeCompare(b.tt.title)).slice(0,40);
-    h+=`<div class="lh"><span>Search results</span><span>${hits.length?'':'no match'}</span></div>`+hits.map(({tt})=>{const gn=g.nodes.find(n=>n.track===tt.id);return rowHTML({n:gn?.id||null,t:tt},x,'lb',[pl.has(tt.id)?'played tonight':'',gn?'in this graph':''].filter(Boolean).join(' · '),isOn(gn?.id||'',tt.id),'pick')}).join('');
-    return ['Next track',h]}
+  let h='';
   if(!free||go.ids.length)h+=`<div class="lh"><span>${go.rejoin?'Rejoin the graph':free?'In your route':'In this graph'}</span><span>${go.ids.length?'':go.rejoin?'nothing to rejoin':'end of route'}</span></div>`+
     go.ids.map(o=>{let info='';if(go.rejoin){const d=go.dist.get(o);info=d===9?'elsewhere in the graph':d?`${d} step${d>1?'s':''} further along`:'next on the graph'}else if(t){const {meet,ends}=optInfo(g,o,go.ids);info=(meet?`rejoins at ${esc(T[nodeById(g,meet[0]).track].title)}`:'own route')+` · ${ends} ending${ends===1?'':'s'}`}
       const tr=T[nodeById(g,o).track];const bi=bm[o];return rowHTML({n:o,t:tr},x,'gr',info,isOn(o,tr.id),'pick',bi)}).join('');
+  /* library block: heading, search, filters, then the list (search results replace the suggestions) */
+  h+=`<div class="lh libh"><span>From your library</span></div><div class="nxs"><input id="nxQ" type="search" placeholder="Search" value="${esc(U.nxQ)}" aria-label="Search the whole library"></div>`+filtersBlock().replace('class="lh" style="top:0"','class="lh fl" style="position:static"');
+  const q=U.nxQ.trim().toLowerCase();
+  if(q){const hits=TRACKS.filter(tt=>tt.id!==t?.id&&(tt.artist+' '+tt.title).toLowerCase().includes(q)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>(b.s??-1)-(a.s??-1)||a.tt.title.localeCompare(b.tt.title)).slice(0,40);
+    h+=(hits.length?'':'<div class="pad small mute">No match.</div>')+hits.map(({tt})=>{const gn=g.nodes.find(n=>n.track===tt.id);return rowHTML({n:gn?.id||null,t:tt},x,'lb',[pl.has(tt.id)?'played tonight':'',gn?'in this graph':''].filter(Boolean).join(' · '),isOn(gn?.id||'',tt.id),'pick')}).join('');
+    return ['Next track',h]}
   const lib=TRACKS.filter(tt=>!pl.has(tt.id)&&!gT.has(tt.id)&&!isMissing(tt.id)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>a.s==null||!t||a.s===b.s?a.tt.title.localeCompare(b.tt.title):b.s-a.s).slice(0,25);
-  h+=`<div class="lh"><span>From your library</span><span>${t?'ranked against what\'s playing':''}</span></div>`+filtersBlock().replace('class="lh" style="top:0"','class="lh" style="position:static"')+lib.map(({tt})=>rowHTML({n:null,t:tt},x,'lb','',isOn('',tt.id),'pick')).join('');
+  h+=lib.map(({tt})=>rowHTML({n:null,t:tt},x,'lb','',isOn('',tt.id),'pick')).join('');
   return ['Next track',h];
 }
 
@@ -711,8 +715,8 @@ function endSet(){if(live())autosave(P)}
 function compactHTML(){const c=pCur(),t=c?T[c.t]:null,pk=P.pick?T[P.pick.t]:null;const ea=U.armed==='endset';const bc=pickBC();
   const meta=x=>`${esc(x.artist)} · ${x.cam}${x.keyReal?'':'*'} · ${x.bpm} BPM · E ${x.energy.toFixed(1)}`;const kf=t&&pk?camScore(t.cam,pk.cam):null;
   return `<div class="cph"><span class="livedot"></span><span class="lvl">${P.playing?'LIVE':'PAUSED'}</span><b>${P.free?'Free play':esc(PG()?.name||'')}</b><span class="sp" style="flex:1"></span><button data-act="pause">${P.playing?'Pause':'Play'}</button><button class="${ea?'armd':'ghost'}" data-act="stop" data-arm="endset">${ea?'End set?':'End set'}</button><button class="ghost" data-act="compact">Expand</button></div>
-  <div class="cpn"><div class="cpl"><span>Now playing${P.route.length>1?` · ${P.route.length-1} played`:''}</span><span class="sp"></span><span class="tl">${t?'-'+fmt(Math.max(0,durOf(t)-P.pos)):''}</span></div>
-    <div class="cpt">${t?esc(t.title):'<span class="mute">Choose a first track below</span>'}</div>${t?`<div class="cpm">${meta(t)}</div>${ebars(t,1,30)}<div class="mesh gridn" id="gnow">${gridNow(t)}</div><div class="small mute" id="nphr">${nextPhraseTxt(t)}</div>`:''}</div>
+  <div class="cpn"><div class="cpl"><span>Now playing${P.route.length>1?` · ${P.route.length-1} played`:''}</span></div>
+    <div class="cpr"><span class="cpt">${t?esc(t.title):'<span class="mute">Choose a first track below</span>'}</span><span class="tl">${t?'-'+fmt(Math.max(0,durOf(t)-P.pos)):''}</span></div>${t?`<div class="cpm">${meta(t)}</div>${ebars(t,1,20)}<div class="cpg"><div class="mesh gridn" id="gnow">${gridNow(t)}</div><span id="nphrc">${phraseShort(t)}</span></div>`:''}</div>
   <div class="cpx" ${bc?`style="--bc:${bc}"`:''}><div class="cpl"><span>Next${isJump()?' · jump':''}</span><span class="sp"></span>${kf!=null?`<span style="color:${scol(kf)}">${t.cam} → ${pk.cam}${pk.keyReal?'':'*'} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
     <div class="cpt" style="font-size:16px">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="cpm">${meta(pk)}</div>`:''}${t&&pk?`<div class="mesh" id="mesh">${meshIn(t,pk)}</div>`:''}
     <div class="cpa">${P.hist.length?'<button class="undo" data-act="undo">↶ Undo</button>':''}<button class="pri mixin ${bc?'br':''}" ${pk?'data-act="mix"':'disabled'}>${pk?`${c?'Mix in':'Start with'} →`:c?'Mix in':'Start'}</button>${P.free&&P.route.length?'<button class="ghost" data-act="savefree">Save as graph</button>':''}</div></div>
@@ -857,7 +861,7 @@ function preview(id){const t=T[id];cancelAnimationFrame(pvRaf);
 let pB=-1;
 let lvT=0;setInterval(()=>{if(!live()||!P.playing)return;const c=pCur();if(!c)return;const t=T[c.t];P.pos=Math.min(durOf(t),P.pos+0.2*SPEED);nowbar();if(++lvT%5===0)savLive();
   document.querySelectorAll('#zCb .ph,#compact .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('#zCb .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);document.querySelectorAll('#compact .tl').forEach(x=>x.textContent='-'+fmt(Math.max(0,durOf(t)-P.pos)));
-  const gn=$('#gnow');if(gn)gn.innerHTML=gridNow(t);const np=$('#nphr');if(np)np.textContent=nextPhraseTxt(t);document.querySelectorAll('.nprog').forEach(x=>x.style.width=(P.pos/durOf(t)*100)+'%');
+  const gn=$('#gnow');if(gn)gn.innerHTML=gridNow(t);const np=$('#nphr');if(np)np.textContent=nextPhraseTxt(t);const nc=$('#nphrc');if(nc)nc.textContent=phraseShort(t);document.querySelectorAll('.nprog').forEach(x=>x.style.width=(P.pos/durOf(t)*100)+'%');
   const k=curDiv(t)+':'+S.harm.grid;if(P.pick&&k!==U.lastPh){U.lastPh=k;const m=$('#mesh');if(m)m.innerHTML=meshIn(t,T[P.pick.t])}},200);
 
 document.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;const box=e.target.closest('#canvas');if(!box)return;e.preventDefault();const k='ws';U.zoom[k]=clampZ(U.zoom[k]*(e.deltaY<0?1.1:1/1.1));render()},{passive:false});
