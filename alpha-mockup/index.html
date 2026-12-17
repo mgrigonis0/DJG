@@ -84,7 +84,11 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#1b1722}tbody tr.on{background
 .node .ord{position:absolute;top:4px;right:6px;font-size:10px;color:#c9b8e0;background:var(--sel);color:#141119;border-radius:8px;padding:0 5px;font-weight:800}
 svg.links{position:absolute;left:0;top:0;pointer-events:none}
 svg.links path.hit{pointer-events:stroke;cursor:pointer;stroke:transparent;stroke-width:14;fill:none}
-svg.links path.ln{fill:none;stroke-width:2.2}
+svg.links path.ln{fill:none;stroke-width:2.2;pointer-events:none}
+svg.links path.hit:hover+path.ln{stroke-width:4}
+.lk{position:absolute;transform:translate(-50%,-50%);min-height:0;height:20px;padding:0 6px;border-radius:10px;font-size:11px;line-height:18px;font-weight:700;background:#18141e;border:1px solid var(--c);color:var(--c);z-index:2;white-space:nowrap}
+.lk.empty{border-style:dashed;color:var(--mute);border-color:#5a5168}
+.lk:hover,.lk.on{background:var(--c);color:#141119;border-style:solid}
 svg.links path.ln.on{stroke-width:4}
 .emptyhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
 .act{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -360,16 +364,17 @@ function renderWs(){
   const {pos,routes}=layout(g);
   const W_=Math.max(...Object.values(pos).map(p=>p.x))+300,H_=Math.max(...Object.values(pos).map(p=>p.y))+140;
   box.style.width=W_+'px';box.style.height=H_+'px';
-  let svg=`<svg class="links" width="${W_}" height="${H_}">`;
+  let chips='';let svg=`<svg class="links" width="${W_}" height="${H_}">`;
   g.links.forEach(([a,b])=>{const pts=routes[a+'|'+b];const[x1,y1]=pts[0],[x2,y2]=pts[1],mx=(x1+x2)/2;
     const A=nodeById(g,a).track,B=nodeById(g,b).track;const r=transOf(A,B)?.rating??null;const hasN=notesOn('x:'+tk(A,B)).length;
     const on=selLink&&selLink[0]===a&&selLink[1]===b;const d=routePath(pts);
-    svg+=`<path class="ln ${on?'on':''}" d="${d}" stroke="${rcol(r)}" marker-end="url(#ah)"/><path class="hit" data-l="${a}|${b}" d="${d}"/>`;
-    if(r||hasN)svg+=`<text x="${mx}" y="${(y1+y2)/2-6}" fill="${rcol(r)}" font-size="11" text-anchor="middle">${r?'★'+r:''}${hasN?' 📝':''}</text>`});
+    svg+=`<path class="hit" data-l="${a}|${b}" d="${d}"/><path class="ln ${on?'on':''}" d="${d}" stroke="${rcol(r)}" marker-end="url(#ah)"/>`;
+    chips+=`<button class="lk ${on?'on':''} ${r||hasN?'':'empty'}" data-l="${a}|${b}" style="left:${mx}px;top:${(y1+y2)/2}px;--c:${rcol(r)}" title="Rate or note this transition">${r?'★'+r:'☆'}${hasN?' ✎':''}</button>`;
+  });
   svg+=`<defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#8a7f9c"/></marker></defs></svg>`;
   const src=new Set(req?.type==='out'?req.xs:req?.type==='in'?[req.y]:req?.type==='between'?[req.x,req.y]:[]);
   const pending=req&&(req.type==='out'||req.type==='in');
-  box.innerHTML=svg+g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];const r=S.trackRating[t.id];
+  box.innerHTML=svg+chips+g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];const r=S.trackRating[t.id];
     const cls=['node',sel===n.id?'on':'',src.has(n.id)?'src':'',pending&&!src.has(n.id)?(targetOK(g,n.id)?'tgt':'dim'):''].join(' ');
     const outOn=req?.type==='out'&&req.xs.includes(n.id),inOn=req?.type==='in'&&req.y===n.id;
     return `<div class="${cls}" data-n="${n.id}" style="left:${p.x}px;top:${p.y}px" title="${esc(t.artist+' – '+t.title)}"><span class="stripe" style="background:${ecol(t.energy)}"></span><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span>${r?`<span style="color:#f5c35b">★${r}</span>`:''}</div></div>
@@ -390,7 +395,7 @@ $('#nodes').addEventListener('click',e=>{
     if(req?.type==='out'){req.xs=req.xs.includes(id)?req.xs.filter(x=>x!==id):[...req.xs,id];if(!req.xs.length)req=null}
     else req={type:'out',xs:[id]};renderWs();return}
   if(hi){const id=hi.dataset.hin;sel=null;selLink=null;req=req?.type==='in'&&req.y===id?null:{type:'in',y:id};renderWs();return}
-  const h=e.target.closest('path.hit');if(h){selLink=h.dataset.l.split('|');sel=null;req=null;renderWs();return}
+  const h=e.target.closest('path.hit,.lk');if(h){selLink=h.dataset.l.split('|');sel=null;req=null;renderWs();return}
   const n=e.target.closest('.node');
   if(!n){if(e.target.closest('svg')||e.target.id==='nodes')cancel();return}
   const id=n.dataset.n;
