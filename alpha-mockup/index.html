@@ -3,25 +3,25 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DJ Graph alpha mockup</title>
 <meta name="claude:search" content="Clickable mockup of the first DJ Graph alpha: a library tab with track ratings, notes and custom tags, and a graph workspace where you build linear or branching sets that can rejoin, asking for a next, previous, in-between or merging track ranked by key, BPM and energy with weight sliders, and rating and noting A to B transitions.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+
+
 <style>
 /* Same booth palette as the harmonic-meshing mockup. Red-amber-green only for scores and ratings. */
-:root{color-scheme:dark;--bg:#141119;--panel:#1d1924;--panel2:#241f2d;--line:#2d2836;--line2:#4a4256;--ink:#ece8f2;--mute:#9a93a8;--a:#6f9dff;--b:#d29bff;--hi:#fff;--sel:#d29bff}
+:root{color-scheme:dark;--bg:#161616;--panel:#1e1e1e;--panel2:#262626;--line:#303030;--line2:#444;--ink:#e4e4e4;--mute:#8c8c8c;--a:#7aa7ff;--b:#9a9a9a;--hi:#fff;--sel:#7aa7ff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button,input,select,textarea{font:inherit;color:var(--ink)}
 button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:32px;padding:0 10px}
 button:hover{border-color:var(--line2)}
-button.pri{background:#3a3346;border-color:#5a4f6a;color:var(--hi);font-weight:600}
+button.pri{background:#2f3a4d;border-color:#46597a;color:var(--hi);font-weight:600}
 button.ghost{background:none;border-color:transparent;color:var(--mute)}button.ghost:hover{color:var(--ink);border-color:var(--line)}
 button:disabled{opacity:.4;cursor:default}
 input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:32px;padding:4px 9px}
 textarea{width:100%;min-height:54px;resize:vertical}
 :focus-visible{outline:2px solid var(--hi);outline-offset:2px}
-header{display:flex;align-items:center;gap:18px;padding:8px 16px;border-bottom:1px solid var(--line);background:#18141e}
-header h1{font-size:17px;margin:0;font-weight:800;letter-spacing:-.01em}
+header{display:flex;align-items:center;gap:18px;padding:8px 16px;border-bottom:1px solid var(--line);background:#1a1a1a}
+header h1{font-size:15px;margin:0;font-weight:600}
 header h1 small{font-weight:400;color:var(--mute);font-size:12px;margin-left:6px}
 nav{display:flex;gap:2px}
 nav button{border:0;background:none;color:var(--mute);border-radius:6px;font-weight:600}
@@ -33,7 +33,7 @@ main{flex:1;display:flex;min-height:0}
 .col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
 .scroll{overflow:auto;min-height:0;flex:1}
 .pad{padding:12px 14px}
-h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:14px 0 6px;font-weight:600}
+h2{font-size:12px;color:var(--mute);margin:14px 0 6px;font-weight:600}
 h2:first-child{margin-top:0}
 h3{font-size:17px;margin:0;line-height:1.2}
 .mute{color:var(--mute)}.small{font-size:12px}
@@ -45,60 +45,60 @@ h3{font-size:17px;margin:0;line-height:1.2}
 #libDetail{width:340px;border-right:0}
 table{border-collapse:collapse;width:100%}
 th{position:sticky;top:0;background:var(--bg);text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
-td{padding:6px 8px;border-bottom:1px solid #201b28;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
-tbody tr{cursor:pointer}tbody tr:hover{background:#1b1722}tbody tr.on{background:#2a2335}
+td{padding:6px 8px;border-bottom:1px solid #232323;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+tbody tr{cursor:pointer}tbody tr:hover{background:#1c1c1c}tbody tr.on{background:#2a2a2a}
 .num{font-variant-numeric:tabular-nums;text-align:right}
 .ebar{display:inline-block;width:46px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-left:6px;overflow:hidden}
 .ebar i{display:block;height:100%;background:var(--b)}
 .est{color:var(--mute)}
-.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:20px;padding:0 8px;font-size:12px;line-height:20px;background:#211c29;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:20px;padding:0 8px;font-size:12px;line-height:20px;background:#232323;white-space:nowrap}
 .chip .r{color:#f5c35b;font-size:11px}
 .chip button{min-height:0;padding:0 2px;border:0;background:none;color:var(--mute);line-height:1}
 .taglist button.tg{display:flex;width:100%;justify-content:space-between;background:none;border-color:transparent;text-align:left}
-.taglist button.tg[aria-pressed=true]{background:#2a2335;border-color:var(--line2)}
+.taglist button.tg[aria-pressed=true]{background:#2a2a2a;border-color:var(--line2)}
 .stars{display:inline-flex;gap:1px}
-.stars button{border:0;background:none;min-height:0;padding:0 1px;font-size:17px;line-height:1;color:#4a4256}
+.stars button{border:0;background:none;min-height:0;padding:0 1px;font-size:17px;line-height:1;color:#444}
 .stars button.on{color:#f5c35b}
 .stars.sm button{font-size:13px}
 .dots{display:inline-flex;gap:2px}.dots button{min-height:0;width:18px;height:18px;padding:0;border-radius:50%;font-size:10px;border:1px solid var(--line2);background:none;color:var(--mute)}
-.dots button.on{background:#f5c35b;color:#141119;border-color:#f5c35b}
+.dots button.on{background:#f5c35b;color:#161616;border-color:#f5c35b}
 .note{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;white-space:pre-wrap}
 .note .when{display:block;font-size:11px;color:var(--mute);margin-top:2px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px}.kv span:nth-child(odd){color:var(--mute)}
-.curve{width:100%;height:56px;display:block;background:#18141e;border-radius:6px}
+.curve{width:100%;height:56px;display:block;background:#1a1a1a;border-radius:6px}
 .flag{color:#f5c35b;cursor:help}
 /* workspace */
 #wsSide{width:210px}
-#wsCanvasWrap{flex:1;position:relative;background:radial-gradient(circle at 1px 1px,#221d2a 1px,transparent 1px) 0 0/22px 22px}
+#wsCanvasWrap{flex:1;position:relative;background:var(--bg)}
 #wsCanvas{overflow:auto;position:absolute;inset:0}
 #wsInspector{width:380px;border-right:0;background:var(--panel)}
 .glist button{display:block;width:100%;text-align:left;background:none;border-color:transparent;margin-bottom:2px}
-.glist button[aria-pressed=true]{background:#2a2335;border-color:var(--line2)}
-.node{position:absolute;width:184px;height:62px;background:var(--panel);border:1px solid var(--line2);border-radius:9px;padding:6px 9px 6px 12px;cursor:pointer;overflow:hidden;user-select:none}
-.node:hover{border-color:#6a5f7c}
-.node.on{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
+.glist button[aria-pressed=true]{background:#2a2a2a;border-color:var(--line2)}
+.node{position:absolute;width:184px;height:62px;background:var(--panel);border:1px solid var(--line2);border-radius:5px;padding:6px 9px 6px 12px;cursor:pointer;overflow:hidden;user-select:none}
+.node:hover{border-color:#5a5a5a}
+.node.on{border-color:var(--sel);}
 .node .stripe{position:absolute;left:0;top:0;bottom:0;width:4px}
 .node .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node .a{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .node .m{font-size:11px;color:var(--mute);display:flex;gap:8px}
-.node .ord{position:absolute;top:4px;right:6px;font-size:10px;color:#c9b8e0;background:var(--sel);color:#141119;border-radius:8px;padding:0 5px;font-weight:800}
+.node .ord{position:absolute;top:4px;right:6px;font-size:10px;color:#ccc;background:var(--sel);color:#161616;border-radius:8px;padding:0 5px;font-weight:800}
 svg.links{position:absolute;left:0;top:0;pointer-events:none}
 svg.links path.hit{pointer-events:stroke;cursor:pointer;stroke:transparent;stroke-width:14;fill:none}
 svg.links path.ln{fill:none;stroke-width:2.2;pointer-events:none}
 svg.links path.hit:hover+path.ln{stroke-width:4}
-.lk{position:absolute;transform:translate(-50%,-50%);min-height:0;height:20px;padding:0 6px;border-radius:4px;font-size:11px;line-height:18px;font-weight:700;background:#18141e;border:1px solid var(--c);color:var(--c);z-index:2;white-space:nowrap}
-.lk.empty{border-style:dashed;color:var(--mute);border-color:#5a5168}
-.lk:hover,.lk.on{background:var(--c);color:#141119;border-style:solid}
+.lk{position:absolute;transform:translate(-50%,-50%);min-height:0;height:20px;padding:0 6px;border-radius:4px;font-size:11px;line-height:18px;font-weight:700;background:#1a1a1a;border:1px solid var(--c);color:var(--c);z-index:2;white-space:nowrap}
+.lk.empty{border-style:dashed;color:var(--mute);border-color:#555}
+.lk:hover,.lk.on{background:var(--c);color:#161616;border-style:solid}
 svg.links path.ln.on{stroke-width:4}
 .emptyhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
 .act{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.req{background:#18141e;border:1px solid var(--line);border-radius:10px;padding:10px}
+.req{background:#1a1a1a;border:1px solid var(--line);border-radius:5px;padding:10px}
 .req .lbl{font-size:12px;color:var(--mute)}
 .wt{display:grid;align-items:center;gap:8px;font-size:13px}
 .wt input[type=range]{width:100%;accent-color:var(--b);min-height:0;padding:0;border:0;background:none}
 .wt output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
 .sug{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 6px;border-bottom:1px solid var(--line);align-items:center}
-.sug:hover{background:#221d2a}
+.sug:hover{background:#222}
 .sug .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sug .a{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fc-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
@@ -115,64 +115,72 @@ svg.links path.ln.on{stroke-width:4}
 .node:hover+.hd,.node:hover+.hd+.hd,.hd:hover,.hd.on,.node.on+.hd,.node.on+.hd+.hd,.node.tgt+.hd,.node.tgt+.hd+.hd,.node.src+.hd,.node.src+.hd+.hd{opacity:1}
 .hd:hover{color:var(--hi);border-color:var(--sel)}
 @media (prefers-reduced-motion:reduce){.hd{transition:none}}
-.hd.on{background:var(--sel);border-color:var(--sel);color:#141119}
-.node.src{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
-.node.tgt{border:1px dashed #46c27a}.node.tgt:hover{box-shadow:0 0 0 2px #46c27a}
+.hd.on{background:var(--sel);border-color:var(--sel);color:#161616}
+.node.src{border-color:var(--sel);}
+.node.tgt{border:1px dashed #46c27a}.node.tgt:hover{}
 .node.dim{opacity:.35;cursor:not-allowed}
-#pend{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;display:none;gap:10px;align-items:center;background:#2a2335;border:1px solid var(--sel);border-radius:9px;padding:6px 8px 6px 12px;font-size:13px}
+#pend{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;display:none;gap:10px;align-items:center;background:#2a2a2a;border:1px solid var(--sel);border-radius:5px;padding:6px 8px 6px 12px;font-size:13px}
 #pend span{flex:1}
 .score{font-weight:800;font-variant-numeric:tabular-nums;font-size:15px;text-align:right}
 .prev{display:flex;gap:4px;justify-content:flex-end}
 .prev button{min-height:28px;padding:0 8px}
 .prior{font-size:11px;color:#f5c35b}
-.toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:#3a2330;border:1px solid #7a3a52;color:var(--hi);padding:8px 14px;border-radius:8px;display:none;z-index:9;max-width:80vw}
-footer{border-top:1px solid var(--line);background:#18141e;padding:6px 14px;display:flex;align-items:center;gap:12px;min-height:46px}
+.toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:#2a2a2a;border:1px solid #555;color:var(--hi);padding:8px 14px;border-radius:8px;display:none;z-index:9;max-width:80vw}
+footer{border-top:1px solid var(--line);background:#1a1a1a;padding:6px 14px;display:flex;align-items:center;gap:12px;min-height:46px}
 footer .pv{flex:1;display:flex;align-items:center;gap:12px}
 footer canvas{flex:1;height:30px;max-width:620px}
-.tabs2{display:flex;gap:2px;margin-bottom:8px}.tabs2 button{flex:1}.tabs2 button[aria-pressed=true]{background:#3a3346;color:var(--hi)}
-.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.tabs2{display:flex;gap:2px;margin-bottom:8px}.tabs2 button{flex:1}.tabs2 button[aria-pressed=true]{background:#333;color:var(--hi)}
+.node.on,.node.src,.nr.on,.bx.on{outline:1px solid var(--sel);outline-offset:0}
+.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
 .pbar .sp{flex:1}
-.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:var(--panel2);color:var(--mute)}
-.seg button[aria-pressed=true]{background:#3a3346;color:var(--hi)}
-#playBody{padding:14px}
-.lbl{font-size:12px;color:var(--mute);margin-bottom:4px}
-.eb{position:relative;display:flex;align-items:flex-end;gap:1px;margin-top:8px;background:#18141e;border-radius:6px;padding:0 2px;overflow:hidden}
-.eb span{flex:1;background:#4a4256;border-radius:1px 1px 0 0}
-.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi);box-shadow:0 0 6px var(--b)}
-.now{background:var(--panel);border:1px solid var(--sel);border-radius:12px;padding:12px 14px}
-.now.empty{border-color:var(--line)}
-.now h3{margin:0}
-.oc{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:9px 11px;margin-bottom:8px;cursor:pointer}
-.oc:hover{border-color:#6a5f7c}.oc.on{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
-.oc .t{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oc .a{font-size:12px;color:var(--mute)}
-.lkb{display:inline-block;border:1px solid var(--c);color:var(--c);border-radius:4px;padding:0 5px;font-size:11px;font-weight:700}
-.mesh{display:flex;gap:2px;height:18px;margin:6px 0 3px}.mesh span{flex:1;border-radius:2px}
-.mixin{width:100%;min-height:46px;font-size:16px}
-.ratebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#2a2335;border:1px solid var(--line2);border-radius:10px;padding:8px 12px;margin-bottom:12px}
-.strip{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}
-.past{display:flex;flex-direction:column;gap:6px;opacity:.55;padding-top:24px}
-.past .pc{border:1px solid var(--line);border-radius:8px;padding:6px 9px}.past .t{font-weight:600}.past .a{font-size:12px;color:var(--mute)}.past .arr{color:var(--mute);padding-left:12px;font-size:12px}
-.mapv{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;height:calc(100vh - 190px)}
-.mapc{overflow:auto;background:radial-gradient(circle at 1px 1px,#221d2a 1px,transparent 1px) 0 0/22px 22px;border:1px solid var(--line);border-radius:10px;position:relative}
-.mside{overflow:auto}
-.node.mn{cursor:default}.node.mn[data-pick]{cursor:pointer}
-.node.mn.cur{border-color:var(--sel);box-shadow:0 0 0 3px var(--sel)}
-.node.mn.pk{border-color:var(--sel);border-style:dashed;box-shadow:0 0 0 2px #d29bff66}
-.node.mn.op{border-color:#8a7f9c}
-.node.mn.pl{opacity:.5}.node.mn.gone{opacity:.15}
-.node.mn .ph{top:auto;bottom:0;height:4px;width:4px;border-radius:2px}
-.decks{display:flex;flex-direction:column;gap:12px;max-width:900px}
-.deck{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.deck.a .now{border:0;padding:0;background:none}
-.deck.b{border-color:#5a4f6a}.deck h3{margin:0}
-.opts{gap:6px}.optb[aria-pressed=true]{background:#3a3346;border-color:var(--sel);color:var(--hi)}
-.routesv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:18px;align-items:start}
-.rt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:pointer;background:var(--panel)}
-.rt:hover{border-color:#6a5f7c}.rt.on{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
-.rchips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.rc{font-size:12px;border-left:3px solid var(--e);background:var(--panel2);border-radius:4px;padding:1px 6px;white-space:nowrap}.rc.cur{outline:1px solid var(--sel)}
-.rmeta{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;font-size:12px;color:var(--mute);margin-top:6px}
-.spark{display:inline-flex;align-items:flex-end;gap:2px;height:18px}.spark i{width:6px;background:var(--b);border-radius:1px}
-@media (max-width:900px){.strip,.routesv,.mapv{grid-template-columns:1fr}.mapv{height:auto}.mapc{height:360px}}
+.seg{display:flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}.seg button{border:0;border-radius:0;background:var(--panel2);color:var(--mute)}
+.seg button[aria-pressed=true]{background:#333;color:var(--hi)}
+#playBody{padding:12px 14px;display:flex;flex-direction:column}
+.lbl{font-size:12px;color:var(--mute);margin-bottom:3px}
+.eb{position:relative;display:flex;align-items:flex-end;gap:1px;margin-top:6px;background:#1a1a1a;border-radius:3px;overflow:hidden}
+.eb span{flex:1;background:#4a4a4a}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi)}
+.nowb{border:1px solid var(--line2);border-radius:5px;padding:10px 12px;background:var(--panel)}
+.nowb .nt{font-size:18px}
+.meshw{margin:10px 0;padding-top:8px;border-top:1px solid var(--line)}
+.mesh{display:flex;gap:1px;height:14px;margin:4px 0 2px}.mesh span{flex:1}.mesh.empty{background:#222}
+.mixin{width:100%;min-height:40px}
+.rateln{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.lkb{display:inline-block;border:1px solid var(--c);color:var(--c);border-radius:3px;padding:0 4px;font-size:11px}
+.nlist{border:1px solid var(--line);border-radius:5px;background:var(--panel);overflow:auto;min-height:0}
+.lh{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:12px;font-weight:600;color:var(--mute);background:#1a1a1a;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
+.lh.lib{top:0}
+.fbox{padding:8px 10px;border-bottom:1px solid var(--line)}
+.nr{display:grid;grid-template-columns:minmax(0,1fr) auto 32px 30px;gap:2px 10px;align-items:center;padding:6px 10px;border-bottom:1px solid #262626;cursor:pointer}
+.nr:hover{background:#232323}
+.nr.gr{border-left:3px solid var(--sel);padding-left:7px;background:#1f2329}
+.nr.gr:hover{background:#252a32}
+.nr .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nr .a{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr .sc{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.nr .pv{min-height:26px;padding:0;width:28px}
+.nr .ex{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;font-size:12px}
+.split{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:12px;flex:1;min-height:0;align-items:start}
+.split .nlist{max-height:calc(100vh - 330px)}
+.pv-a,.pv-c{display:flex;flex-direction:column;gap:12px;min-height:0}
+.band{position:relative;display:grid;grid-template-columns:minmax(0,160px) 220px 220px 200px;gap:0 44px;align-items:center;padding:6px 0}
+.band .blines{position:absolute;left:0;top:0;pointer-events:none}
+.bpast{display:flex;flex-direction:column;gap:4px;opacity:.6}
+.pc{border:1px solid var(--line);border-radius:4px;padding:3px 7px}.pc .t{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc .a{font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bnow{border:1px solid var(--hi);border-radius:5px;padding:7px 9px;background:var(--panel)}.bnow .t{font-weight:700}.bnow .a{font-size:12px;color:var(--mute)}
+.bcol{display:flex;flex-direction:column;gap:8px}
+.bx{border:1px solid var(--line2);border-radius:5px;padding:5px 8px;background:var(--panel)}.bx.n1{cursor:pointer}.bx.n1:hover{border-color:#777}
+.bx .t{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bx .a{font-size:11px;color:var(--mute)}
+.bcol.faint{opacity:.45}
+.pv-b{display:flex;flex-direction:column;gap:10px;max-width:460px;min-height:0}.pv-b>*,.pv-a>*,.pv-c>*{flex:none}
+.pv-b .nlist{max-height:calc(100vh - 470px)}
+.ptrail{display:flex;gap:4px;overflow:hidden;opacity:.6}.ptrail .pc{flex:1;min-width:0}
+.mapc{overflow:auto;border:1px solid var(--line);border-radius:5px;height:230px;flex:none}
+.pv-c .split .nlist{max-height:calc(100vh - 470px)}
+.node.mn{cursor:default}.node.mn[data-pn]{cursor:pointer}
+.node.mn.cur{border-color:var(--hi)}.node.mn.pk{border-color:var(--sel)}.node.mn.op{border-color:#777}
+.node.mn.pl{opacity:.5}.node.mn.gone{opacity:.18}
+.node.mn .ph{top:auto;bottom:0;height:3px;width:3px}
+@media (max-width:1000px){.split{grid-template-columns:1fr}.band{grid-template-columns:120px 180px 180px 160px;gap:0 30px}}
 </style></head>
 <body>
 <header>
@@ -224,7 +232,7 @@ footer canvas{flex:1;height:30px;max-width:620px}
   </section>
   <section class="view" id="vPlay">
     <div class="col" style="flex:1;border-right:0">
-      <div class="pbar"><span class="mute small">Playing</span><b id="pGraph"></b><div class="seg" id="pVar" role="group" aria-label="Play view ideas"></div><span class="sp"></span><span class="small mute">Mock playback, 12× speed, no audio</span><button id="pPause"></button><button id="pRestart" class="ghost">Restart</button></div>
+      <div class="pbar"><span class="mute small">Playing</span><b id="pGraph"></b><div class="seg" id="pVar" role="group" aria-label="Play view ideas"></div><span class="sp"></span><span class="small mute">Mock playback at 12× speed, no audio</span><button id="pPause"></button><button id="pRestart" class="ghost">Restart</button></div>
       <div class="scroll" id="playBody"></div>
     </div>
   </section>
@@ -241,9 +249,9 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const now=()=>new Date().toISOString();
 const fmtT=iso=>new Date(iso).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-const rcol=r=>r==null?'#5a5168':['#e5484d','#f08a3c','#f5c35b','#a6d05a','#46c27a'][r-1];
-const scol=s=>{const h=Math.round(120*Math.max(0,Math.min(1,s)));return `hsl(${h} 65% 52%)`};
-const ecol=e=>`hsl(${280-e*17} 60% ${40+e*3}%)`;
+const rcol=r=>r==null?'#555':['#e5484d','#f08a3c','#f5c35b','#a6d05a','#46c27a'][r-1];
+const scol=s=>{const h=Math.round(120*Math.max(0,Math.min(1,s)));return `hsl(${h} 45% 48%)`};
+const ecol=e=>`hsl(0 0% ${28+e*5}%)`;
 let uid=Date.now()%100000;const nid=p=>p+(uid++).toString(36);
 
 /* ---------- state: mirrors data-model layers 2 and 3 ---------- */
@@ -327,7 +335,7 @@ function renderLib(){
 function curveSVG(t,cls){
   if(!t.curve)return `<div class="small mute">No energy curve in the mock data for this track (only its overall energy).</div>`;
   const w=300,h=56,n=t.curve.length;const p=t.curve.map((v,i)=>`${(i/(n-1)*w).toFixed(1)},${(h-v/10*h).toFixed(1)}`).join(' ');
-  return `<svg class="curve ${cls||''}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="0,${h} ${p} ${w},${h}" fill="#d29bff33" stroke="#d29bff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  return `<svg class="curve ${cls||''}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="0,${h} ${p} ${w},${h}" fill="#9a9a9a33" stroke="#9a9a9a" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function renderDetail(){
   const t=T[libSel];if(!t){$('#detail').innerHTML='';return}
@@ -425,7 +433,7 @@ function renderWs(){
     svg+=`<path class="hit" data-l="${a}|${b}" d="${d}"/><path class="ln ${on?'on':''}" d="${d}" stroke="${rcol(r)}" marker-end="url(#ah)"/>`;
     chips+=`<button class="lk ${on?'on':''} ${r||hasN?'':'empty'}" data-l="${a}|${b}" style="left:${mx}px;top:${(y1+y2)/2}px;--c:${rcol(r)}" title="Rate or note this transition">${r?'★'+r:'☆'}${hasN?' ✎':''}</button>`;
   });
-  svg+=`<defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#8a7f9c"/></marker></defs></svg>`;
+  svg+=`<defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#7a7a7a"/></marker></defs></svg>`;
   const src=new Set(req?.type==='out'?req.xs:req?.type==='in'?[req.y]:req?.type==='between'?[req.x,req.y]:[]);
   const pending=req&&(req.type==='out'||req.type==='in');
   box.innerHTML=svg+chips+g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];const r=S.trackRating[t.id];
@@ -528,7 +536,7 @@ function suggestHTML(g){
   let h=`<div class="req stack"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="flex:1"><div class="lbl">Suggestions</div><div>${reqTitle(g,req)}</div></div><button class="ghost" id="reqX">Cancel</button></div>${filtersHTML()}</div>
     <div class="small mute" style="margin:8px 4px">${rows.length} tracks${banned?` · ${banned} left out (already on this route)`:''}</div>`;
   h+=rows.slice(0,40).map(({c,parts,score})=>`<div class="sug"><div><div class="t">${esc(c.title)}</div><div class="a">${esc(c.artist)}</div>
-    <div class="fc-row">${fs.length?fs.map((f,i)=>`<span class="fc" title="${esc(FT[f.type].label(f))}: fit ${Math.round(parts[i]*100)}"><span>${esc(FT[f.type].val(c,x,f))}</span><i><b style="width:${parts[i]*100}%;background:${f.w?scol(parts[i]):'#4a4256'}"></b></i></span>`).join(''):['key','bpm','energy'].map(k=>`<span class="fc"><span>${esc(FT[k].val(c))}</span></span>`).join('')}</div></div>
+    <div class="fc-row">${fs.length?fs.map((f,i)=>`<span class="fc" title="${esc(FT[f.type].label(f))}: fit ${Math.round(parts[i]*100)}"><span>${esc(FT[f.type].val(c,x,f))}</span><i><b style="width:${parts[i]*100}%;background:${f.w?scol(parts[i]):'#444'}"></b></i></span>`).join(''):['key','bpm','energy'].map(k=>`<span class="fc"><span>${esc(FT[k].val(c))}</span></span>`).join('')}</div></div>
     <div><div class="score" style="color:${score==null?'var(--mute)':scol(score)}">${score==null?'':Math.round(score*100)}</div><div class="prev"><button data-preview="${c.id}" aria-label="Preview">▶</button><button class="pri" data-place="${c.id}">Add</button></div></div></div>`).join('');
   return h;
 }
@@ -570,19 +578,28 @@ $('#insp').addEventListener('click',e=>{
   else if(d.rmnode){const id=sel;g.nodes=g.nodes.filter(n=>n.id!==id);g.links=g.links.filter(l=>l[0]!==id&&l[1]!==id);sel=null;save();renderWs()}
 });
 
-/* ---------- Play: several ideas for following a graph live (mock, no audio) ---------- */
+/* ---------- Play: one concept (time runs left to right; graph picks first, library below; one meshing spot), three variations ---------- */
 const SPEED=12;
-const P={v:'strip',route:[],pick:null,pos:0,playing:true,plan:null,rate:null,gid:null};
-const VARIANTS=[['strip','1 · Follow strip'],['map','2 · Map + focus'],['decks','3 · Two decks'],['routes','4 · Route picker']];
+const P={v:'band',route:[],pick:null,pos:0,playing:true,rate:null,gid:null,fOpen:false};
+const VARIANTS=[['band','A · Branches ahead'],['compact','B · Compact'],['whole','C · Whole graph']];
 const durOf=t=>t.dur||300;
 const curveOf=t=>t.curve||Array.from({length:90},(_,i)=>+(t.energy*(0.55+0.45*Math.sin(Math.min(1,i/12)*Math.PI/2))*(i>78?(90-i)/12:1)).toFixed(1));
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return ((h>>>0)%1000)/1000};
 const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-function pReset(){const g=G();P.gid=g?.id;P.route=[];P.pick=null;P.pos=0;P.plan=null;P.rate=null}
+function pReset(){const g=G();P.gid=g?.id;P.route=[];P.pick=null;P.pos=0;P.rate=null}
 const pCur=()=>P.route[P.route.length-1]||null;
-function pOptions(g){const c=pCur();if(!c){const ins=new Set(g.links.map(l=>l[1]));return g.nodes.filter(n=>!ins.has(n.id)).map(n=>n.id)}return succs(g,c)}
 const trOf=(g,id)=>T[nodeById(g,id).track];
-/* where an option's route rejoins another option's, and how many endings it leads to */
+const played=()=>new Set(P.route.map(r=>r.t));
+/* graph choices: the next tracks in the graph; off the graph, the graph tracks you can rejoin (nearest first) */
+function graphOpts(g){
+  const c=pCur(),pl=played();const ok=id=>!pl.has(nodeById(g,id).track);
+  if(!c){const ins=new Set(g.links.map(l=>l[1]));return {rejoin:false,ids:g.nodes.filter(n=>!ins.has(n.id)).map(n=>n.id).filter(ok)}}
+  if(c.n)return {rejoin:false,ids:succs(g,c.n).filter(ok)};
+  const lg=[...P.route].reverse().find(r=>r.n);
+  const start=lg?succs(g,lg.n):[];const dist=new Map();let q=start.map(x=>[x,0]);
+  while(q.length){const[x,d]=q.shift();if(dist.has(x))continue;dist.set(x,d);succs(g,x).forEach(y=>q.push([y,d+1]))}
+  return {rejoin:true,ids:[...dist.keys()].filter(ok).sort((a,b)=>dist.get(a)-dist.get(b)).slice(0,6),dist};
+}
 function optInfo(g,o,opts){
   const others=new Set();opts.filter(x=>x!==o).forEach(x=>reach(g,[x],1).forEach(v=>others.add(v)));
   let meet=null;const seen=new Set([o]);let q=[[o,0]];
@@ -590,100 +607,118 @@ function optInfo(g,o,opts){
   const ends=[...reach(g,[o],1)].filter(x=>!succs(g,x).length).length;
   return {meet,ends};
 }
-function fitOf(cur,c){const x={before:cur?[cur]:[],after:[]};return ['key','bpm','energy'].map(k=>({k,v:FT[k].val(c),f:cur?FT[k].fit(c,x):null}))}
-function fitHTML(cur,c){return `<div class="fc-row">${fitOf(cur,c).map(o=>`<span class="fc"><span>${esc(o.v)}</span>${o.f==null?'':`<i><b style="width:${o.f*100}%;background:${scol(o.f)}"></b></i>`}</span>`).join('')}</div>`}
+function scoreOf(cur,c){const x={before:cur?[cur]:[],after:[]};const fs=S.filters.filter(f=>f.type!=='tag'||tagById(f.tag));const tw=fs.reduce((s,f)=>s+f.w,0);
+  const parts=fs.map(f=>cur||f.type==='trating'||f.type==='tag'?FT[f.type].fit(c,x,f):0);return {x,fs,parts,score:cur&&tw?fs.reduce((s,f,i)=>s+f.w*parts[i],0)/tw:null}}
+function rowHTML(g,{n,t},kind,info){
+  const c=pCur()?T[pCur().t]:null;const {x,fs,parts,score}=scoreOf(c,t);const on=P.pick&&P.pick.t===t.id&&(P.pick.n||'')===(n||'');
+  const tr=c?transOf(c.id,t.id):null;const nt=c?notesOn('x:'+tk(c.id,t.id)):[];
+  return `<div class="nr ${kind} ${on?'on':''}" data-pn="${n||''}" data-pt="${t.id}" role="button" tabindex="0">
+    <div class="nm"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>
+    <div class="fc-row">${(fs.length?fs:[{type:'key'},{type:'bpm'},{type:'energy'}]).map((f,i)=>`<span class="fc"><span>${esc(FT[f.type].val(t,x,f))}</span>${c&&fs.length?`<i><b style="width:${parts[i]*100}%;background:${f.w?scol(parts[i]):'#444'}"></b></i>`:''}</span>`).join('')}</div>
+    <div class="sc" style="color:${score==null?'var(--mute)':scol(score)}">${score==null?'':Math.round(score*100)}</div>
+    <button class="pv" data-preview="${t.id}" aria-label="Preview">▶</button>
+    ${tr?.rating||nt.length||info?`<div class="ex">${tr?.rating?`<span class="lkb" style="--c:${rcol(tr.rating)}">A→B ★${tr.rating}</span>`:''}${nt.length?`<span title="${esc(nt.map(z=>z.text).join('\n'))}">✎ ${esc(nt[0].text.slice(0,70))}${nt[0].text.length>70?'…':''}</span>`:''}${info?`<span class="mute">${info}</span>`:''}</div>`:''}
+  </div>`;
+}
+function listHTML(g){
+  const go=graphOpts(g);const pl=played();const c=pCur()?T[pCur().t]:null;
+  const gTracks=new Set(go.ids.map(i=>nodeById(g,i).track));
+  let h=`<div class="lh"><span>${go.rejoin?'Rejoin the graph':'In this graph'}</span><span class="mute small">${go.ids.length?'':go.rejoin?'nothing left to rejoin':'end of this route'}</span></div>`;
+  h+=go.ids.map(o=>{let info='';if(go.rejoin){const d=go.dist.get(o);info=d?`${d} step${d>1?'s':''} further along the graph`:'next on the graph'}else if(c){const {meet,ends}=optInfo(g,o,go.ids);info=(meet?`rejoins at ${esc(trOf(g,meet[0]).title)}`:'own route')+` · ${ends} ending${ends===1?'':'s'}`}
+    return rowHTML(g,{n:o,t:trOf(g,o)},'gr',info)}).join('');
+  const lib=TRACKS.filter(t=>!pl.has(t.id)&&!gTracks.has(t.id)).map(t=>({t,s:scoreOf(c,t).score})).sort((a,b)=>a.s==null||a.s===b.s?a.t.title.localeCompare(b.t.title):b.s-a.s).slice(0,25);
+  h+=`<div class="lh lib"><span>From your library</span><button class="ghost small" id="fTog" aria-expanded="${P.fOpen}">Filters (${S.filters.length}) ${P.fOpen?'▾':'▸'}</button></div>${P.fOpen?`<div class="fbox">${filtersHTML()}</div>`:''}`;
+  h+=lib.map(({t})=>rowHTML(g,{n:null,t},'lb','')).join('');
+  return `<div class="nlist">${h}</div>`;
+}
 function ebars(t,ph,h){const cv=curveOf(t);const step=Math.max(1,Math.floor(cv.length/60));const pts=cv.filter((_,i)=>i%step===0);
-  return `<div class="eb" style="height:${h||48}px">${pts.map(v=>`<span style="height:${v*10}%"></span>`).join('')}${ph?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}
-/* mock meshing strip: how each part of the incoming track meshes with where the playing track is now */
-function meshHTML(cur,inc){
+  return `<div class="eb" style="height:${h||40}px">${pts.map(v=>`<span style="height:${v*10}%"></span>`).join('')}${ph?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}
+function meshStrip(cur,inc){
   const b=Math.floor(P.pos/durOf(cur)*8);const base=camScore(cur.cam,inc.cam);
-  const seg=Array.from({length:16},(_,i)=>Math.max(0,Math.min(1,base*0.75+0.5*(hash(cur.id+inc.id+b+':'+i)-0.35))));
-  return `<div class="mesh" title="Mock: harmonic meshing of each part of the incoming track with the playing track at its current position">${seg.map(v=>`<span style="background:${scol(v)}"></span>`).join('')}</div><div class="small mute">Meshing with the playing track at ${fmt(P.pos)} (mock data; placement of this is still open)</div>`}
-function trBadge(g,a,b){const A=trOf(g,a),B=trOf(g,b);const r=transOf(A.id,B.id)?.rating;const n=notesOn('x:'+tk(A.id,B.id));return `<span class="lkb" style="--c:${rcol(r||null)}">${r?'★'+r:'☆ unrated'}</span>${n.length?` <span class="small" title="${esc(n.map(x=>x.text).join('\n'))}">✎ ${esc(n[0].text.slice(0,60))}${n[0].text.length>60?'…':''}</span>`:''}`}
-function infoLine(g,o,opts){const {meet,ends}=optInfo(g,o,opts);return `<div class="small mute">${meet?`rejoins at <b>${esc(trOf(g,meet[0]).title)}</b>${meet[1]?` after ${meet[1]} more`:' (next)'}`:'own route'} · ${ends} ending${ends===1?'':'s'}</div>`}
-function optCard(g,o,opts,cur){const t=trOf(g,o);const c=pCur();
-  return `<div class="oc ${P.pick===o?'on':''}" data-pick="${o}" role="button" tabindex="0"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div><button data-preview="${t.id}" aria-label="Preview">▶</button></div>
-    ${fitHTML(cur,t)}${c?`<div style="margin-top:4px">${trBadge(g,c,o)}</div>`:''}${infoLine(g,o,opts)}</div>`}
-function nowHTML(g,big){const c=pCur();if(!c)return `<div class="now empty"><div class="mute">Nothing playing yet. Pick a starting track${big?' on the right':''}.</div></div>`;const t=trOf(g,c);
-  return `<div class="now"><div class="lbl">Now playing</div><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:${big?24:18}px">${esc(t.title)}</h3><span class="tm mute">${fmt(P.pos)} / ${fmt(durOf(t))}</span></div><div class="mute">${esc(t.artist)} · ${t.cam}${t.keyReal?'':'*'} · ${t.bpm} BPM · E ${t.energy.toFixed(1)}</div>${ebars(t,1,big?64:44)}</div>`}
-function mixBar(g){const p=P.pick;if(!p)return `<div class="small mute">${pCur()?'Pick the next track to see how it meshes, then mix it in.':''}</div>`;const t=trOf(g,p);
-  return `<button class="pri mixin" data-mix="${p}">${pCur()?'Mix in':'Start with'} ${esc(t.title)} →</button>`}
-function rateBar(g){if(!P.rate)return'';const[a,b]=P.rate;const A=trOf(g,a),B=trOf(g,b);const r=transOf(A.id,B.id)?.rating||0;
-  return `<div class="ratebar"><span>How was <b>${esc(A.title)} → ${esc(B.title)}</b>?</span>${starsHTML(r,'data-prate="1"')}<button class="ghost small" data-rskip="1">Later</button></div>`}
-function pathsFrom(g,start,cap){const out=[];const walk=(x,acc)=>{if(out.length>=cap)return;const s=succs(g,x);if(!s.length){out.push(acc);return}s.forEach(y=>walk(y,[...acc,y]))};walk(start,[start]);return out}
-
+  return Array.from({length:16},(_,i)=>Math.max(0,Math.min(1,base*0.75+0.5*(hash(cur.id+inc.id+b+':'+i)-0.35))));
+}
+/* the one place for the harmonic readout, the mix button and the rating prompt: right under the playing track */
+function nowBlock(g){
+  const c=pCur();if(!c)return `<div class="nowb"><div class="lbl">Not playing yet</div><div class="mute">Pick a first track from the list, then press Start.</div>${mixBtn(g)}</div>`;
+  const t=T[c.t];const pk=P.pick?T[P.pick.t]:null;
+  return `<div class="nowb"><div class="lbl">Now playing${c.n?'':' · off the graph'}</div><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:nowrap"><b class="nt">${esc(t.title)}</b><span class="tm mute">${fmt(P.pos)} / ${fmt(durOf(t))}</span></div>
+    <div class="mute small">${esc(t.artist)} · ${t.cam}${t.keyReal?'':'*'} · ${t.bpm} BPM · E ${t.energy.toFixed(1)}</div>${ebars(t,1,40)}
+    <div class="meshw"><div class="lbl">${pk?`Where <b>${esc(pk.title)}</b> meshes with now`:'Harmonic meshing'}</div>${pk?`<div class="mesh">${meshStrip(t,pk).map(v=>`<span style="background:${scol(v)}"></span>`).join('')}</div>${ebars(pk,0,22)}<div class="small mute">Mock data. Top: each part of the incoming track, red to green.</div>`:'<div class="mesh empty"></div><div class="small mute">Highlight a track in the list to see it here.</div>'}</div>
+    ${mixBtn(g)}${rateLine(g)}</div>`;
+}
+function mixBtn(g){const pk=P.pick;return `<button class="pri mixin" ${pk?`data-mix="1"`:'disabled'}>${pk?`${pCur()?'Mix in':'Start'} ${esc(T[pk.t].title)} →`:pCur()?'Highlight the next track':'Highlight a first track'}</button>`}
+function rateLine(g){if(!P.rate)return'';const[a,b]=P.rate;const r=transOf(a,b)?.rating||0;return `<div class="rateln"><span class="small">Rate ${esc(T[a].title)} → ${esc(T[b].title)}</span>${starsHTML(r,'data-prate="1"',1)}<button class="ghost small" data-rskip="1">×</button></div>`}
+function playedHTML(){const ps=P.route.slice(0,-1).slice(-4);return ps.length?ps.map(r=>`<div class="pc"><div class="t">${esc(T[r.t].title)}</div><div class="a">${esc(T[r.t].artist)}${r.n?'':' · off graph'}</div></div>`).join(''):'<div class="small mute">Played tracks</div>'}
+/* A: branches ahead drawn to the right of the playing track */
+function bandHTML(g){
+  const go=graphOpts(g);const c=pCur();
+  const col1=go.ids,col2=[...new Set(col1.flatMap(o=>succs(g,o)))].filter(x=>!played().has(nodeById(g,x).track));
+  const box=(id,cls)=>{const t=trOf(g,id);const on=P.pick&&P.pick.n===id;return `<div class="bx ${cls} ${on?'on':''}" data-bx="${id}" ${cls==='n1'?`data-pn="${id}" data-pt="${t.id}" role="button" tabindex="0"`:''}><div class="t">${esc(t.title)}</div><div class="a">${t.cam}${t.keyReal?'':'*'} · ${t.bpm} · E ${t.energy.toFixed(1)}</div></div>`};
+  return `<div class="band" id="band"><div class="bpast">${playedHTML()}</div><div class="bnow" data-bx="now">${c?`<div class="t">${esc(T[c.t].title)}</div><div class="a">${esc(T[c.t].artist)}</div>${ebars(T[c.t],1,22)}`:'<div class="mute small">Start</div>'}</div>
+    <div class="bcol">${col1.map(i=>box(i,'n1')).join('')||`<div class="mute small">${go.rejoin?'':'End of route'}</div>`}</div><div class="bcol faint">${col2.map(i=>box(i,'n2')).join('')}</div><svg class="blines" id="blines"></svg></div>`;
+}
+function drawBand(g){
+  const band=$('#band');if(!band)return;const svg=$('#blines');const R=band.getBoundingClientRect();svg.setAttribute('width',R.width);svg.setAttribute('height',R.height);
+  const pt=(el,side)=>{const r=el.getBoundingClientRect();return [side?r.right-R.left:r.left-R.left,r.top-R.top+r.height/2]};
+  const nowEl=band.querySelector('[data-bx="now"]');let d='';const go=graphOpts(g);const cur=pCur();
+  const line=(a,b,hi)=>{const[x1,y1]=pt(a,1),[x2,y2]=pt(b,0);const mx=(x1+x2)/2;d+=`<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" stroke="${hi?'#7aa7ff':'#555'}" stroke-width="${hi?2:1.4}" fill="none" ${go.rejoin?'stroke-dasharray="4 4"':''}/>`};
+  go.ids.forEach(o=>{const el=band.querySelector(`.n1[data-bx="${o}"]`);if(el)line(nowEl,el,P.pick&&P.pick.n===o);succs(g,o).forEach(s=>{const e2=band.querySelector(`.n2[data-bx="${s}"]`);if(e2&&el)line(el,e2,false)})});
+  svg.innerHTML=d;
+}
+/* C: the whole graph left to right, route lit */
+function wholeHTML(){return `<div class="mapc" id="mapc"></div>`}
+function drawWhole(g){
+  const box=$('#mapc');if(!box)return;const {pos,routes}=layout(g);const cur=pCur();const go=graphOpts(g);
+  const playedN=new Set(P.route.filter(r=>r.n).map(r=>r.n));const ahead=cur?.n?reach(g,[cur.n],1):new Set(go.ids.flatMap(i=>[...reach(g,[i],1)]));
+  const W_=Math.max(...Object.values(pos).map(p=>p.x))+240,H_=Math.max(...Object.values(pos).map(p=>p.y))+90;
+  const seq=P.route.map(r=>r.n);
+  let svg=`<svg class="links" width="${W_}" height="${H_}">`;
+  g.links.forEach(([a,b])=>{const d=routePath(routes[a+'|'+b]);const i=seq.indexOf(a);const walked=i>=0&&seq[i+1]===b;const live=ahead.has(a)&&ahead.has(b)||(cur?.n===a&&go.ids.includes(b));const nx=cur?.n===a&&P.pick?.n===b;
+    svg+=`<path d="${d}" stroke="${nx?'#7aa7ff':walked?'#bbb':live?'#666':'#2c2c2c'}" stroke-width="${nx||walked?2.5:1.4}" fill="none"/>`});
+  svg+='</svg>';
+  box.innerHTML=`<div style="position:relative;width:${W_}px;height:${H_}px">${svg}${g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];
+    const st=cur?.n===n.id?'cur':P.pick?.n===n.id?'pk':go.ids.includes(n.id)?'op':playedN.has(n.id)?'pl':ahead.has(n.id)||!cur?'':'gone';
+    return `<div class="node mn ${st}" ${st==='op'||st==='pk'?`data-pn="${n.id}" data-pt="${t.id}"`:''} style="left:${p.x}px;top:${p.y}px"><div class="t">${st==='pl'?'✓ ':''}${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span></div>${st==='cur'?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}).join('')}</div>`;
+  const cn=cur?.n&&pos[cur.n];if(cn)box.scrollLeft=Math.max(0,cn.x-box.clientWidth/4);
+}
 function renderPlay(){
   const g=G();const el=$('#playBody');
   $('#pVar').innerHTML=VARIANTS.map(([k,l])=>`<button aria-pressed="${P.v===k}" data-v="${k}">${l}</button>`).join('');
-  $('#pGraph').textContent=g?g.name:'No graph';$('#pPause').textContent=P.playing?'❚❚ Pause':'▶ Play';
+  $('#pGraph').textContent=g?g.name:'No graph';$('#pPause').textContent=P.playing?'Pause':'Play';
   if(!g||!g.nodes.length){el.innerHTML='<div class="pad mute">Open a graph with tracks in the Workspace first.</div>';return}
   if(P.gid!==g.id)pReset();
-  const opts=pOptions(g);const cur=pCur()?trOf(g,pCur()):null;
-  if(P.pick&&!opts.includes(P.pick))P.pick=null;
-  if(!P.pick&&opts.length===1)P.pick=opts[0];
-  if(P.v==='routes'&&P.plan){const i=P.plan.indexOf(pCur());if(i>=0&&P.plan[i+1])P.pick=P.plan[i+1]}
-  const pickT=P.pick?trOf(g,P.pick):null;
-  let h=rateBar(g);
-  if(P.v==='strip'){
-    const past=P.route.slice(-4,-1);
-    h+=`<div class="strip"><div class="past">${past.map(id=>{const t=trOf(g,id);return `<div class="pc"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>`}).join('<div class="arr">→</div>')||'<div class="small mute">Played tracks show here.</div>'}</div>
-      <div class="mid">${nowHTML(g,1)}${cur&&pickT?`<div class="req" style="margin-top:10px"><div class="lbl">${esc(pickT.title)}: where it meshes</div>${meshHTML(cur,pickT)}</div>`:''}<div style="margin-top:10px">${mixBar(g)}</div></div>
-      <div class="ahead"><div class="lbl">${opts.length?(opts.length>1?`${opts.length} ways on`:'Next'):'End of this route'}</div>${opts.map(o=>optCard(g,o,opts,cur)).join('')}</div></div>`;
-  }
-  if(P.v==='map'){
-    h+=`<div class="mapv"><div class="mapc" id="mapc"></div><div class="mside">${nowHTML(g)}<div class="lbl" style="margin-top:12px">${opts.length?'Choose next':'End of this route'}</div>${opts.map(o=>optCard(g,o,opts,cur)).join('')}<div style="margin-top:10px">${mixBar(g)}</div></div></div>`;
-  }
-  if(P.v==='decks'){
-    h+=`<div class="decks"><div class="deck a">${nowHTML(g,1)}</div>
-      <div class="opts row">${opts.map(o=>`<button class="optb" aria-pressed="${P.pick===o}" data-pick="${o}">${esc(trOf(g,o).title)}</button>`).join('')||'<span class="mute">End of this route</span>'}</div>
-      <div class="deck b">${pickT?`<div class="lbl">Incoming</div><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:24px">${esc(pickT.title)}</h3><button data-preview="${pickT.id}">▶ Preview</button></div><div class="mute">${esc(pickT.artist)}</div>${cur?meshHTML(cur,pickT):''}${ebars(pickT,0,64)}
-        <div class="row" style="gap:18px;margin-top:8px">${fitHTML(cur,pickT)}${cur?`<span>${trBadge(g,pCur(),P.pick)}</span>`:''}</div>${infoLine(g,P.pick,opts)}<div style="margin-top:10px">${mixBar(g)}</div>`:'<div class="mute">Pick an incoming track above.</div>'}</div></div>`;
-  }
-  if(P.v==='routes'){
-    const from=pCur();const starts=from?[from]:opts;
-    const paths=starts.flatMap(s=>pathsFrom(g,s,24)).slice(0,24);
-    h+=`<div class="routesv"><div>${nowHTML(g,1)}<div style="margin-top:10px">${mixBar(g)}</div>${P.plan?'<div class="small mute" style="margin-top:6px">Following your chosen route. Pick another row to change it.</div>':''}</div>
-      <div><div class="lbl">${paths.length} possible route${paths.length===1?'':'s'} from here</div>${paths.map((p,i)=>{const ts=p.map(id=>trOf(g,id));const rs=p.slice(1).map((y,k)=>transOf(trOf(g,p[k]).id,trOf(g,y).id)?.rating).filter(Boolean);
-        const dur=ts.reduce((s,t)=>s+durOf(t),0)-(from?P.pos:0);const on=P.plan&&P.plan.join()===p.join();
-        return `<div class="rt ${on?'on':''}" data-plan="${p.join(',')}" role="button" tabindex="0"><div class="rchips">${ts.map((t,k)=>`<span class="rc ${k===0&&from?'cur':''}" style="--e:${ecol(t.energy)}">${esc(t.title)}</span>`).join('<span class="mute">›</span>')}</div>
-          <div class="rmeta"><span class="spark">${ts.map(t=>`<i style="height:${t.energy*10}%"></i>`).join('')}</span><span>${p.length-(from?1:0)} track${p.length-(from?1:0)===1?'':'s'} · ~${fmt(Math.max(0,dur))}</span><span>${rs.length?`avg ★${(rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(1)} (${rs.length} rated)`:'no rated transitions'}</span></div></div>`}).join('')}</div></div>`;
-  }
-  el.innerHTML=h;
-  if(P.v==='map')drawMap(g,opts);
-}
-function drawMap(g,opts){
-  const {pos,routes}=layout(g);const box=$('#mapc');
-  const played=new Set(P.route),cur=pCur();const ahead=cur?reach(g,[cur],1):new Set(g.nodes.map(n=>n.id));
-  const W_=Math.max(...Object.values(pos).map(p=>p.x))+260,H_=Math.max(...Object.values(pos).map(p=>p.y))+110;
-  let svg=`<svg class="links" width="${W_}" height="${H_}">`;
-  g.links.forEach(([a,b])=>{const d=routePath(routes[a+'|'+b]);const walked=played.has(a)&&played.has(b)&&P.route.indexOf(b)===P.route.indexOf(a)+1;const live=ahead.has(a)&&ahead.has(b);const nx=a===cur&&b===P.pick;
-    svg+=`<path class="ln" d="${d}" stroke="${nx?'#d29bff':walked?'#6f9dff':live?'#8a7f9c':'#2d2836'}" stroke-width="${nx||walked?4:2}" fill="none"/>`});
-  svg+='</svg>';
-  box.innerHTML=`<div style="position:relative;width:${W_}px;height:${H_}px">${svg}${g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];
-    const st=n.id===cur?'cur':P.pick===n.id?'pk':opts.includes(n.id)?'op':played.has(n.id)?'pl':ahead.has(n.id)?'':'gone';
-    return `<div class="node mn ${st}" ${st==='op'||st==='pk'?`data-pick="${n.id}"`:''} style="left:${p.x}px;top:${p.y}px"><span class="stripe" style="background:${ecol(t.energy)}"></span><div class="t">${st==='pl'?'✓ ':''}${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span></div>${n.id===cur?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}).join('')}</div>`;
-  const cn=cur&&pos[cur];if(cn){box.scrollLeft=Math.max(0,cn.x-box.clientWidth/3)}
+  const sc=el.querySelector('.nlist')?.scrollTop||0;
+  if(P.v==='band')el.innerHTML=`<div class="pv-a">${bandHTML(g)}<div class="split"><div>${nowBlock(g)}</div>${listHTML(g)}</div></div>`;
+  if(P.v==='compact')el.innerHTML=`<div class="pv-b"><div class="ptrail">${playedHTML()}</div>${nowBlock(g)}${listHTML(g)}</div>`;
+  if(P.v==='whole')el.innerHTML=`<div class="pv-c">${wholeHTML()}<div class="split"><div>${nowBlock(g)}</div>${listHTML(g)}</div></div>`;
+  const nl=el.querySelector('.nlist');if(nl)nl.scrollTop=sc;
+  if(P.v==='band')drawBand(g);if(P.v==='whole')drawWhole(g);
+  el.querySelectorAll('#playBody [data-w]').forEach(r=>r.oninput=()=>{const f=S.filters.find(f=>f.id===r.dataset.w);f.w=+r.value;save();clearTimeout(renderPlay.t);renderPlay.t=setTimeout(()=>{renderPlay();$(`#playBody [data-w="${f.id}"]`)?.focus()},80)});
+  const af=el.querySelector('#addF');if(af)af.onchange=()=>{const v=af.value;if(!v)return;S.filters.push(v.startsWith('tag:')?{id:nid('f'),type:'tag',tag:v.slice(4),w:50}:{id:nid('f'),type:v,w:50});save();renderPlay()};
 }
 $('#vPlay').addEventListener('click',e=>{
-  const g=G();const b=e.target.closest('[data-v],[data-pick],[data-mix],[data-prate],[data-rskip],[data-plan],#pPause,#pRestart');if(!b||e.target.closest('[data-preview]'))return;
+  const g=G();if(e.target.closest('[data-preview]'))return;
+  const b=e.target.closest('[data-v],[data-pt],[data-mix],[data-prate],[data-rskip],#pPause,#pRestart,#fTog,[data-rmf]');if(!b)return;
   if(b.dataset.v){P.v=b.dataset.v}
   else if(b.id==='pPause'){P.playing=!P.playing}
   else if(b.id==='pRestart'){pReset()}
-  else if(b.dataset.plan){const p=b.dataset.plan.split(',');P.plan=pCur()?p:p;if(!pCur())P.pick=p[0];else P.pick=p[1]||null}
-  else if(b.dataset.pick){P.pick=b.dataset.pick}
-  else if(b.dataset.mix){const prev=pCur();P.route.push(b.dataset.mix);P.pick=null;P.pos=0;P.rate=prev?[prev,b.dataset.mix]:null}
-  else if(b.dataset.prate){const[a,c]=P.rate;setTransRating(trOf(g,a).id,trOf(g,c).id,+b.dataset.r);P.rate=null;toast('Saved to your A→B ratings.')}
+  else if(b.id==='fTog'){P.fOpen=!P.fOpen}
+  else if(b.dataset.rmf){S.filters=S.filters.filter(f=>f.id!==b.dataset.rmf);save()}
+  else if(b.dataset.pt){P.pick={n:b.dataset.pn||null,t:b.dataset.pt}}
+  else if(b.dataset.mix&&P.pick){const prev=pCur();P.route.push(P.pick);P.rate=prev?[prev.t,P.pick.t]:null;P.pick=null;P.pos=0}
+  else if(b.dataset.prate){const[a,c]=P.rate;setTransRating(a,c,+b.dataset.r);P.rate=null;toast('Saved to your A→B ratings.')}
   else if(b.dataset.rskip){P.rate=null}
   renderPlay();
 });
-$('#vPlay').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-pick],[data-plan]')){e.preventDefault();e.target.click()}});
+$('#vPlay').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-pt]')){e.preventDefault();e.target.click()}});
+addEventListener('resize',()=>{const g=G();if($('#vPlay').classList.contains('on')&&g&&P.v==='band')drawBand(g)});
 let pBucket=-1;
 setInterval(()=>{
-  if(!$('#vPlay').classList.contains('on')||!P.playing)return;const g=G();const c=pCur();if(!g||!c)return;const t=trOf(g,c);
+  if(!$('#vPlay').classList.contains('on')||!P.playing)return;const c=pCur();if(!c)return;const t=T[c.t];
   P.pos=Math.min(durOf(t),P.pos+0.2*SPEED);
   document.querySelectorAll('#vPlay .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');
   document.querySelectorAll('#vPlay .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);
-  const b=Math.floor(P.pos/durOf(t)*8);if(b!==pBucket){pBucket=b;const sc=$('#playBody').scrollTop;renderPlay();$('#playBody').scrollTop=sc}
+  const b=Math.floor(P.pos/durOf(t)*8);if(b!==pBucket&&P.pick){pBucket=b;const m=$('#vPlay .mesh');if(m){const pk=T[P.pick.t];m.innerHTML=meshStrip(t,pk).map(v=>`<span style="background:${scol(v)}"></span>`).join('')}}
 },200);
 
 /* ---------- mock preview (no audio) ---------- */
@@ -697,7 +732,7 @@ function preview(id){
   const curve=t.curve||Array.from({length:90},(_,i)=>t.energy*(0.55+0.45*Math.sin(Math.min(1,i/12)*Math.PI/2))*(i>78?(90-i)/12:1));
   const dur=t.dur||300;
   (function fr(){const el=((performance.now()-start)/1000*8)%dur;const w=cv.width,h=cv.height;cx.clearRect(0,0,w,h);
-    curve.forEach((v,i)=>{const x=i/curve.length*w;cx.fillStyle=(i/curve.length<el/dur)?'#d29bff':'#4a4256';const bh=v/10*h;cx.fillRect(x,h-bh,w/curve.length-1,bh)});
+    curve.forEach((v,i)=>{const x=i/curve.length*w;cx.fillStyle=(i/curve.length<el/dur)?'#9a9a9a':'#444';const bh=v/10*h;cx.fillRect(x,h-bh,w/curve.length-1,bh)});
     $('#pvTime').textContent=`${Math.floor(el/60)}:${String(Math.floor(el%60)).padStart(2,'0')} (fast-forwarded, no audio)`;pvRaf=requestAnimationFrame(fr)})();
 }
 
