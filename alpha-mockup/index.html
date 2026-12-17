@@ -130,6 +130,49 @@ footer{border-top:1px solid var(--line);background:#18141e;padding:6px 14px;disp
 footer .pv{flex:1;display:flex;align-items:center;gap:12px}
 footer canvas{flex:1;height:30px;max-width:620px}
 .tabs2{display:flex;gap:2px;margin-bottom:8px}.tabs2 button{flex:1}.tabs2 button[aria-pressed=true]{background:#3a3346;color:var(--hi)}
+.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.pbar .sp{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:var(--panel2);color:var(--mute)}
+.seg button[aria-pressed=true]{background:#3a3346;color:var(--hi)}
+#playBody{padding:14px}
+.lbl{font-size:12px;color:var(--mute);margin-bottom:4px}
+.eb{position:relative;display:flex;align-items:flex-end;gap:1px;margin-top:8px;background:#18141e;border-radius:6px;padding:0 2px;overflow:hidden}
+.eb span{flex:1;background:#4a4256;border-radius:1px 1px 0 0}
+.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi);box-shadow:0 0 6px var(--b)}
+.now{background:var(--panel);border:1px solid var(--sel);border-radius:12px;padding:12px 14px}
+.now.empty{border-color:var(--line)}
+.now h3{margin:0}
+.oc{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:9px 11px;margin-bottom:8px;cursor:pointer}
+.oc:hover{border-color:#6a5f7c}.oc.on{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
+.oc .t{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oc .a{font-size:12px;color:var(--mute)}
+.lkb{display:inline-block;border:1px solid var(--c);color:var(--c);border-radius:4px;padding:0 5px;font-size:11px;font-weight:700}
+.mesh{display:flex;gap:2px;height:18px;margin:6px 0 3px}.mesh span{flex:1;border-radius:2px}
+.mixin{width:100%;min-height:46px;font-size:16px}
+.ratebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#2a2335;border:1px solid var(--line2);border-radius:10px;padding:8px 12px;margin-bottom:12px}
+.strip{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}
+.past{display:flex;flex-direction:column;gap:6px;opacity:.55;padding-top:24px}
+.past .pc{border:1px solid var(--line);border-radius:8px;padding:6px 9px}.past .t{font-weight:600}.past .a{font-size:12px;color:var(--mute)}.past .arr{color:var(--mute);padding-left:12px;font-size:12px}
+.mapv{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;height:calc(100vh - 190px)}
+.mapc{overflow:auto;background:radial-gradient(circle at 1px 1px,#221d2a 1px,transparent 1px) 0 0/22px 22px;border:1px solid var(--line);border-radius:10px;position:relative}
+.mside{overflow:auto}
+.node.mn{cursor:default}.node.mn[data-pick]{cursor:pointer}
+.node.mn.cur{border-color:var(--sel);box-shadow:0 0 0 3px var(--sel)}
+.node.mn.pk{border-color:var(--sel);border-style:dashed;box-shadow:0 0 0 2px #d29bff66}
+.node.mn.op{border-color:#8a7f9c}
+.node.mn.pl{opacity:.5}.node.mn.gone{opacity:.15}
+.node.mn .ph{top:auto;bottom:0;height:4px;width:4px;border-radius:2px}
+.decks{display:flex;flex-direction:column;gap:12px;max-width:900px}
+.deck{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.deck.a .now{border:0;padding:0;background:none}
+.deck.b{border-color:#5a4f6a}.deck h3{margin:0}
+.opts{gap:6px}.optb[aria-pressed=true]{background:#3a3346;border-color:var(--sel);color:var(--hi)}
+.routesv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:18px;align-items:start}
+.rt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:pointer;background:var(--panel)}
+.rt:hover{border-color:#6a5f7c}.rt.on{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
+.rchips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.rc{font-size:12px;border-left:3px solid var(--e);background:var(--panel2);border-radius:4px;padding:1px 6px;white-space:nowrap}.rc.cur{outline:1px solid var(--sel)}
+.rmeta{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;font-size:12px;color:var(--mute);margin-top:6px}
+.spark{display:inline-flex;align-items:flex-end;gap:2px;height:18px}.spark i{width:6px;background:var(--b);border-radius:1px}
+@media (max-width:900px){.strip,.routesv,.mapv{grid-template-columns:1fr}.mapv{height:auto}.mapc{height:360px}}
 </style></head>
 <body>
 <header>
@@ -137,6 +180,7 @@ footer canvas{flex:1;height:30px;max-width:620px}
   <nav role="tablist">
     <button role="tab" id="tabLib" aria-selected="true" data-v="lib">Library</button>
     <button role="tab" id="tabWs" aria-selected="false" data-v="ws">Workspace</button>
+    <button role="tab" id="tabPlay" aria-selected="false" data-v="play">Play</button>
   </nav>
   <span class="sp"></span>
   <span class="fine">Mock data · saved in this browser · <button class="ghost small" id="resetAll">Reset</button></span>
@@ -178,6 +222,12 @@ footer canvas{flex:1;height:30px;max-width:620px}
     <div class="col" id="wsCanvasWrap"><div id="pend"><span id="pendTxt"></span><button id="pendX">Cancel (Esc)</button></div><div id="wsCanvas"><div id="nodes" style="position:relative"></div></div></div>
     <div class="col" id="wsInspector"><div class="scroll pad" id="insp"></div></div>
   </section>
+  <section class="view" id="vPlay">
+    <div class="col" style="flex:1;border-right:0">
+      <div class="pbar"><span class="mute small">Playing</span><b id="pGraph"></b><div class="seg" id="pVar" role="group" aria-label="Play view ideas"></div><span class="sp"></span><span class="small mute">Mock playback, 12× speed, no audio</span><button id="pPause"></button><button id="pRestart" class="ghost">Restart</button></div>
+      <div class="scroll" id="playBody"></div>
+    </div>
+  </section>
 </main>
 <footer>
   <div class="pv" id="pv"><span class="mute small">Preview: nothing playing. Every track has a ▶ to preview it (no audio in the mockup).</span></div>
@@ -206,6 +256,7 @@ function seed(){
   S.notes=[{id:'n1',on:'x:t2>t5',text:'Bring B in at the second breakdown, bass swap on the 1.',at:now()},{id:'n2',on:'t:t0',text:'Long intro, good opener.',at:now()}];
   const n=(id,t)=>({id,track:t});
   S.graphs=[{id:'G1',name:'Sample: branch and rejoin',nodes:[n('a','t0'),n('b','t1'),n('c','t2'),n('d','t5'),n('e','t4'),n('f','t3'),n('g','t7')],links:[['a','b'],['b','c'],['c','d'],['c','e'],['d','f'],['e','f'],['f','g']]}];
+  S.filters=[{id:'f1',type:'key',w:70},{id:'f2',type:'bpm',w:60},{id:'f3',type:'energy',w:50}];
   S.cur='G1';return S;
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -248,7 +299,7 @@ document.addEventListener('click',e=>{
   else if(d.trk){const r=+d.r;S.trackRating[d.trk]=S.trackRating[d.trk]===r?undefined:r;save();rerender()}
   else if(d.preview){preview(d.preview)}
 });
-function rerender(){renderLib();renderWs()}
+function rerender(){renderLib();renderWs();if($('#vPlay').classList.contains('on'))renderPlay()}
 
 /* ---------- Library ---------- */
 let libSel='t0',libSort={k:'artist',dir:1},tagFilter=null;
@@ -519,6 +570,122 @@ $('#insp').addEventListener('click',e=>{
   else if(d.rmnode){const id=sel;g.nodes=g.nodes.filter(n=>n.id!==id);g.links=g.links.filter(l=>l[0]!==id&&l[1]!==id);sel=null;save();renderWs()}
 });
 
+/* ---------- Play: several ideas for following a graph live (mock, no audio) ---------- */
+const SPEED=12;
+const P={v:'strip',route:[],pick:null,pos:0,playing:true,plan:null,rate:null,gid:null};
+const VARIANTS=[['strip','1 · Follow strip'],['map','2 · Map + focus'],['decks','3 · Two decks'],['routes','4 · Route picker']];
+const durOf=t=>t.dur||300;
+const curveOf=t=>t.curve||Array.from({length:90},(_,i)=>+(t.energy*(0.55+0.45*Math.sin(Math.min(1,i/12)*Math.PI/2))*(i>78?(90-i)/12:1)).toFixed(1));
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return ((h>>>0)%1000)/1000};
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function pReset(){const g=G();P.gid=g?.id;P.route=[];P.pick=null;P.pos=0;P.plan=null;P.rate=null}
+const pCur=()=>P.route[P.route.length-1]||null;
+function pOptions(g){const c=pCur();if(!c){const ins=new Set(g.links.map(l=>l[1]));return g.nodes.filter(n=>!ins.has(n.id)).map(n=>n.id)}return succs(g,c)}
+const trOf=(g,id)=>T[nodeById(g,id).track];
+/* where an option's route rejoins another option's, and how many endings it leads to */
+function optInfo(g,o,opts){
+  const others=new Set();opts.filter(x=>x!==o).forEach(x=>reach(g,[x],1).forEach(v=>others.add(v)));
+  let meet=null;const seen=new Set([o]);let q=[[o,0]];
+  while(q.length){const[x,d]=q.shift();if(others.has(x)){meet=[x,d];break}for(const y of succs(g,x))if(!seen.has(y)){seen.add(y);q.push([y,d+1])}}
+  const ends=[...reach(g,[o],1)].filter(x=>!succs(g,x).length).length;
+  return {meet,ends};
+}
+function fitOf(cur,c){const x={before:cur?[cur]:[],after:[]};return ['key','bpm','energy'].map(k=>({k,v:FT[k].val(c),f:cur?FT[k].fit(c,x):null}))}
+function fitHTML(cur,c){return `<div class="fc-row">${fitOf(cur,c).map(o=>`<span class="fc"><span>${esc(o.v)}</span>${o.f==null?'':`<i><b style="width:${o.f*100}%;background:${scol(o.f)}"></b></i>`}</span>`).join('')}</div>`}
+function ebars(t,ph,h){const cv=curveOf(t);const step=Math.max(1,Math.floor(cv.length/60));const pts=cv.filter((_,i)=>i%step===0);
+  return `<div class="eb" style="height:${h||48}px">${pts.map(v=>`<span style="height:${v*10}%"></span>`).join('')}${ph?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}
+/* mock meshing strip: how each part of the incoming track meshes with where the playing track is now */
+function meshHTML(cur,inc){
+  const b=Math.floor(P.pos/durOf(cur)*8);const base=camScore(cur.cam,inc.cam);
+  const seg=Array.from({length:16},(_,i)=>Math.max(0,Math.min(1,base*0.75+0.5*(hash(cur.id+inc.id+b+':'+i)-0.35))));
+  return `<div class="mesh" title="Mock: harmonic meshing of each part of the incoming track with the playing track at its current position">${seg.map(v=>`<span style="background:${scol(v)}"></span>`).join('')}</div><div class="small mute">Meshing with the playing track at ${fmt(P.pos)} (mock data; placement of this is still open)</div>`}
+function trBadge(g,a,b){const A=trOf(g,a),B=trOf(g,b);const r=transOf(A.id,B.id)?.rating;const n=notesOn('x:'+tk(A.id,B.id));return `<span class="lkb" style="--c:${rcol(r||null)}">${r?'★'+r:'☆ unrated'}</span>${n.length?` <span class="small" title="${esc(n.map(x=>x.text).join('\n'))}">✎ ${esc(n[0].text.slice(0,60))}${n[0].text.length>60?'…':''}</span>`:''}`}
+function infoLine(g,o,opts){const {meet,ends}=optInfo(g,o,opts);return `<div class="small mute">${meet?`rejoins at <b>${esc(trOf(g,meet[0]).title)}</b>${meet[1]?` after ${meet[1]} more`:' (next)'}`:'own route'} · ${ends} ending${ends===1?'':'s'}</div>`}
+function optCard(g,o,opts,cur){const t=trOf(g,o);const c=pCur();
+  return `<div class="oc ${P.pick===o?'on':''}" data-pick="${o}" role="button" tabindex="0"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="min-width:0"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div><button data-preview="${t.id}" aria-label="Preview">▶</button></div>
+    ${fitHTML(cur,t)}${c?`<div style="margin-top:4px">${trBadge(g,c,o)}</div>`:''}${infoLine(g,o,opts)}</div>`}
+function nowHTML(g,big){const c=pCur();if(!c)return `<div class="now empty"><div class="mute">Nothing playing yet. Pick a starting track${big?' on the right':''}.</div></div>`;const t=trOf(g,c);
+  return `<div class="now"><div class="lbl">Now playing</div><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:${big?24:18}px">${esc(t.title)}</h3><span class="tm mute">${fmt(P.pos)} / ${fmt(durOf(t))}</span></div><div class="mute">${esc(t.artist)} · ${t.cam}${t.keyReal?'':'*'} · ${t.bpm} BPM · E ${t.energy.toFixed(1)}</div>${ebars(t,1,big?64:44)}</div>`}
+function mixBar(g){const p=P.pick;if(!p)return `<div class="small mute">${pCur()?'Pick the next track to see how it meshes, then mix it in.':''}</div>`;const t=trOf(g,p);
+  return `<button class="pri mixin" data-mix="${p}">${pCur()?'Mix in':'Start with'} ${esc(t.title)} →</button>`}
+function rateBar(g){if(!P.rate)return'';const[a,b]=P.rate;const A=trOf(g,a),B=trOf(g,b);const r=transOf(A.id,B.id)?.rating||0;
+  return `<div class="ratebar"><span>How was <b>${esc(A.title)} → ${esc(B.title)}</b>?</span>${starsHTML(r,'data-prate="1"')}<button class="ghost small" data-rskip="1">Later</button></div>`}
+function pathsFrom(g,start,cap){const out=[];const walk=(x,acc)=>{if(out.length>=cap)return;const s=succs(g,x);if(!s.length){out.push(acc);return}s.forEach(y=>walk(y,[...acc,y]))};walk(start,[start]);return out}
+
+function renderPlay(){
+  const g=G();const el=$('#playBody');
+  $('#pVar').innerHTML=VARIANTS.map(([k,l])=>`<button aria-pressed="${P.v===k}" data-v="${k}">${l}</button>`).join('');
+  $('#pGraph').textContent=g?g.name:'No graph';$('#pPause').textContent=P.playing?'❚❚ Pause':'▶ Play';
+  if(!g||!g.nodes.length){el.innerHTML='<div class="pad mute">Open a graph with tracks in the Workspace first.</div>';return}
+  if(P.gid!==g.id)pReset();
+  const opts=pOptions(g);const cur=pCur()?trOf(g,pCur()):null;
+  if(P.pick&&!opts.includes(P.pick))P.pick=null;
+  if(!P.pick&&opts.length===1)P.pick=opts[0];
+  if(P.v==='routes'&&P.plan){const i=P.plan.indexOf(pCur());if(i>=0&&P.plan[i+1])P.pick=P.plan[i+1]}
+  const pickT=P.pick?trOf(g,P.pick):null;
+  let h=rateBar(g);
+  if(P.v==='strip'){
+    const past=P.route.slice(-4,-1);
+    h+=`<div class="strip"><div class="past">${past.map(id=>{const t=trOf(g,id);return `<div class="pc"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>`}).join('<div class="arr">→</div>')||'<div class="small mute">Played tracks show here.</div>'}</div>
+      <div class="mid">${nowHTML(g,1)}${cur&&pickT?`<div class="req" style="margin-top:10px"><div class="lbl">${esc(pickT.title)}: where it meshes</div>${meshHTML(cur,pickT)}</div>`:''}<div style="margin-top:10px">${mixBar(g)}</div></div>
+      <div class="ahead"><div class="lbl">${opts.length?(opts.length>1?`${opts.length} ways on`:'Next'):'End of this route'}</div>${opts.map(o=>optCard(g,o,opts,cur)).join('')}</div></div>`;
+  }
+  if(P.v==='map'){
+    h+=`<div class="mapv"><div class="mapc" id="mapc"></div><div class="mside">${nowHTML(g)}<div class="lbl" style="margin-top:12px">${opts.length?'Choose next':'End of this route'}</div>${opts.map(o=>optCard(g,o,opts,cur)).join('')}<div style="margin-top:10px">${mixBar(g)}</div></div></div>`;
+  }
+  if(P.v==='decks'){
+    h+=`<div class="decks"><div class="deck a">${nowHTML(g,1)}</div>
+      <div class="opts row">${opts.map(o=>`<button class="optb" aria-pressed="${P.pick===o}" data-pick="${o}">${esc(trOf(g,o).title)}</button>`).join('')||'<span class="mute">End of this route</span>'}</div>
+      <div class="deck b">${pickT?`<div class="lbl">Incoming</div><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="font-size:24px">${esc(pickT.title)}</h3><button data-preview="${pickT.id}">▶ Preview</button></div><div class="mute">${esc(pickT.artist)}</div>${cur?meshHTML(cur,pickT):''}${ebars(pickT,0,64)}
+        <div class="row" style="gap:18px;margin-top:8px">${fitHTML(cur,pickT)}${cur?`<span>${trBadge(g,pCur(),P.pick)}</span>`:''}</div>${infoLine(g,P.pick,opts)}<div style="margin-top:10px">${mixBar(g)}</div>`:'<div class="mute">Pick an incoming track above.</div>'}</div></div>`;
+  }
+  if(P.v==='routes'){
+    const from=pCur();const starts=from?[from]:opts;
+    const paths=starts.flatMap(s=>pathsFrom(g,s,24)).slice(0,24);
+    h+=`<div class="routesv"><div>${nowHTML(g,1)}<div style="margin-top:10px">${mixBar(g)}</div>${P.plan?'<div class="small mute" style="margin-top:6px">Following your chosen route. Pick another row to change it.</div>':''}</div>
+      <div><div class="lbl">${paths.length} possible route${paths.length===1?'':'s'} from here</div>${paths.map((p,i)=>{const ts=p.map(id=>trOf(g,id));const rs=p.slice(1).map((y,k)=>transOf(trOf(g,p[k]).id,trOf(g,y).id)?.rating).filter(Boolean);
+        const dur=ts.reduce((s,t)=>s+durOf(t),0)-(from?P.pos:0);const on=P.plan&&P.plan.join()===p.join();
+        return `<div class="rt ${on?'on':''}" data-plan="${p.join(',')}" role="button" tabindex="0"><div class="rchips">${ts.map((t,k)=>`<span class="rc ${k===0&&from?'cur':''}" style="--e:${ecol(t.energy)}">${esc(t.title)}</span>`).join('<span class="mute">›</span>')}</div>
+          <div class="rmeta"><span class="spark">${ts.map(t=>`<i style="height:${t.energy*10}%"></i>`).join('')}</span><span>${p.length-(from?1:0)} track${p.length-(from?1:0)===1?'':'s'} · ~${fmt(Math.max(0,dur))}</span><span>${rs.length?`avg ★${(rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(1)} (${rs.length} rated)`:'no rated transitions'}</span></div></div>`}).join('')}</div></div>`;
+  }
+  el.innerHTML=h;
+  if(P.v==='map')drawMap(g,opts);
+}
+function drawMap(g,opts){
+  const {pos,routes}=layout(g);const box=$('#mapc');
+  const played=new Set(P.route),cur=pCur();const ahead=cur?reach(g,[cur],1):new Set(g.nodes.map(n=>n.id));
+  const W_=Math.max(...Object.values(pos).map(p=>p.x))+260,H_=Math.max(...Object.values(pos).map(p=>p.y))+110;
+  let svg=`<svg class="links" width="${W_}" height="${H_}">`;
+  g.links.forEach(([a,b])=>{const d=routePath(routes[a+'|'+b]);const walked=played.has(a)&&played.has(b)&&P.route.indexOf(b)===P.route.indexOf(a)+1;const live=ahead.has(a)&&ahead.has(b);const nx=a===cur&&b===P.pick;
+    svg+=`<path class="ln" d="${d}" stroke="${nx?'#d29bff':walked?'#6f9dff':live?'#8a7f9c':'#2d2836'}" stroke-width="${nx||walked?4:2}" fill="none"/>`});
+  svg+='</svg>';
+  box.innerHTML=`<div style="position:relative;width:${W_}px;height:${H_}px">${svg}${g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];
+    const st=n.id===cur?'cur':P.pick===n.id?'pk':opts.includes(n.id)?'op':played.has(n.id)?'pl':ahead.has(n.id)?'':'gone';
+    return `<div class="node mn ${st}" ${st==='op'||st==='pk'?`data-pick="${n.id}"`:''} style="left:${p.x}px;top:${p.y}px"><span class="stripe" style="background:${ecol(t.energy)}"></span><div class="t">${st==='pl'?'✓ ':''}${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span></div>${n.id===cur?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}).join('')}</div>`;
+  const cn=cur&&pos[cur];if(cn){box.scrollLeft=Math.max(0,cn.x-box.clientWidth/3)}
+}
+$('#vPlay').addEventListener('click',e=>{
+  const g=G();const b=e.target.closest('[data-v],[data-pick],[data-mix],[data-prate],[data-rskip],[data-plan],#pPause,#pRestart');if(!b||e.target.closest('[data-preview]'))return;
+  if(b.dataset.v){P.v=b.dataset.v}
+  else if(b.id==='pPause'){P.playing=!P.playing}
+  else if(b.id==='pRestart'){pReset()}
+  else if(b.dataset.plan){const p=b.dataset.plan.split(',');P.plan=pCur()?p:p;if(!pCur())P.pick=p[0];else P.pick=p[1]||null}
+  else if(b.dataset.pick){P.pick=b.dataset.pick}
+  else if(b.dataset.mix){const prev=pCur();P.route.push(b.dataset.mix);P.pick=null;P.pos=0;P.rate=prev?[prev,b.dataset.mix]:null}
+  else if(b.dataset.prate){const[a,c]=P.rate;setTransRating(trOf(g,a).id,trOf(g,c).id,+b.dataset.r);P.rate=null;toast('Saved to your A→B ratings.')}
+  else if(b.dataset.rskip){P.rate=null}
+  renderPlay();
+});
+$('#vPlay').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-pick],[data-plan]')){e.preventDefault();e.target.click()}});
+let pBucket=-1;
+setInterval(()=>{
+  if(!$('#vPlay').classList.contains('on')||!P.playing)return;const g=G();const c=pCur();if(!g||!c)return;const t=trOf(g,c);
+  P.pos=Math.min(durOf(t),P.pos+0.2*SPEED);
+  document.querySelectorAll('#vPlay .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');
+  document.querySelectorAll('#vPlay .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);
+  const b=Math.floor(P.pos/durOf(t)*8);if(b!==pBucket){pBucket=b;const sc=$('#playBody').scrollTop;renderPlay();$('#playBody').scrollTop=sc}
+},200);
+
 /* ---------- mock preview (no audio) ---------- */
 let pvT=null,pvRaf=0;
 function preview(id){
@@ -537,9 +704,9 @@ function preview(id){
 /* ---------- tabs ---------- */
 document.querySelectorAll('nav [role=tab]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav [role=tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
-  $('#vLib').classList.toggle('on',b.dataset.v==='lib');$('#vWs').classList.toggle('on',b.dataset.v==='ws');rerender();
+  $('#vLib').classList.toggle('on',b.dataset.v==='lib');$('#vWs').classList.toggle('on',b.dataset.v==='ws');$('#vPlay').classList.toggle('on',b.dataset.v==='play');rerender();
 });
-$('#resetAll').onclick=()=>{if($('#resetAll').dataset.c){localStorage.removeItem(KEY);S=seed();sel=[];selLink=null;req=null;delete $('#resetAll').dataset.c;$('#resetAll').textContent='Reset';rerender()}else{$('#resetAll').dataset.c=1;$('#resetAll').textContent='Click again to reset';setTimeout(()=>{delete $('#resetAll').dataset.c;$('#resetAll').textContent='Reset'},2500)}};
+$('#resetAll').onclick=()=>{if($('#resetAll').dataset.c){localStorage.removeItem(KEY);S=seed();sel=null;selLink=null;req=null;pReset();delete $('#resetAll').dataset.c;$('#resetAll').textContent='Reset';rerender()}else{$('#resetAll').dataset.c=1;$('#resetAll').textContent='Click again to reset';setTimeout(()=>{delete $('#resetAll').dataset.c;$('#resetAll').textContent='Reset'},2500)}};
 rerender();
 </script>
 </body></html>
