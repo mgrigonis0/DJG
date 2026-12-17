@@ -2,262 +2,162 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DJ Graph alpha mockup</title>
-<meta name="claude:search" content="Clickable mockup of the first DJ Graph alpha: a library tab with track ratings, notes and custom tags, and a graph workspace where you build linear or branching sets that can rejoin, asking for a next, previous, in-between or merging track ranked by key, BPM and energy with weight sliders, and rating and noting A to B transitions.">
-
-
+<meta name="claude:search" content="Clickable mockup of the first DJ Graph alpha in a plain dark layout with fixed zones: a library of tracks, a graph workspace for building branching sets that rejoin, and a play view for following a graph live with next-track suggestions ranked by key, BPM and energy, harmonic meshing, ratings, tags and notes.">
 <style>
-/* Same booth palette as the harmonic-meshing mockup. Red-amber-green only for scores and ratings. */
-:root{color-scheme:dark;--bg:#161616;--panel:#1e1e1e;--panel2:#262626;--line:#303030;--line2:#444;--ink:#e4e4e4;--mute:#8c8c8c;--a:#7aa7ff;--b:#9a9a9a;--hi:#fff;--sel:#7aa7ff}
+/* Fixed zones on every tab: left = behind you / collections, centre = what you work on, right = forward / choosing, bottom = your layer. Nothing grows or shifts; areas scroll inside. */
+:root{color-scheme:dark;--bg:#161616;--panel:#1d1d1d;--panel2:#252525;--line:#2f2f2f;--line2:#444;--ink:#e4e4e4;--mute:#8c8c8c;--hi:#fff;--sel:#7aa7ff;--warn:#e5484d}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button,input,select,textarea{font:inherit;color:var(--ink)}
-button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:32px;padding:0 10px}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:4px;min-height:30px;padding:0 10px}
 button:hover{border-color:var(--line2)}
 button.pri{background:#2f3a4d;border-color:#46597a;color:var(--hi);font-weight:600}
 button.ghost{background:none;border-color:transparent;color:var(--mute)}button.ghost:hover{color:var(--ink);border-color:var(--line)}
-button:disabled{opacity:.4;cursor:default}
-input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:32px;padding:4px 9px}
-textarea{width:100%;min-height:54px;resize:vertical}
-:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
-header{display:flex;align-items:center;gap:18px;padding:8px 16px;border-bottom:1px solid var(--line);background:#1a1a1a}
-header h1{font-size:15px;margin:0;font-weight:600}
-header h1 small{font-weight:400;color:var(--mute);font-size:12px;margin-left:6px}
-nav{display:flex;gap:2px}
-nav button{border:0;background:none;color:var(--mute);border-radius:6px;font-weight:600}
-nav button[aria-selected=true]{background:var(--panel2);color:var(--hi)}
-header .sp{flex:1}
-header .fine{color:var(--mute);font-size:12px}
-main{flex:1;display:flex;min-height:0}
-.view{flex:1;display:none;min-height:0}.view.on{display:flex}
-.col{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
-.scroll{overflow:auto;min-height:0;flex:1}
-.pad{padding:12px 14px}
-h2{font-size:12px;color:var(--mute);margin:14px 0 6px;font-weight:600}
-h2:first-child{margin-top:0}
-h3{font-size:17px;margin:0;line-height:1.2}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:4px;min-height:30px;padding:3px 8px}
+textarea{width:100%;min-height:48px;resize:vertical}
+:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
 .mute{color:var(--mute)}.small{font-size:12px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.stack>*+*{margin-top:8px}
-/* library */
-#libSide{width:220px}
-#libMain{flex:1;border-right:1px solid var(--line)}
-#libDetail{width:340px;border-right:0}
-table{border-collapse:collapse;width:100%}
-th{position:sticky;top:0;background:var(--bg);text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;white-space:nowrap}
-td{padding:6px 8px;border-bottom:1px solid #232323;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
-tbody tr{cursor:pointer}tbody tr:hover{background:#1c1c1c}tbody tr.on{background:#2a2a2a}
-.num{font-variant-numeric:tabular-nums;text-align:right}
-.ebar{display:inline-block;width:46px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-left:6px;overflow:hidden}
-.ebar i{display:block;height:100%;background:var(--b)}
-.est{color:var(--mute)}
-.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:20px;padding:0 8px;font-size:12px;line-height:20px;background:#232323;white-space:nowrap}
-.chip .r{color:#f5c35b;font-size:11px}
-.chip button{min-height:0;padding:0 2px;border:0;background:none;color:var(--mute);line-height:1}
-.taglist button.tg{display:flex;width:100%;justify-content:space-between;background:none;border-color:transparent;text-align:left}
-.taglist button.tg[aria-pressed=true]{background:#2a2a2a;border-color:var(--line2)}
-.stars{display:inline-flex;gap:1px}
-.stars button{border:0;background:none;min-height:0;padding:0 1px;font-size:17px;line-height:1;color:#444}
-.stars button.on{color:#f5c35b}
-.stars.sm button{font-size:13px}
-.dots{display:inline-flex;gap:2px}.dots button{min-height:0;width:18px;height:18px;padding:0;border-radius:50%;font-size:10px;border:1px solid var(--line2);background:none;color:var(--mute)}
-.dots button.on{background:#f5c35b;color:#161616;border-color:#f5c35b}
-.note{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;white-space:pre-wrap}
-.note .when{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+.row{display:flex;gap:8px;align-items:center}
+/* + and − : the one way to add and remove */
+.add,.del{min-height:24px;width:24px;padding:0;border-radius:50%;font-weight:700;line-height:1;flex:none}
+.add{color:var(--ink)}
+.del{background:none;border-color:transparent;color:var(--mute)}.del:hover{border-color:var(--line2);color:var(--ink)}
+.del.armed{width:auto;border-radius:4px;padding:0 8px;color:#fff;background:var(--warn);border-color:var(--warn);font-size:12px;font-weight:600}
+.addrow{display:flex;justify-content:flex-start;padding:6px 0}
+.form{border:1px solid var(--line2);border-radius:4px;padding:8px;background:var(--panel2);display:flex;flex-direction:column;gap:6px;margin:4px 0}
+.form .row{flex-wrap:wrap}
+header{display:flex;align-items:center;gap:16px;padding:0 14px;height:42px;border-bottom:1px solid var(--line);background:#121212;flex:none}
+header b{font-weight:600}
+nav{display:flex;gap:2px}nav button{border:0;background:none;color:var(--mute)}nav button[aria-selected=true]{background:var(--panel2);color:var(--hi)}
+header .sp{flex:1}
+/* the frame */
+#frame{flex:1;display:grid;grid-template-columns:230px minmax(0,1fr) 390px;grid-template-rows:minmax(0,1fr) 150px;min-height:0}
+.zone{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+#zR{border-right:0}
+#zL,#zR{background:var(--panel)}
+.zh{flex:none;height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute);font-weight:600}
+.zh .sp{flex:1}
+.zb{flex:1;overflow:auto;min-height:0}
+.pad{padding:10px 12px}
+#zLayer{grid-column:1/-1;border-top:1px solid var(--line);background:#1a1a1a;display:grid;grid-template-columns:240px 170px minmax(0,1fr) minmax(0,1.2fr);min-height:0}
+#zLayer>section{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#zLayer>section:last-child{border-right:0}
+#zLayer .zh{height:32px}
+#zLayer .zb{padding:6px 12px}
+footer{flex:none;height:34px;border-top:1px solid var(--line);background:#121212;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:12px;color:var(--mute)}
+footer canvas{flex:1;height:20px;max-width:500px}
+.toast{position:fixed;left:50%;top:50px;transform:translateX(-50%);background:#2a2a2a;border:1px solid #555;color:var(--hi);padding:7px 14px;border-radius:4px;display:none;z-index:9}
+/* lists */
+.li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;cursor:pointer}
+.li:hover{background:#232323}.li.on{background:#262c36;outline:1px solid var(--sel)}
+.li .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .ct{color:var(--mute);font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);border-radius:3px;padding:0 6px;font-size:12px;line-height:20px;white-space:nowrap}
+.stars{display:inline-flex}.stars button{border:0;background:none;min-height:0;padding:0 1px;font-size:20px;line-height:1;color:#444}.stars button.on{color:#d9b45a}
+.dots{display:inline-flex;gap:2px}.dots button{min-height:0;width:18px;height:18px;padding:0;border-radius:50%;font-size:10px;border:1px solid var(--line2);background:none;color:var(--mute)}.dots button.on{background:#d9b45a;color:#161616;border-color:#d9b45a}
+.note{border:1px solid var(--line);border-radius:4px;padding:4px 8px;display:flex;gap:6px;align-items:flex-start;margin-bottom:4px}.note .tx{flex:1;white-space:pre-wrap}.note .when{color:var(--mute);font-size:11px;white-space:nowrap}
+.tagline{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px}.kv span:nth-child(odd){color:var(--mute)}
-.curve{width:100%;height:56px;display:block;background:#1a1a1a;border-radius:6px}
-.flag{color:#f5c35b;cursor:help}
-/* workspace */
-#wsSide{width:210px}
-#wsCanvasWrap{flex:1;position:relative;background:var(--bg)}
-#wsCanvas{overflow:auto;position:absolute;inset:0}
-#wsInspector{width:380px;border-right:0;background:var(--panel)}
-.glist button{display:block;width:100%;text-align:left;background:none;border-color:transparent;margin-bottom:2px}
-.glist button[aria-pressed=true]{background:#2a2a2a;border-color:var(--line2)}
-.node{position:absolute;width:184px;height:62px;background:var(--panel);border:1px solid var(--line2);border-radius:5px;padding:6px 9px 6px 12px;cursor:pointer;overflow:hidden;user-select:none}
-.node:hover{border-color:#5a5a5a}
-.node.on{border-color:var(--sel);}
-.node .stripe{position:absolute;left:0;top:0;bottom:0;width:4px}
-.node .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.node .a{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.node .m{font-size:11px;color:var(--mute);display:flex;gap:8px}
-.node .ord{position:absolute;top:4px;right:6px;font-size:10px;color:#ccc;background:var(--sel);color:#161616;border-radius:8px;padding:0 5px;font-weight:800}
+/* library table */
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:var(--bg);text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid #222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+tbody tr{cursor:pointer}tbody tr:hover{background:#1c1c1c}tbody tr.on{background:#262c36}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.flag{color:#d9b45a}
+.curve{width:100%;height:50px;display:block;background:#1a1a1a;border-radius:3px}
+/* graph canvas */
+#canvas{position:relative;flex:1;overflow:auto;min-height:0}
+#pend{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:none;gap:10px;align-items:center;background:#262c36;border:1px solid var(--sel);border-radius:4px;padding:5px 8px 5px 12px;font-size:13px}#pend span{flex:1}
+.node{position:absolute;width:184px;height:62px;background:var(--panel);border:1px solid var(--line2);border-radius:4px;padding:6px 9px 6px 12px;cursor:pointer;overflow:hidden;user-select:none}
+.node:hover{border-color:#666}.node.on,.node.src{border-color:var(--sel);outline:1px solid var(--sel)}
+.node.tgt{border:1px dashed #46c27a}.node.dim{opacity:.35;cursor:not-allowed}
+.node .stripe{position:absolute;left:0;top:0;bottom:0;width:3px}
+.node .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.node .a{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.node .m{font-size:11px;color:var(--mute);display:flex;gap:8px}
+.hd{position:absolute;width:22px;height:22px;border-radius:50%;padding:0;min-height:0;line-height:20px;font-weight:700;background:var(--panel2);border:1px solid var(--line2);color:var(--mute);z-index:2;opacity:.3}
+.node:hover+.hd,.node:hover+.hd+.hd,.hd:hover,.hd.on,.node.on+.hd,.node.on+.hd+.hd,.node.tgt+.hd,.node.tgt+.hd+.hd,.node.src+.hd,.node.src+.hd+.hd{opacity:1}
+.hd.on{background:var(--sel);border-color:var(--sel);color:#111}
 svg.links{position:absolute;left:0;top:0;pointer-events:none}
 svg.links path.hit{pointer-events:stroke;cursor:pointer;stroke:transparent;stroke-width:14;fill:none}
-svg.links path.ln{fill:none;stroke-width:2.2;pointer-events:none}
-svg.links path.hit:hover+path.ln{stroke-width:4}
-.lk{position:absolute;transform:translate(-50%,-50%);min-height:0;height:20px;padding:0 6px;border-radius:4px;font-size:11px;line-height:18px;font-weight:700;background:#1a1a1a;border:1px solid var(--c);color:var(--c);z-index:2;white-space:nowrap}
-.lk.empty{border-style:dashed;color:var(--mute);border-color:#555}
-.lk:hover,.lk.on{background:var(--c);color:#161616;border-style:solid}
-svg.links path.ln.on{stroke-width:4}
+svg.links path.ln{fill:none;stroke-width:2;pointer-events:none}svg.links path.hit:hover+path.ln{stroke-width:3.5}
+.lk{position:absolute;transform:translate(-50%,-50%);min-height:0;height:20px;padding:0 6px;border-radius:3px;font-size:11px;line-height:18px;font-weight:700;background:#1a1a1a;border:1px solid var(--c);color:var(--c);z-index:2;white-space:nowrap}
+.lk.empty{border-style:dashed;color:var(--mute);border-color:#555}.lk:hover,.lk.on{background:var(--c);color:#111;border-style:solid}
 .emptyhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
-.act{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.req{background:#1a1a1a;border:1px solid var(--line);border-radius:5px;padding:10px}
-.req .lbl{font-size:12px;color:var(--mute)}
-.wt{display:grid;align-items:center;gap:8px;font-size:13px}
-.wt input[type=range]{width:100%;accent-color:var(--b);min-height:0;padding:0;border:0;background:none}
-.wt output{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
-.sug{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 6px;border-bottom:1px solid var(--line);align-items:center}
-.sug:hover{background:#222}
-.sug .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sug .a{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fc-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
-.fc{display:flex;flex-direction:column;gap:2px;width:44px;font-size:12px;color:var(--mute);white-space:nowrap}
-.fc>span{overflow:hidden;text-overflow:ellipsis}
-.fc i{display:block;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
-.fc i b{display:block;height:100%;border-radius:3px}
-.fl{display:flex;flex-direction:column;gap:4px}
-.wt{grid-template-columns:96px 1fr 30px 26px}.wt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wt .x{min-height:26px;padding:0;width:26px}
-#addF{flex:none}
-.hd{position:absolute;width:22px;height:22px;border-radius:50%;padding:0;min-height:0;line-height:20px;font-weight:800;font-size:15px;background:var(--panel2);border:1px solid var(--line2);color:var(--mute);z-index:2}
-.hd{opacity:.28;transition:opacity .12s}
-.node:hover+.hd,.node:hover+.hd+.hd,.hd:hover,.hd.on,.node.on+.hd,.node.on+.hd+.hd,.node.tgt+.hd,.node.tgt+.hd+.hd,.node.src+.hd,.node.src+.hd+.hd{opacity:1}
-.hd:hover{color:var(--hi);border-color:var(--sel)}
-@media (prefers-reduced-motion:reduce){.hd{transition:none}}
-.hd.on{background:var(--sel);border-color:var(--sel);color:#161616}
-.node.src{border-color:var(--sel);}
-.node.tgt{border:1px dashed #46c27a}.node.tgt:hover{}
-.node.dim{opacity:.35;cursor:not-allowed}
-#pend{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;display:none;gap:10px;align-items:center;background:#2a2a2a;border:1px solid var(--sel);border-radius:5px;padding:6px 8px 6px 12px;font-size:13px}
-#pend span{flex:1}
-.score{font-weight:800;font-variant-numeric:tabular-nums;font-size:15px;text-align:right}
-.prev{display:flex;gap:4px;justify-content:flex-end}
-.prev button{min-height:28px;padding:0 8px}
-.prior{font-size:11px;color:#f5c35b}
-.toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:#2a2a2a;border:1px solid #555;color:var(--hi);padding:8px 14px;border-radius:8px;display:none;z-index:9;max-width:80vw}
-footer{border-top:1px solid var(--line);background:#1a1a1a;padding:6px 14px;display:flex;align-items:center;gap:12px;min-height:46px}
-footer .pv{flex:1;display:flex;align-items:center;gap:12px}
-footer canvas{flex:1;height:30px;max-width:620px}
-.tabs2{display:flex;gap:2px;margin-bottom:8px}.tabs2 button{flex:1}.tabs2 button[aria-pressed=true]{background:#333;color:var(--hi)}
-.node.on,.node.src,.nr.on,.bx.on{outline:1px solid var(--sel);outline-offset:0}
-.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
-.pbar .sp{flex:1}
-.seg{display:flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}.seg button{border:0;border-radius:0;background:var(--panel2);color:var(--mute)}
-.seg button[aria-pressed=true]{background:#333;color:var(--hi)}
-#playBody{padding:12px 14px;display:flex;flex-direction:column}
-.lbl{font-size:12px;color:var(--mute);margin-bottom:3px}
-.eb{position:relative;display:flex;align-items:flex-end;gap:1px;margin-top:6px;background:#1a1a1a;border-radius:3px;overflow:hidden}
-.eb span{flex:1;background:#4a4a4a}
-.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi)}
-.nowb{border:1px solid var(--line2);border-radius:5px;padding:10px 12px;background:var(--panel)}
-.nowb .nt{font-size:18px}
-.meshw{margin:10px 0;padding-top:8px;border-top:1px solid var(--line)}
-.mesh{display:flex;gap:1px;height:14px;margin:4px 0 2px}.mesh span{flex:1}.mesh.empty{background:#222}
-.mixin{width:100%;min-height:40px}
-.rateln{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
-.lkb{display:inline-block;border:1px solid var(--c);color:var(--c);border-radius:3px;padding:0 4px;font-size:11px}
-.nlist{border:1px solid var(--line);border-radius:5px;background:var(--panel);overflow:auto;min-height:0}
-.lh{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:12px;font-weight:600;color:var(--mute);background:#1a1a1a;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
-.lh.lib{top:0}
-.fbox{padding:8px 10px;border-bottom:1px solid var(--line)}
-.nr{display:grid;grid-template-columns:minmax(0,1fr) auto 32px 30px;gap:2px 10px;align-items:center;padding:6px 10px;border-bottom:1px solid #262626;cursor:pointer}
-.nr:hover{background:#232323}
-.nr.gr{border-left:3px solid var(--sel);padding-left:7px;background:#1f2329}
-.nr.gr:hover{background:#252a32}
+/* suggestion rows (workspace and play) */
+.lh{display:flex;justify-content:space-between;align-items:center;padding:5px 12px;font-size:12px;font-weight:600;color:var(--mute);background:#191919;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
+.nr{display:grid;grid-template-columns:minmax(0,1fr) auto 30px 30px;gap:2px 10px;align-items:center;padding:6px 12px;border-bottom:1px solid #262626;cursor:pointer}
+.nr:hover{background:#232323}.nr.on{background:#262c36;outline:1px solid var(--sel);outline-offset:-1px}
+.nr.gr{border-left:3px solid var(--sel);padding-left:9px}
 .nr .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nr .a{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nr .sc{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
-.nr .pv{min-height:26px;padding:0;width:28px}
+.nr .pv{min-height:24px;padding:0;width:28px}
 .nr .ex{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;font-size:12px}
-.split{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:12px;flex:1;min-height:0;align-items:start}
-.split .nlist{max-height:calc(100vh - 330px)}
-.pv-a,.pv-c{display:flex;flex-direction:column;gap:12px;min-height:0}
-.band{position:relative;display:grid;grid-template-columns:minmax(0,160px) 220px 220px 200px;gap:0 44px;align-items:center;padding:6px 0}
-.band .blines{position:absolute;left:0;top:0;pointer-events:none}
-.bpast{display:flex;flex-direction:column;gap:4px;opacity:.6}
-.pc{border:1px solid var(--line);border-radius:4px;padding:3px 7px}.pc .t{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc .a{font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bnow{border:1px solid var(--hi);border-radius:5px;padding:7px 9px;background:var(--panel)}.bnow .t{font-weight:700}.bnow .a{font-size:12px;color:var(--mute)}
-.bcol{display:flex;flex-direction:column;gap:8px}
-.bx{border:1px solid var(--line2);border-radius:5px;padding:5px 8px;background:var(--panel)}.bx.n1{cursor:pointer}.bx.n1:hover{border-color:#777}
-.bx .t{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bx .a{font-size:11px;color:var(--mute)}
-.bcol.faint{opacity:.45}
-.pv-b{display:flex;flex-direction:column;gap:10px;max-width:460px;min-height:0}.pv-b>*,.pv-a>*,.pv-c>*{flex:none}
-.pv-b .nlist{max-height:calc(100vh - 470px)}
-.ptrail{display:flex;gap:4px;overflow:hidden;opacity:.6}.ptrail .pc{flex:1;min-width:0}
-.mapc{overflow:auto;border:1px solid var(--line);border-radius:5px;height:230px;flex:none}
-.pv-c .split .nlist{max-height:calc(100vh - 470px)}
-.node.mn{cursor:default}.node.mn[data-pn]{cursor:pointer}
-.node.mn.cur{border-color:var(--hi)}.node.mn.pk{border-color:var(--sel)}.node.mn.op{border-color:#777}
-.node.mn.pl{opacity:.5}.node.mn.gone{opacity:.18}
-.node.mn .ph{top:auto;bottom:0;height:3px;width:3px}
-@media (max-width:1000px){.split{grid-template-columns:1fr}.band{grid-template-columns:120px 180px 180px 160px;gap:0 30px}}
+.fc-row{display:flex;gap:6px}
+.fc{display:flex;flex-direction:column;gap:2px;width:44px;font-size:12px;color:var(--mute);white-space:nowrap}.fc>span{overflow:hidden;text-overflow:ellipsis}
+.fc i{display:block;height:4px;background:var(--line);overflow:hidden}.fc i b{display:block;height:100%}
+.fbox{padding:8px 12px;border-bottom:1px solid var(--line);background:#1a1a1a}
+.wt{display:grid;grid-template-columns:96px 1fr 28px 24px;align-items:center;gap:8px;font-size:13px}.wt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wt input[type=range]{width:100%;accent-color:var(--sel);min-height:0;padding:0;border:0;background:none}.wt output{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.lkb{display:inline-block;border:1px solid var(--c);color:var(--c);border-radius:3px;padding:0 4px;font-size:11px}
+/* play centre */
+.blk{border-bottom:1px solid var(--line);padding:12px 14px;flex:none}
+.eb{position:relative;display:flex;align-items:flex-end;gap:1px;background:#1a1a1a;overflow:hidden}
+.eb span{flex:1;background:#4a4a4a}.ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi)}
+.mesh{display:flex;gap:1px;height:14px}.mesh span{flex:1}.mesh.empty{background:#222}
+.mixin{width:100%;min-height:40px;font-size:15px}
+.nowt{font-size:20px;font-weight:700}
+.mini{flex:1;position:relative;overflow:auto;min-height:0}
+.mini .node{cursor:default}.mini .node[data-act]{cursor:pointer}
+.mini .node.cur{border-color:var(--hi)}.mini .node.pk{border-color:var(--sel);outline:1px solid var(--sel)}.mini .node.op{border-color:#777}.mini .node.pl{opacity:.5}.mini .node.gone{opacity:.18}
+.pc{display:flex;gap:8px;align-items:baseline;padding:5px 12px;border-bottom:1px solid #222}.pc .i{color:var(--mute);font-size:11px;width:16px;text-align:right}.pc .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc .a{font-size:12px;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}.seg button{border:0;border-radius:0;min-height:24px;font-size:12px;background:none;color:var(--mute)}.seg button[aria-pressed=true]{background:#333;color:var(--hi)}
+@media (max-width:1100px){#frame{grid-template-columns:190px minmax(0,1fr) 330px}#zLayer{grid-template-columns:180px 150px minmax(0,1fr) minmax(0,1fr)}}
 </style></head>
 <body>
 <header>
-  <h1>DJ Graph <small>alpha mockup</small></h1>
+  <b>DJ Graph</b><span class="mute small">alpha mockup</span>
   <nav role="tablist">
-    <button role="tab" id="tabLib" aria-selected="true" data-v="lib">Library</button>
-    <button role="tab" id="tabWs" aria-selected="false" data-v="ws">Workspace</button>
-    <button role="tab" id="tabPlay" aria-selected="false" data-v="play">Play</button>
+    <button role="tab" data-act="tab" data-tab="lib">Library</button>
+    <button role="tab" data-act="tab" data-tab="ws">Workspace</button>
+    <button role="tab" data-act="tab" data-tab="play">Play</button>
   </nav>
   <span class="sp"></span>
-  <span class="fine">Mock data · saved in this browser · <button class="ghost small" id="resetAll">Reset</button></span>
+  <span class="mute small">Mock data, saved in this browser</span><button class="ghost small" id="resetB" data-act="reset" data-arm="reset" title="Reset all mock data">Reset</button>
 </header>
-<main>
-  <section class="view on" id="vLib">
-    <div class="col" id="libSide"><div class="scroll pad">
-      <input id="q" type="search" placeholder="Search tracks or tags" style="width:100%">
-      <h2>Your tags</h2>
-      <div class="taglist" id="tagList"></div>
-      <h2>New tag</h2>
-      <div class="stack">
-        <div class="row"><input id="ntSym" placeholder="Symbol" style="width:70px"><input id="ntName" placeholder="Name" style="flex:1;width:0"></div>
-        <button id="ntAdd" style="width:100%">Create tag</button>
-        <div class="small mute">A tag needs a symbol, a name, or both.</div>
-      </div>
-    </div></div>
-    <div class="col" id="libMain"><div class="scroll"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div></div>
-    <div class="col" id="libDetail"><div class="scroll pad" id="detail"></div></div>
-  </section>
-  <section class="view" id="vWs">
-    <div class="col" id="wsSide"><div class="scroll pad">
-      <h2>Graphs</h2>
-      <div class="glist" id="gList"></div>
-      <button id="gNew" style="width:100%;margin-top:6px">+ New graph</button>
-      <h2>This graph</h2>
-      <div class="stack">
-        <input id="gName" style="width:100%">
-        <button id="gDel" class="ghost" style="width:100%">Delete graph</button>
-      </div>
-      <h2>How to</h2>
-      <div class="small mute stack">
-        <div>Click a <b>+</b> on a track's edge, then click a target: a track in the graph links to it, a suggested track is added.</div>
-        <div>Adding a track only links it to the track whose + you clicked. Nothing else is joined.</div>
-        <div>Right + on several tracks: a merging track.</div>
-        <div>Click a line to rate or note that A→B transition, or to insert a track between.</div>
-      </div>
-    </div></div>
-    <div class="col" id="wsCanvasWrap"><div id="pend"><span id="pendTxt"></span><button id="pendX">Cancel (Esc)</button></div><div id="wsCanvas"><div id="nodes" style="position:relative"></div></div></div>
-    <div class="col" id="wsInspector"><div class="scroll pad" id="insp"></div></div>
-  </section>
-  <section class="view" id="vPlay">
-    <div class="col" style="flex:1;border-right:0">
-      <div class="pbar"><span class="mute small">Playing</span><b id="pGraph"></b><div class="seg" id="pVar" role="group" aria-label="Play view ideas"></div><span class="sp"></span><span class="small mute">Mock playback at 12× speed, no audio</span><button id="pPause"></button><button id="pRestart" class="ghost">Restart</button></div>
-      <div class="scroll" id="playBody"></div>
-    </div>
-  </section>
-</main>
-<footer>
-  <div class="pv" id="pv"><span class="mute small">Preview: nothing playing. Every track has a ▶ to preview it (no audio in the mockup).</span></div>
-</footer>
+<div id="frame">
+  <div class="zone" id="zL"><div class="zh" id="zLh"></div><div class="zb" id="zLb"></div></div>
+  <div class="zone" id="zC"><div class="zh" id="zCh"></div><div class="zb" id="zCb" style="display:flex;flex-direction:column;position:relative;overflow:hidden"></div></div>
+  <div class="zone" id="zR"><div class="zh" id="zRh"></div><div class="zb" id="zRb"></div></div>
+  <div id="zLayer">
+    <section><div class="zh">Your layer</div><div class="zb" id="lyWhat"></div></section>
+    <section><div class="zh">Rating</div><div class="zb" id="lyRate"></div></section>
+    <section><div class="zh"><span>Tags</span></div><div class="zb" id="lyTags"></div></section>
+    <section><div class="zh"><span>Notes</span></div><div class="zb" id="lyNotes"></div></section>
+  </div>
+</div>
+<footer id="pv"><span>Preview: nothing playing. ▶ on any track previews it (no audio in the mockup).</span></footer>
 <div class="toast" id="toast"></div>
 <script>
+{
 const TRACKS = [{"id":"t0","artist":"Lazywax","title":"Santa Catarina","bpm":116.0,"energy":6.4,"cam":"1A","key":"G# minor","keyReal":true,"dur":413,"curve":[2.5,6.3,6.8,6.8,6.4,5.5,5.1,5.1,5.1,5.4,5.4,6.8,5.4,5.6,5.3,5.9,5.7,5.4,6.5,5.6,5.8,5.2,5.9,5.7,2.3,2.5,5.7,6.2,5.9,5.7,5.4,5.6,5.9,5.7,6.1,5.9,5.9,5.4,5.5,5.6,6.5,6.2,5.6,4.0,1.3,1.3,1.5,1.4,1.7,1.8,5.4,6.1,5.6,5.9,5.8,6.4,6.3,6.9,6.5,6.4,6.3,6.1,6.5,6.4,6.9,6.6,6.6,6.4,6.1,6.2,6.3,6.6,6.4,6.5,6.3,6.2,6.3,6.2,6.7,6.5,6.5,6.6,6.3,6.2,6.2,6.6,6.2,6.2,6.0,3.2]},{"id":"t1","artist":"OFlynn","title":"Ashiko","bpm":122.1,"energy":6.9,"cam":"6A","key":"G minor","keyReal":true,"dur":234,"curve":[3.2,4.2,3.8,3.2,1.6,2.0,2.8,3.7,3.8,3.3,2.8,2.0,2.9,4.3,4.5,3.8,3.9,3.6,2.2,1.8,2.0,2.2,2.3,2.2,6.4,7.0,6.9,6.8,6.7,5.7,6.8,6.9,6.7,7.1,6.8,6.8,7.1,7.2,7.2,7.3,7.2,7.3,6.6,6.5,6.6,5.9,5.6,6.3,2.7,1.5,1.7,1.5,1.8,2.1,2.7,2.7,2.8,2.9,2.9,3.3,5.2,5.8,5.5,4.3,4.1,4.6,7.0,7.2,7.1,7.0,7.0,7.4,7.2,7.2,7.2,7.2,6.9,7.4,6.2,6.2,6.7,6.1,6.3,7.2,7.4,7.3,7.3,7.5,7.2,5.1]},{"id":"t2","artist":"Austin Ato","title":"Susana","bpm":124.0,"energy":7.5,"cam":"6A","key":"G minor","keyReal":true,"dur":364,"curve":[5.6,7.7,7.7,7.7,7.7,7.6,7.5,7.7,4.9,3.0,3.3,3.2,3.0,3.6,3.6,3.6,3.6,6.4,7.7,7.3,7.3,7.2,7.5,7.3,7.2,7.3,7.3,7.3,7.4,7.6,7.5,7.3,7.6,7.5,7.2,6.9,7.1,4.4,7.2,7.2,7.1,7.0,7.6,7.4,7.5,6.6,3.1,3.0,3.3,3.3,3.2,3.1,3.2,7.6,7.3,7.3,7.4,7.5,7.6,7.2,7.7,7.4,7.5,7.4,7.3,6.9,7.0,7.0,5.9,3.5,3.6,4.6,7.6,7.7,7.8,7.4,7.5,7.5,7.4,7.2,7.4,7.4,7.5,7.4,7.7,7.4,7.3,7.3,6.8,7.0]},{"id":"t3","artist":"Masarima","title":"Freak Like U Club Mix","bpm":134.0,"energy":6.7,"cam":"6A","key":"G minor","keyReal":true,"dur":348,"curve":[1.5,1.8,4.1,5.4,6.8,6.9,6.4,6.7,6.5,6.3,5.1,5.1,4.9,5.7,5.3,5.3,5.8,5.4,6.2,6.7,6.1,6.8,6.4,6.6,6.3,6.4,6.4,6.4,6.8,6.5,6.8,6.7,6.6,6.3,6.5,6.4,6.6,6.9,6.5,6.8,6.3,6.4,6.4,6.4,6.2,6.2,6.4,5.3,5.4,5.4,5.7,5.1,5.4,4.9,6.3,6.6,6.5,6.7,6.5,6.9,6.7,6.9,6.6,6.7,6.7,6.2,6.5,6.4,6.9,6.4,6.5,6.3,6.4,6.3,6.3,6.4,6.5,6.5,6.7,6.6,6.5,6.7,6.7,6.9,7.0,6.8,6.7,5.3,5.4,5.2]},{"id":"t4","artist":"Blue Hawaii","title":"I Felt Love","bpm":133.0,"energy":5.9,"cam":"11A","key":"F# minor","keyReal":true,"dur":188,"curve":[4.5,5.7,6.0,5.7,5.5,5.3,5.7,5.8,5.5,5.7,6.2,5.6,5.7,5.5,5.3,5.3,5.4,5.5,5.7,5.5,5.6,5.6,5.5,5.9,5.9,6.0,6.1,4.7,4.9,5.4,5.4,4.9,5.2,5.2,5.5,6.0,6.4,5.8,5.8,5.6,5.6,4.6,3.0,3.0,2.8,2.6,2.4,2.4,5.5,5.6,6.2,6.1,5.9,6.1,5.8,5.6,5.6,5.4,5.5,6.0,6.0,5.9,5.9,5.9,6.6,6.7,6.2,4.0,3.0,2.8,2.9,3.3,2.2,2.6,2.8,4.9,5.3,5.6,5.7,5.3,5.8,6.4,5.9,6.9,5.5,5.4,5.5,5.5,4.7,2.3]},{"id":"t5","artist":"Eden Burns","title":"invercargirl","bpm":127.0,"energy":6.6,"cam":"11A","key":"F# minor","keyReal":true,"dur":362,"curve":[4.6,5.7,6.1,6.4,6.4,7.1,6.7,6.9,7.1,7.2,7.0,3.3,7.3,7.1,6.4,6.0,5.9,6.4,5.7,1.7,2.6,6.1,6.2,5.9,5.8,6.2,6.2,6.3,6.3,6.5,6.4,6.2,1.9,1.7,1.7,1.7,1.7,1.3,1.1,4.9,5.0,5.0,4.7,5.7,6.1,6.0,5.3,6.3,6.5,6.6,6.4,6.6,4.1,2.5,6.2,6.2,6.0,5.9,6.2,6.2,6.0,6.3,6.5,6.4,6.4,6.3,6.4,6.2,6.5,6.5,6.6,6.5,6.5,6.6,6.6,6.7,6.3,6.7,6.4,6.5,6.6,6.6,6.6,6.9,7.3,7.0,6.7,6.5,6.3,6.6]},{"id":"t6","artist":"Yere","title":"Where The Party At","bpm":128.0,"energy":6.7,"cam":"8A","key":"A minor","keyReal":true,"dur":162,"curve":[1.0,1.0,1.0,1.0,1.6,1.9,1.6,2.2,4.8,6.5,6.6,6.7,6.7,6.6,6.7,6.7,6.7,6.6,6.5,6.5,6.5,6.6,6.5,6.5,6.6,4.5,1.7,1.2,3.7,6.2,6.7,6.5,6.3,6.6,6.5,6.4,6.7,6.6,6.4,6.6,6.5,6.3,6.6,6.4,6.5,6.8,6.5,6.4,6.6,6.3,2.7,1.1,1.2,3.0,3.7,3.7,5.1,6.2,6.7,6.5,6.6,6.8,6.7,6.6,6.8,6.8,6.5,6.8,6.5,6.5,6.7,6.5,6.4,6.8,6.9,6.9,7.1,7.0,6.8,7.3,7.0,6.6,2.9,1.1,1.0,1.0,1.1,1.0,1.0,1.0]},{"id":"t7","artist":"The Hacker","title":"The Beach","bpm":131.1,"energy":7.4,"cam":"1A","key":"G# minor","keyReal":true,"dur":275,"curve":[1.8,2.7,2.8,2.8,2.9,2.8,2.9,2.9,2.9,3.4,6.2,7.1,7.0,6.9,7.0,7.0,7.1,7.0,7.2,7.2,7.2,6.8,7.2,7.6,7.6,7.7,7.6,7.5,7.5,7.3,7.5,7.5,7.7,7.5,7.3,7.3,7.1,7.0,4.5,2.1,2.1,2.2,2.2,2.1,2.1,2.3,2.2,2.4,2.5,3.8,7.3,7.7,7.7,7.6,7.7,7.5,7.6,7.7,7.7,7.5,7.2,7.0,7.0,7.1,7.1,7.0,5.3,2.3,2.1,2.2,2.3,2.8,6.6,7.7,7.6,7.5,7.6,7.7,7.8,7.7,7.5,7.4,7.1,3.8,2.7,2.1,2.0,1.9,2.1,2.0]},{"id":"t8","artist":"Jam El Mar","title":"Stab (Original Mix)","bpm":125.0,"energy":7.1,"cam":"6A","key":"G minor","keyReal":false,"dur":481,"curve":[1.5,1.8,1.8,1.8,1.8,1.8,1.9,2.0,2.1,2.3,2.3,2.0,5.6,5.8,5.4,6.5,6.6,6.7,6.7,6.6,6.7,6.7,6.5,7.2,7.7,7.4,7.6,7.5,7.3,3.3,3.4,6.7,7.5,7.7,5.8,6.4,6.3,7.0,6.8,7.2,7.4,7.1,7.6,7.1,3.8,2.8,1.3,1.3,2.5,3.0,2.9,3.5,3.1,3.4,3.5,3.6,3.3,4.4,7.6,7.5,6.7,6.7,7.0,6.9,7.5,7.7,7.6,7.8,6.4,3.9,3.7,4.7,7.5,7.6,7.7,7.6,7.5,6.0,6.9,6.3,6.3,6.8,5.4,6.0,6.7,6.6,6.7,6.6,4.6,1.8]},{"id":"t9","artist":"Plattenlieferant","title":"Blaze A Blunt","bpm":148.0,"energy":7.1,"cam":"3A","key":"A# minor","keyReal":false,"dur":254,"curve":[1.9,2.2,2.1,2.2,2.2,7.0,7.4,7.4,7.4,7.4,7.5,7.6,7.4,7.5,7.5,7.4,7.6,7.3,7.0,2.8,2.5,2.4,2.4,2.3,2.5,2.4,2.3,4.7,5.9,6.3,6.7,5.9,7.0,7.3,7.2,7.2,6.9,7.3,7.1,7.2,7.5,7.2,7.2,7.1,6.9,4.9,2.5,2.6,2.4,2.4,2.4,2.5,2.5,2.5,5.2,5.8,5.6,5.7,5.9,6.5,6.5,6.5,6.4,3.2,2.1,1.8,1.9,2.0,2.2,2.3,2.2,2.3,2.2,2.4,2.5,2.6,2.9,6.9,7.1,7.1,7.1,7.1,7.1,7.0,7.2,7.2,7.3,7.1,5.6,2.3]},{"id":"t10","artist":"Mutsumi","title":"Look Down At Your Feet Below","bpm":114.0,"energy":6.5,"cam":"7A","key":"D minor","keyReal":false,"dur":362,"curve":[1.6,2.4,2.1,2.5,3.0,4.8,4.8,4.8,4.8,4.8,5.0,4.9,4.9,5.9,6.0,6.1,5.2,6.1,6.0,6.1,5.2,5.8,5.8,7.2,7.2,5.8,5.1,5.9,5.5,6.0,6.0,5.8,5.2,6.2,6.1,6.1,5.3,5.4,5.8,5.8,7.0,7.2,6.1,5.5,5.7,5.7,5.9,6.5,6.3,6.2,5.3,6.6,6.7,6.9,5.4,5.5,5.9,6.0,7.1,6.4,5.4,4.9,4.6,5.7,6.7,7.0,6.7,6.7,6.2,6.5,6.6,6.0,7.0,7.5,7.3,7.3,7.3,7.1,7.3,7.1,5.2,5.2,5.3,4.5,4.2,1.7,1.9,1.6,1.5,1.4]},{"id":"t11","artist":"FJAAK","title":"Matte","bpm":134.0,"energy":6.6,"cam":"11A","key":"F# minor","keyReal":false,"dur":288,"curve":[1.8,2.8,2.7,2.7,3.0,5.8,6.1,6.1,6.0,6.6,6.6,6.7,6.5,6.4,6.4,6.5,6.4,6.5,6.3,6.3,6.5,6.6,7.2,3.2,3.0,2.7,3.3,6.5,6.5,6.7,6.6,6.6,6.6,6.7,6.7,6.7,6.6,5.8,6.1,6.1,5.4,5.5,5.5,5.6,6.9,3.5,3.0,2.9,2.7,3.3,2.9,2.5,2.9,5.5,6.4,6.7,6.6,6.8,6.9,6.9,6.7,6.6,6.6,6.5,6.4,6.6,6.7,6.7,7.1,6.8,5.7,6.0,6.1,6.0,6.0,6.0,5.9,6.2,4.6,5.8,5.6,5.7,5.7,5.6,5.6,5.6,5.6,5.4,5.1,2.5]},{"id":"t12","artist":"Skee Mask","title":"Muk FM","bpm":124.0,"energy":6.3,"cam":"1B","key":"B major","keyReal":false,"dur":326,"curve":[3.8,3.9,3.9,3.9,4.1,5.5,5.5,5.1,6.6,5.9,5.5,5.2,6.1,6.6,6.0,5.5,5.8,6.6,6.3,5.6,5.8,7.3,6.5,5.3,5.7,7.1,6.5,5.9,5.6,7.1,5.5,5.9,5.7,5.7,5.8,6.0,6.0,5.5,5.6,6.7,5.5,5.9,7.2,5.4,6.5,5.6,6.2,5.6,6.5,5.5,5.8,5.3,5.4,5.4,6.8,7.1,6.4,6.6,5.9,6.1,7.0,6.4,5.0,5.0,5.4,6.6,6.8,5.6,5.6,7.0,6.8,5.5,5.2,6.3,5.5,6.1,5.4,5.8,5.7,5.9,5.6,5.3,5.6,5.6,5.0,5.3,5.6,5.3,6.1,4.1]},{"id":"t13","artist":"Broke For Free","title":"Covered In Oil","bpm":123.0,"energy":7.4,"cam":"2A","key":"D# minor","keyReal":false},{"id":"t14","artist":"Pierlo","title":"Skyroads","bpm":129.0,"energy":7.4,"cam":"9B","key":"G major","keyReal":false},{"id":"t15","artist":"Broke For Free","title":"Drop of Water In the Ocean","bpm":136.0,"energy":7.3,"cam":"2B","key":"F# major","keyReal":false},{"id":"t16","artist":"Broke For Free","title":"Nothing Like Captain Crunch","bpm":152.0,"energy":7.3,"cam":"6B","key":"A# major","keyReal":false},{"id":"t17","artist":"bueno.sair.es","title":"Seguro","bpm":152.0,"energy":7.3,"cam":"10A","key":"B minor","keyReal":false},{"id":"t18","artist":"Broke For Free","title":"Hella","bpm":129.0,"energy":7.1,"cam":"1B","key":"B major","keyReal":false},{"id":"t19","artist":"Henry Homesweet","title":"Okiirobo Navigation System","bpm":152.0,"energy":7.1,"cam":"9A","key":"E minor","keyReal":false},{"id":"t20","artist":"bueno.sair.es","title":"Buenos Aires... y tu a qu\u00e9 sab","bpm":152.0,"energy":7.1,"cam":"4A","key":"F minor","keyReal":false},{"id":"t21","artist":"Professor Kliq","title":"Bust This Bust That Pt. 1 & 2","bpm":129.0,"energy":7.1,"cam":"1B","key":"B major","keyReal":false},{"id":"t22","artist":"Broke For Free","title":"At The Count","bpm":152.0,"energy":7.0,"cam":"2A","key":"D# minor","keyReal":false},{"id":"t23","artist":"bueno.sair.es","title":"Sal y Vinagre","bpm":152.0,"energy":7.0,"cam":"7B","key":"F major","keyReal":false},{"id":"t24","artist":"bueno.sair.es","title":"Osso","bpm":152.0,"energy":7.0,"cam":"7B","key":"F major","keyReal":false},{"id":"t25","artist":"Broke For Free","title":"Caught In The Beat","bpm":108.0,"energy":6.9,"cam":"2A","key":"D# minor","keyReal":false},{"id":"t26","artist":"bueno.sair.es","title":"Sabido Animal","bpm":152.0,"energy":6.9,"cam":"4B","key":"G# major","keyReal":false},{"id":"t27","artist":"Raziel Jamaerah","title":"Flow 4 Ever / 1Time2TheBeat (CC BY-SA 3.0)","bpm":161.0,"energy":6.9,"cam":"2A","key":"D# minor","keyReal":false},{"id":"t28","artist":"Broke For Free","title":"Calm The Fuck Down","bpm":123.0,"energy":6.8,"cam":"9B","key":"G major","keyReal":false},{"id":"t29","artist":"Pierlo","title":"Xor","bpm":129.0,"energy":6.8,"cam":"7B","key":"F major","keyReal":false},{"id":"t30","artist":"bueno.sair.es","title":"Arrepio","bpm":152.0,"energy":6.8,"cam":"1B","key":"B major","keyReal":false},{"id":"t31","artist":"Broke For Free","title":"The Great","bpm":117.0,"energy":6.8,"cam":"10A","key":"B minor","keyReal":false},{"id":"t32","artist":"Pierlo","title":"San Diego Cruisin","bpm":129.0,"energy":6.7,"cam":"2B","key":"F# major","keyReal":false},{"id":"t33","artist":"Click Click Click","title":"Crowd Pleaser","bpm":112.0,"energy":6.6,"cam":"4B","key":"G# major","keyReal":false},{"id":"t34","artist":"Minus","title":"Soveja","bpm":185.0,"energy":6.6,"cam":"11A","key":"F# minor","keyReal":false},{"id":"t35","artist":"Broke For Free","title":"Our Ego [Feat. Different Visitor]","bpm":123.0,"energy":6.4,"cam":"11A","key":"F# minor","keyReal":false},{"id":"t36","artist":"bueno.sair.es","title":"Pouca Roupa","bpm":103.0,"energy":6.4,"cam":"10A","key":"B minor","keyReal":false},{"id":"t37","artist":"Pierlo","title":"Ocramancer","bpm":136.0,"energy":6.4,"cam":"1B","key":"B major","keyReal":false},{"id":"t38","artist":"Pierlo","title":"BMX Hero","bpm":112.0,"energy":6.3,"cam":"10A","key":"B minor","keyReal":false},{"id":"t39","artist":"Broke For Free","title":"Living In Reverse","bpm":123.0,"energy":6.3,"cam":"10A","key":"B minor","keyReal":false},{"id":"t40","artist":"Lenkei","title":"Trickertreat","bpm":103.0,"energy":6.3,"cam":"7A","key":"D minor","keyReal":false},{"id":"t41","artist":"Pierlo","title":"Venga Bus","bpm":129.0,"energy":6.3,"cam":"1B","key":"B major","keyReal":false},{"id":"t42","artist":"Pierlo","title":"Gibbon","bpm":129.0,"energy":6.2,"cam":"4B","key":"G# major","keyReal":false},{"id":"t43","artist":"UltraCat","title":"Disco High","bpm":129.0,"energy":6.2,"cam":"1B","key":"B major","keyReal":false},{"id":"t44","artist":"UltraCat","title":"Unexpected Little Happenings","bpm":129.0,"energy":6.2,"cam":"9B","key":"G major","keyReal":false},{"id":"t45","artist":"Pierlo","title":"Profi 70s","bpm":152.0,"energy":6.1,"cam":"3A","key":"A# minor","keyReal":false},{"id":"t46","artist":"Pierlo","title":"Intrusion","bpm":129.0,"energy":6.1,"cam":"5B","key":"D# major","keyReal":false},{"id":"t47","artist":"Broke For Free","title":"High School Snaps","bpm":117.0,"energy":6.0,"cam":"7B","key":"F major","keyReal":false},{"id":"t48","artist":"Broke For Free","title":"Night Owl","bpm":129.0,"energy":5.8,"cam":"3A","key":"A# minor","keyReal":false},{"id":"t49","artist":"Meme","title":"Citylife (Meme vs Xan)","bpm":123.0,"energy":5.8,"cam":"9B","key":"G major","keyReal":false},{"id":"t50","artist":"Broke For Free","title":"My Always Mood","bpm":136.0,"energy":5.7,"cam":"2B","key":"F# major","keyReal":false},{"id":"t51","artist":"Broke For Free","title":"Day Bird","bpm":129.0,"energy":5.7,"cam":"10A","key":"B minor","keyReal":false},{"id":"t52","artist":"Minus","title":"Hasdeu","bpm":108.0,"energy":5.6,"cam":"5B","key":"D# major","keyReal":false},{"id":"t53","artist":"Minus","title":"Neptun (Heading for Something)","bpm":99.0,"energy":5.5,"cam":"9B","key":"G major","keyReal":false},{"id":"t54","artist":"Pierlo","title":"Barbarian","bpm":108.0,"energy":5.5,"cam":"11B","key":"A major","keyReal":false},{"id":"t55","artist":"Minus","title":"Miscellaneous Outtake #1 (Bonus Track)","bpm":108.0,"energy":5.4,"cam":"3B","key":"C# major","keyReal":false},{"id":"t56","artist":"Pierlo","title":"King of The Kitchen","bpm":96.0,"energy":5.4,"cam":"2B","key":"F# major","keyReal":false},{"id":"t57","artist":"Broke For Free","title":"Mell's Parade","bpm":129.0,"energy":5.3,"cam":"10A","key":"B minor","keyReal":false},{"id":"t58","artist":"Broke For Free","title":"Only Instrumental","bpm":117.0,"energy":5.2,"cam":"10A","key":"B minor","keyReal":false},{"id":"t59","artist":"Pierlo","title":"Deleuze","bpm":96.0,"energy":5.2,"cam":"11A","key":"F# minor","keyReal":false},{"id":"t60","artist":"Minus","title":"Teatrul de Vara (As Soon As)","bpm":112.0,"energy":5.1,"cam":"4A","key":"F minor","keyReal":false},{"id":"t61","artist":"Broke For Free","title":"Simple Hop","bpm":136.0,"energy":5.0,"cam":"6B","key":"A# major","keyReal":false},{"id":"t62","artist":"Minus","title":"23 Estival","bpm":112.0,"energy":4.6,"cam":"2B","key":"F# major","keyReal":false},{"id":"t63","artist":"Broke For Free","title":"My Luck","bpm":112.0,"energy":4.1,"cam":"9B","key":"G major","keyReal":false}];
 const T = Object.fromEntries(TRACKS.map(t=>[t.id,t]));
 const KEY='djg-alpha-mock-v1';
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const now=()=>new Date().toISOString();
 const fmtT=iso=>new Date(iso).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-const rcol=r=>r==null?'#555':['#e5484d','#f08a3c','#f5c35b','#a6d05a','#46c27a'][r-1];
-const scol=s=>{const h=Math.round(120*Math.max(0,Math.min(1,s)));return `hsl(${h} 45% 48%)`};
+const rcol=r=>r==null?'#666':['#e5484d','#e0823c','#d9b45a','#9cc45a','#46b87a'][r-1];
+const scol=s=>`hsl(${Math.round(120*Math.max(0,Math.min(1,s)))} 45% 48%)`;
 const ecol=e=>`hsl(0 0% ${28+e*5}%)`;
 let uid=Date.now()%100000;const nid=p=>p+(uid++).toString(36);
+const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 
-/* ---------- state: mirrors data-model layers 2 and 3 ---------- */
+/* ---------- data: layers 2 and 3 of the data model ---------- */
 function seed(){
   const S={trackRating:{},notes:[],tags:[],assign:[],trans:{},graphs:[],cur:null};
-  S.tags=[{id:'g1',sym:'🔥',name:'peak time'},{id:'g2',sym:'◐',name:'warm-up'},{id:'g3',sym:'✦',name:'',},{id:'g4',sym:'',name:'vocal'}];
+  S.tags=[{id:'g1',sym:'🔥',name:'peak time'},{id:'g2',sym:'◐',name:'warm-up'},{id:'g3',sym:'✦',name:''},{id:'g4',sym:'',name:'vocal'}];
   S.trackRating={t0:4,t1:5,t4:4,t7:5,t12:3};
   S.assign=[{tag:'g2',on:'t:t0',rating:5},{tag:'g2',on:'t:t1',rating:4},{tag:'g1',on:'t:t7',rating:5},{tag:'g1',on:'t:t3',rating:4},{tag:'g4',on:'t:t6',rating:null},{tag:'g3',on:'x:t1>t2',rating:5}];
   S.trans={'t1>t2':{rating:5,at:now()},'t2>t5':{rating:3,at:now()},'t2>t4':{rating:4,at:now()},'t5>t3':{rating:2,at:now()}};
@@ -268,11 +168,9 @@ function seed(){
   S.cur='G1';return S;
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.graphs)S=seed();
+if(!S||!S.graphs)S=seed();if(!S.filters)S.filters=seed().filters;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)}
-
-/* layer-2 helpers: everything global, looked up by track or by A>B pair */
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3000)}
 const tk=(a,b)=>a+'>'+b;
 const transOf=(a,b)=>S.trans[tk(a,b)];
 function setTransRating(a,b,r){const k=tk(a,b);S.trans[k]=S.trans[k]||{rating:null};S.trans[k].rating=r;S.trans[k].at=now();save()}
@@ -281,98 +179,32 @@ const tagsOn=on=>S.assign.filter(x=>x.on===on);
 const tagById=id=>S.tags.find(t=>t.id===id);
 const tagLabel=t=>[t.sym,t.name].filter(Boolean).join(' ');
 
-function starsHTML(val,attr,sm){let h=`<span class="stars${sm?' sm':''}">`;for(let i=1;i<=5;i++)h+=`<button ${attr} data-r="${i}" class="${val>=i?'on':''}" aria-label="${i} of 5">★</button>`;return h+'</span>'}
-function dotsHTML(val,attr){let h='<span class="dots">';for(let i=1;i<=5;i++)h+=`<button ${attr} data-r="${i}" class="${val===i?'on':''}">${i}</button>`;return h+'</span>'}
-function tagChips(on,editable){return tagsOn(on).map(a=>{const t=tagById(a.tag);if(!t)return'';return `<span class="chip">${esc(tagLabel(t))}${a.rating?` <span class="r">${a.rating}</span>`:''}${editable?`<button data-untag="${a.tag}" data-on="${on}" aria-label="remove">×</button>`:''}</span>`}).join(' ')}
-
-/* shared panel: tags with optional 1–5 rating, and notes, for a track ("t:id") or a transition ("x:A>B") */
-function layerPanel(on){
-  const opts=S.tags.filter(t=>!tagsOn(on).some(a=>a.tag===t.id)).map(t=>`<option value="${t.id}">${esc(tagLabel(t))}</option>`).join('');
-  let h=`<h2>Tags</h2><div class="stack">`;
-  for(const a of tagsOn(on)){const t=tagById(a.tag);if(!t)continue;
-    h+=`<div class="row" style="justify-content:space-between"><span class="chip">${esc(tagLabel(t))}</span><span class="row">${dotsHTML(a.rating,`data-tagr="${a.tag}" data-on="${on}"`)}<button class="ghost small" data-untag="${a.tag}" data-on="${on}">Remove</button></span></div>`}
-  h+=`<div class="row"><select data-addtag-sel="${on}" style="flex:1"><option value="">Add a tag…</option>${opts}</select><button data-addtag="${on}">Add</button></div><div class="small mute">Tag rating 1–5 is optional; click a number again to clear it.</div></div>`;
-  h+=`<h2>Notes</h2><div class="stack">`;
-  for(const n of notesOn(on))h+=`<div class="note">${esc(n.text)}<span class="when">${fmtT(n.at)} · <button class="ghost small" style="min-height:0;padding:0" data-delnote="${n.id}">delete</button></span></div>`;
-  h+=`<textarea data-notetext="${on}" placeholder="Add a note"></textarea><button data-addnote="${on}">Save note</button></div>`;
-  return h;
-}
-document.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.tagr){const a=S.assign.find(x=>x.tag===d.tagr&&x.on===d.on);const r=+d.r;a.rating=a.rating===r?null:r;a.at=now();save();rerender()}
-  else if(d.untag){S.assign=S.assign.filter(x=>!(x.tag===d.untag&&x.on===d.on));save();rerender()}
-  else if(d.addtag){const sel=document.querySelector(`[data-addtag-sel="${d.addtag}"]`);if(sel.value){S.assign.push({tag:sel.value,on:d.addtag,rating:null,at:now()});save();rerender()}}
-  else if(d.addnote){const ta=document.querySelector(`[data-notetext="${d.addnote}"]`);if(ta.value.trim()){S.notes.push({id:nid('n'),on:d.addnote,text:ta.value.trim(),at:now()});save();rerender()}}
-  else if(d.delnote){S.notes=S.notes.filter(n=>n.id!==d.delnote);save();rerender()}
-  else if(d.trk){const r=+d.r;S.trackRating[d.trk]=S.trackRating[d.trk]===r?undefined:r;save();rerender()}
-  else if(d.preview){preview(d.preview)}
-});
-function rerender(){renderLib();renderWs();if($('#vPlay').classList.contains('on'))renderPlay()}
-
-/* ---------- Library ---------- */
-let libSel='t0',libSort={k:'artist',dir:1},tagFilter=null;
-const COLS=[['rating','★'],['artist','Artist'],['title','Title'],['cam','Key'],['bpm','BPM'],['energy','Energy'],['tags','Tags'],['notes','📝']];
-function renderLib(){
-  $('#thead').innerHTML=COLS.map(([k,l])=>`<th data-sort="${k}" class="${['bpm','energy'].includes(k)?'num':''}">${l}${libSort.k===k?(libSort.dir>0?' ▲':' ▼'):''}</th>`).join('');
-  const q=$('#q').value.trim().toLowerCase();
-  let rows=TRACKS.filter(t=>{
-    if(tagFilter&&!tagsOn('t:'+t.id).some(a=>a.tag===tagFilter))return false;
-    if(!q)return true;
-    const hay=(t.artist+' '+t.title+' '+t.key+' '+t.cam+' '+tagsOn('t:'+t.id).map(a=>tagLabel(tagById(a.tag)||{})).join(' ')).toLowerCase();
-    return hay.includes(q);
-  });
-  const val=(t,k)=>k==='rating'?(S.trackRating[t.id]||0):k==='tags'?tagsOn('t:'+t.id).length:k==='notes'?notesOn('t:'+t.id).length:k==='cam'?parseInt(t.cam)*2+(t.cam.endsWith('B')?1:0):t[k];
-  rows.sort((a,b)=>{const x=val(a,libSort.k),y=val(b,libSort.k);return (x>y?1:x<y?-1:0)*libSort.dir});
-  $('#tbody').innerHTML=rows.map(t=>`<tr data-id="${t.id}" class="${t.id===libSel?'on':''}">
-    <td>${starsHTML(S.trackRating[t.id]||0,`data-trk="${t.id}"`,1)}</td><td>${esc(t.artist)}</td><td>${esc(t.title)}</td>
-    <td>${t.cam} <span class="mute small">${t.key}</span>${t.keyReal?'':' <span class="flag" title="Placeholder key: this track has not been through the key pipeline yet">*</span>'}</td>
-    <td class="num">${t.bpm}</td><td class="num">${t.energy.toFixed(1)}<span class="ebar"><i style="width:${t.energy*10}%"></i></span></td>
-    <td>${tagChips('t:'+t.id)}</td><td>${notesOn('t:'+t.id).length||''}</td></tr>`).join('')||`<tr><td colspan="8" class="mute">No tracks match.</td></tr>`;
-  const cnt=id=>S.assign.filter(a=>a.tag===id).length;
-  $('#tagList').innerHTML=`<button class="tg" aria-pressed="${!tagFilter}" data-tagf="">All tracks <span class="mute">${TRACKS.length}</span></button>`+S.tags.map(t=>`<button class="tg" aria-pressed="${tagFilter===t.id}" data-tagf="${t.id}"><span>${esc(tagLabel(t))}</span><span class="mute">${cnt(t.id)}</span></button>`).join('');
-  renderDetail();
-}
-function curveSVG(t,cls){
-  if(!t.curve)return `<div class="small mute">No energy curve in the mock data for this track (only its overall energy).</div>`;
-  const w=300,h=56,n=t.curve.length;const p=t.curve.map((v,i)=>`${(i/(n-1)*w).toFixed(1)},${(h-v/10*h).toFixed(1)}`).join(' ');
-  return `<svg class="curve ${cls||''}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="0,${h} ${p} ${w},${h}" fill="#9a9a9a33" stroke="#9a9a9a" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
-}
-function renderDetail(){
-  const t=T[libSel];if(!t){$('#detail').innerHTML='';return}
-  const on='t:'+t.id;
-  const outs=Object.entries(S.trans).filter(([k,v])=>k.startsWith(t.id+'>')||k.endsWith('>'+t.id));
-  $('#detail').innerHTML=`<div class="stack">
-    <div class="row" style="justify-content:space-between;align-items:start"><div><h3>${esc(t.title)}</h3><div class="mute">${esc(t.artist)}</div></div><button data-preview="${t.id}">▶ Preview</button></div>
-    <div class="kv"><span>Key</span><span>${t.cam} · ${t.key}${t.keyReal?'':' <span class="flag" title="Placeholder">* placeholder</span>'}</span><span>BPM</span><span>${t.bpm}</span><span>Energy</span><span>${t.energy.toFixed(1)} / 10</span>${t.dur?`<span>Length</span><span>${Math.floor(t.dur/60)}:${String(t.dur%60).padStart(2,'0')}</span>`:''}</div>
-    ${curveSVG(t)}
-    <h2>Your rating</h2>${starsHTML(S.trackRating[t.id]||0,`data-trk="${t.id}"`)}
-  </div>${layerPanel(on)}
-  <h2>Your transitions with this track</h2>${outs.length?outs.map(([k,v])=>{const[a,b]=k.split('>');return `<div class="small">${a===t.id?'→ '+esc(T[b].title):esc(T[a].title)+' →'} <span style="color:${rcol(v.rating)}">${v.rating?'★'+v.rating:'unrated'}</span></div>`}).join(''):'<div class="small mute">None yet. Rate transitions in the workspace.</div>'}`;
-}
-$('#q').addEventListener('input',renderLib);
-$('#thead').addEventListener('click',e=>{const k=e.target.closest('th')?.dataset.sort;if(!k)return;libSort=libSort.k===k?{k,dir:-libSort.dir}:{k,dir:['rating','energy','bpm','tags','notes'].includes(k)?-1:1};renderLib()});
-$('#tbody').addEventListener('click',e=>{if(e.target.closest('button'))return;const r=e.target.closest('tr[data-id]');if(r){libSel=r.dataset.id;renderLib()}});
-$('#tagList').addEventListener('click',e=>{const b=e.target.closest('[data-tagf]');if(b){tagFilter=b.dataset.tagf||null;renderLib()}});
-$('#ntAdd').onclick=()=>{const sym=$('#ntSym').value.trim(),name=$('#ntName').value.trim();if(!sym&&!name){toast('Give the tag a symbol, a name, or both.');return}S.tags.push({id:nid('g'),sym,name});$('#ntSym').value=$('#ntName').value='';save();rerender()};
-
-/* ---------- Workspace ---------- */
-/* One way to act: click a + on a track's edge, then click a target (a track in the graph, or a suggested track). */
-let sel=null,selLink=null,req=null;
-if(!S.filters)S.filters=[{id:'f1',type:'key',w:70},{id:'f2',type:'bpm',w:60},{id:'f3',type:'energy',w:50}];
+/* ---------- UI state ---------- */
+const U={tab:'lib',libSel:'t0',sort:{k:'artist',dir:1},q:'',tagF:null,open:null,armed:null,ws:{sel:null,link:null,req:null},fOpen:false,libQ:'',playLayer:'trans'};
+const P={route:[],pick:null,pos:0,playing:true,gid:null};
 const G=()=>S.graphs.find(g=>g.id===S.cur);
+
+/* ---------- shared bits ---------- */
+const plus=(act,label,extra='')=>`<button class="add" data-act="${act}" ${extra} aria-label="${esc(label)}" title="${esc(label)}">+</button>`;
+const minus=(act,label,extra='')=>{const id=act+'|'+extra;const on=U.armed===id;return `<button class="del ${on?'armed':''}" data-act="${act}" data-arm="${esc(id)}" ${extra} aria-label="${esc(label)}" title="${esc(label)}">${on?'Remove?':'−'}</button>`};
+function starsHTML(val,attr){let h='<span class="stars">';for(let i=1;i<=5;i++)h+=`<button ${attr} data-r="${i}" class="${val>=i?'on':''}" aria-label="${i} of 5">★</button>`;return h+'</span>'}
+function dotsHTML(val,attr){let h='<span class="dots">';for(let i=1;i<=5;i++)h+=`<button ${attr} data-r="${i}" class="${val===i?'on':''}">${i}</button>`;return h+'</span>'}
+function curveSVG(t){if(!t.curve)return '<div class="small mute">No energy curve for this track in the mock data.</div>';const w=300,h=50,n=t.curve.length;const p=t.curve.map((v,i)=>`${(i/(n-1)*w).toFixed(1)},${(h-v/10*h).toFixed(1)}`).join(' ');
+  return `<svg class="curve" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="0,${h} ${p} ${w},${h}" fill="#9a9a9a33" stroke="#9a9a9a" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`}
+const durOf=t=>t.dur||300;
+const curveOf=t=>t.curve||Array.from({length:90},(_,i)=>+(t.energy*(0.55+0.45*Math.sin(Math.min(1,i/12)*Math.PI/2))*(i>78?(90-i)/12:1)).toFixed(1));
+function ebars(t,ph,h){const cv=curveOf(t);const step=Math.max(1,Math.floor(cv.length/70));const pts=cv.filter((_,i)=>i%step===0);
+  return `<div class="eb" style="height:${h}px">${pts.map(v=>`<span style="height:${v*10}%"></span>`).join('')}${ph?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}
+
+/* ---------- graph logic ---------- */
 const nodeById=(g,id)=>g.nodes.find(n=>n.id===id);
 const preds=(g,id)=>g.links.filter(l=>l[1]===id).map(l=>l[0]);
 const succs=(g,id)=>g.links.filter(l=>l[0]===id).map(l=>l[1]);
 const linked=(g,x,y)=>g.links.some(l=>l[0]===x&&l[1]===y);
 function reach(g,start,dir){const seen=new Set(),st=[...start];while(st.length){const x=st.pop();if(seen.has(x))continue;seen.add(x);(dir>0?succs:preds)(g,x).forEach(y=>st.push(y))}return seen}
 const tracksOf=(g,ids)=>new Set([...ids].map(i=>nodeById(g,i).track));
-/* data-model 5.1: refuse X→Y when a track before-or-at X also comes at-or-after Y */
 function linkOK(g,x,y){if(x===y)return T[nodeById(g,x).track];const A=tracksOf(g,reach(g,[x],-1)),B=tracksOf(g,reach(g,[y],1));for(const t of A)if(B.has(t))return T[t];return true}
 function addLink(g,x,y){if(linked(g,x,y))return true;const ok=linkOK(g,x,y);if(ok!==true){toast(`Refused: "${ok.title}" would be played twice on one route.`);return false}g.links.push([x,y]);return true}
-const cancel=()=>{req=null;sel=null;selLink=null;renderWs()};
-
-/* Layered layout: long links get their own lane (virtual points in each column they cross),
-   columns are re-ordered to cut crossings, and rows are aligned so straight runs stay straight. */
 const NW=184,NH=62,CW=310;
 function layout(g){
   const depth={};const indeg={};g.nodes.forEach(n=>indeg[n.id]=preds(g,n.id).length);
@@ -410,338 +242,304 @@ function layout(g){
   return {pos,routes};
 }
 function routePath(pts){let d=`M${pts[0][0]},${pts[0][1]}`;for(let i=1;i<pts.length;i++){const[x0,y0]=pts[i-1],[x1,y1]=pts[i];if(i%2){const mx=(x0+x1)/2;d+=` C${mx},${y0} ${mx},${y1} ${i===pts.length-1?x1-4:x1},${y1}`}else d+=` L${x1},${y1}`}return d}
-/* which tracks in the graph can be clicked as the target of the open + */
-function targetOK(g,id){
-  if(!req)return false;
-  if(req.type==='out'){if(req.xs.includes(id)||req.xs.every(x=>linked(g,x,id)))return false;return req.xs.every(x=>linked(g,x,id)||linkOK(g,x,id)===true)}
-  if(req.type==='in'){if(id===req.y||linked(g,id,req.y))return false;return linkOK(g,id,req.y)===true}
-  return false;
-}
-function renderWs(){
-  $('#gList').innerHTML=S.graphs.map(g=>`<button data-g="${g.id}" aria-pressed="${g.id===S.cur}">${esc(g.name||'Untitled graph')} <span class="mute small">${g.nodes.length}</span></button>`).join('');
-  const g=G();$('#gName').value=g?g.name:'';$('#gName').disabled=$('#gDel').disabled=!g;
-  const box=$('#nodes');$('#pend').style.display='none';
-  if(!g){box.innerHTML='<div class="emptyhint">No graph open. Make a new one on the left.</div>';box.style.width=box.style.height='100%';renderInsp();return}
-  if(!g.nodes.length){box.innerHTML='<div class="emptyhint">Empty graph. Pick a first track on the right.</div>';box.style.width=box.style.height='100%';req={type:'start'};renderInsp();return}
-  const {pos,routes}=layout(g);
-  const W_=Math.max(...Object.values(pos).map(p=>p.x))+300,H_=Math.max(...Object.values(pos).map(p=>p.y))+140;
-  box.style.width=W_+'px';box.style.height=H_+'px';
-  let chips='';let svg=`<svg class="links" width="${W_}" height="${H_}">`;
-  g.links.forEach(([a,b])=>{const pts=routes[a+'|'+b];const[x1,y1]=pts[0],[x2,y2]=pts[1],mx=(x1+x2)/2;
-    const A=nodeById(g,a).track,B=nodeById(g,b).track;const r=transOf(A,B)?.rating??null;const hasN=notesOn('x:'+tk(A,B)).length;
-    const on=selLink&&selLink[0]===a&&selLink[1]===b;const d=routePath(pts);
-    svg+=`<path class="hit" data-l="${a}|${b}" d="${d}"/><path class="ln ${on?'on':''}" d="${d}" stroke="${rcol(r)}" marker-end="url(#ah)"/>`;
-    chips+=`<button class="lk ${on?'on':''} ${r||hasN?'':'empty'}" data-l="${a}|${b}" style="left:${mx}px;top:${(y1+y2)/2}px;--c:${rcol(r)}" title="Rate or note this transition">${r?'★'+r:'☆'}${hasN?' ✎':''}</button>`;
-  });
-  svg+=`<defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#7a7a7a"/></marker></defs></svg>`;
-  const src=new Set(req?.type==='out'?req.xs:req?.type==='in'?[req.y]:req?.type==='between'?[req.x,req.y]:[]);
-  const pending=req&&(req.type==='out'||req.type==='in');
-  box.innerHTML=svg+chips+g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];const r=S.trackRating[t.id];
-    const cls=['node',sel===n.id?'on':'',src.has(n.id)?'src':'',pending&&!src.has(n.id)?(targetOK(g,n.id)?'tgt':'dim'):''].join(' ');
-    const outOn=req?.type==='out'&&req.xs.includes(n.id),inOn=req?.type==='in'&&req.y===n.id;
-    return `<div class="${cls}" data-n="${n.id}" style="left:${p.x}px;top:${p.y}px" title="${esc(t.artist+' – '+t.title)}"><span class="stripe" style="background:${ecol(t.energy)}"></span><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span>${r?`<span style="color:#f5c35b">★${r}</span>`:''}</div></div>
-      <button class="hd ${inOn?'on':''}" data-hin="${n.id}" style="left:${p.x-11}px;top:${p.y+NH/2-11}px" aria-label="Connect a track before ${esc(t.title)}" title="Connect a track before">+</button>
-      <button class="hd ${outOn?'on':''}" data-hout="${n.id}" style="left:${p.x+NW-11}px;top:${p.y+NH/2-11}px" aria-label="Connect a track after ${esc(t.title)}" title="Connect a track after">+</button>`}).join('');
-  if(pending){$('#pend').style.display='flex';$('#pendTxt').innerHTML=req.type==='out'?`Connecting from <b>${req.xs.map(i=>esc(T[nodeById(g,i).track].title)).join(' + ')}</b>. Click a highlighted track (or its +) to link to it, or add a suggested one. Click another track's right + to merge more branches.`:`Connecting into <b>${esc(T[nodeById(g,req.y).track].title)}</b>. Click a highlighted track (or its +) to link from it, or add a suggested one.`}
-  renderInsp();
-}
-$('#pendX').onclick=cancel;
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#vWs').classList.contains('on')&&(req||sel||selLink)&&G()?.nodes.length)cancel()});
-$('#nodes').addEventListener('click',e=>{
-  const g=G();
-  const ho=e.target.closest('[data-hout]'),hi=e.target.closest('[data-hin]');
-  /* + to +: with a + open, clicking the facing + on a valid track links them */
-  if(hi&&req?.type==='out'&&targetOK(g,hi.dataset.hin)){linkTo(g,hi.dataset.hin);return}
-  if(ho&&req?.type==='in'&&targetOK(g,ho.dataset.hout)){linkTo(g,ho.dataset.hout);return}
-  if(ho){const id=ho.dataset.hout;sel=null;selLink=null;
-    if(req?.type==='out'){req.xs=req.xs.includes(id)?req.xs.filter(x=>x!==id):[...req.xs,id];if(!req.xs.length)req=null}
-    else req={type:'out',xs:[id]};renderWs();return}
-  if(hi){const id=hi.dataset.hin;sel=null;selLink=null;req=req?.type==='in'&&req.y===id?null:{type:'in',y:id};renderWs();return}
-  const h=e.target.closest('path.hit,.lk');if(h){selLink=h.dataset.l.split('|');sel=null;req=null;renderWs();return}
-  const n=e.target.closest('.node');
-  if(!n){if(e.target.closest('svg')||e.target.id==='nodes')cancel();return}
-  const id=n.dataset.n;
-  if(req&&(req.type==='out'||req.type==='in')){
-    if(!targetOK(g,id)){if(req.type==='out'?req.xs.includes(id):id===req.y)return;if(req.type==='out'?req.xs.every(x=>linked(g,x,id)):linked(g,id,req.y)){toast('Already linked.');return}const bad=req.type==='out'?req.xs.map(x=>linkOK(g,x,id)).find(r=>r!==true):linkOK(g,id,req.y);if(bad&&bad!==true)toast(`Can't link: "${bad.title}" would be played twice on one route.`);return}
-    linkTo(g,id);return}
-  req=null;selLink=null;sel=sel===id?null:id;renderWs();
-});
-function linkTo(g,id){
-    const pairs=req.type==='out'?req.xs.map(x=>[x,id]):[[id,req.y]];
-    pairs.forEach(([x,y])=>addLink(g,x,y));
-    toast('Linked '+pairs.map(([x,y])=>T[nodeById(g,x).track].title+' → '+T[nodeById(g,y).track].title).join(', '));
-    req=null;sel=id;save();renderWs();
-}
-$('#gList').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){S.cur=b.dataset.g;sel=null;selLink=null;req=null;save();renderWs()}});
-$('#gNew').onclick=()=>{const g={id:nid('G'),name:'New graph '+(S.graphs.length+1),nodes:[],links:[]};S.graphs.push(g);S.cur=g.id;sel=null;selLink=null;req={type:'start'};save();renderWs()};
-$('#gName').oninput=e=>{const g=G();if(g){g.name=e.target.value;save();$('#gList').querySelector(`[data-g="${g.id}"]`).firstChild.textContent=g.name+' '}};
-$('#gDel').onclick=()=>{const g=G();if(!g)return;if(!confirmDel){confirmDel=true;$('#gDel').textContent='Click again to delete';setTimeout(()=>{confirmDel=false;$('#gDel').textContent='Delete graph'},2500);return}
-  S.graphs=S.graphs.filter(x=>x!==g);S.cur=S.graphs[0]?.id||null;confirmDel=false;$('#gDel').textContent='Delete graph';sel=null;req=null;save();renderWs()};
-let confirmDel=false;
 
-/* ---------- suggestions: modular filters, each with its own weight ---------- */
-function camScore(a,b){const na=parseInt(a),nb=parseInt(b),la=a.slice(-1),lb=b.slice(-1);let d=Math.abs(na-nb);d=Math.min(d,12-d);
-  if(la===lb)return [1,.9,.55,.3,.15,.1,.05][d];return d===0?.85:d===1?.55:.15}
+
+/* ---------- suggestions ---------- */
+function camScore(a,b){const na=parseInt(a),nb=parseInt(b),la=a.slice(-1),lb=b.slice(-1);let d=Math.abs(na-nb);d=Math.min(d,12-d);if(la===lb)return [1,.9,.55,.3,.15,.1,.05][d];return d===0?.85:d===1?.55:.15}
 const bpmScore=(a,b)=>Math.max(0,1-Math.abs(a-b)/a*100/8);
 const enScore=(a,b)=>Math.max(0,1-Math.abs(a-b)/3);
 const avg=(xs,f)=>xs.length?xs.reduce((s,x)=>s+f(x),0)/xs.length:0;
-/* each filter type: label, the value shown for a candidate, and a 0–1 fit. ctx = {before:[tracks], after:[tracks]} */
+function priorRatings(c,x){return [...x.before.map(a=>transOf(a.id,c.id)),...x.after.map(b=>transOf(c.id,b.id))].filter(t=>t&&t.rating).map(t=>t.rating)}
 const FT={
   key:{label:()=>'Key',val:c=>c.cam+(c.keyReal?'':'*'),fit:(c,x)=>avg([...x.before,...x.after],a=>camScore(a.cam,c.cam))},
   bpm:{label:()=>'BPM',val:c=>c.bpm,fit:(c,x)=>avg([...x.before,...x.after],a=>bpmScore(a.bpm,c.bpm))},
   energy:{label:()=>'Energy',val:c=>'E '+c.energy.toFixed(1),fit:(c,x)=>avg([...x.before,...x.after],a=>enScore(a.energy,c.energy))},
   trating:{label:()=>'My track rating',val:c=>S.trackRating[c.id]?'★'+S.trackRating[c.id]:'★–',fit:c=>(S.trackRating[c.id]||0)/5},
-  arating:{label:()=>'My A→B rating',val:(c,x)=>{const r=priorRatings(c,x);return r.length?'A→B ★'+r.join('/'):'A→B –'},fit:(c,x)=>{const r=priorRatings(c,x);return r.length?r.reduce((s,v)=>s+v,0)/r.length/5:0}},
-  tag:{label:f=>{const t=tagById(f.tag);return t?'Tag '+tagLabel(t):'Tag (deleted)'},val:(c,x,f)=>{const a=tagsOn('t:'+c.id).find(a=>a.tag===f.tag);const t=tagById(f.tag);return a?(t.sym||t.name)+(a.rating?' '+a.rating:''):'–'},fit:(c,x,f)=>{const a=tagsOn('t:'+c.id).find(a=>a.tag===f.tag);return a?(a.rating?a.rating/5:1):0}},
+  arating:{label:()=>'My A→B rating',val:(c,x)=>{const r=priorRatings(c,x);return r.length?'★'+r.join('/'):'–'},fit:(c,x)=>{const r=priorRatings(c,x);return r.length?r.reduce((s,v)=>s+v,0)/r.length/5:0}},
+  tag:{label:f=>{const t=tagById(f.tag);return t?'Tag '+tagLabel(t):'Tag (deleted)'},val:(c,x,f)=>{const a=tagsOn('t:'+c.id).find(a=>a.tag===f.tag);const t=tagById(f.tag);return a&&t?(t.sym||t.name)+(a.rating?' '+a.rating:''):'–'},fit:(c,x,f)=>{const a=tagsOn('t:'+c.id).find(a=>a.tag===f.tag);return a?(a.rating?a.rating/5:1):0}},
 };
-function priorRatings(c,x){return [...x.before.map(a=>transOf(a.id,c.id)),...x.after.map(b=>transOf(c.id,b.id))].filter(t=>t&&t.rating).map(t=>t.rating)}
-function filterOptions(){
-  const have=new Set(S.filters.map(f=>f.type==='tag'?'tag:'+f.tag:f.type));
-  const o=[['key','Key'],['bpm','BPM'],['energy','Energy'],['trating','My track rating'],['arating','My A→B rating'],...S.tags.map(t=>['tag:'+t.id,'Tag '+tagLabel(t)])];
-  return o.filter(([v])=>!have.has(v));
+const activeF=()=>S.filters.filter(f=>f.type!=='tag'||tagById(f.tag));
+function filterOptions(){const have=new Set(S.filters.map(f=>f.type==='tag'?'tag:'+f.tag:f.type));
+  return [['key','Key'],['bpm','BPM'],['energy','Energy'],['trating','My track rating'],['arating','My A→B rating'],...S.tags.map(t=>['tag:'+t.id,'Tag '+tagLabel(t)])].filter(([v])=>!have.has(v))}
+function score(x,c){const fs=activeF();const tw=fs.reduce((s,f)=>s+f.w,0);const anch=x.before.length+x.after.length;
+  const parts=fs.map(f=>anch||f.type==='trating'||f.type==='tag'?FT[f.type].fit(c,x,f):0);return {fs,parts,score:tw?fs.reduce((s,f,i)=>s+f.w*parts[i],0)/tw:null}}
+function filtersBlock(){
+  return `<div class="lh" style="top:0"><span>Filters</span><button class="ghost small" data-act="ftog" aria-expanded="${U.fOpen}">${U.fOpen?'Hide ▾':`Show (${S.filters.length}) ▸`}</button></div>`+
+  (U.fOpen?`<div class="fbox">${S.filters.map(f=>`<div class="wt"><span>${esc(FT[f.type].label(f))}</span><input type="range" min="0" max="100" value="${f.w}" data-w="${f.id}" aria-label="${esc(FT[f.type].label(f))} weight"><output>${f.w}</output>${minus('fdel','Remove filter',`data-id="${f.id}"`)}</div>`).join('')}
+    ${U.open==='filter'?`<div class="form"><select id="fSel"><option value="">Choose a filter</option>${filterOptions().map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select><div class="row"><button class="pri" data-act="fsave">Add</button><button class="ghost" data-act="close">Cancel</button></div></div>`:`<div class="addrow">${plus('open','Add a filter','data-what="filter"')}</div>`}
+    <div class="small mute">Weight 0 = off. Scores are placeholder maths.</div></div>`:'');
 }
-function candidates(g,r){
-  let before=[],after=[],ban=new Set();
+function rowHTML({n,t},x,kind,info,on,act){
+  const {fs,parts,score:sc}=score(x,t);const a=x.before[0];const tr=a?transOf(a.id,t.id):null;const nt=a?notesOn('x:'+tk(a.id,t.id)):[];const show=fs.length?fs:[{type:'key'},{type:'bpm'},{type:'energy'}];const anch=x.before.length+x.after.length;
+  return `<div class="nr ${kind} ${on?'on':''}" data-act="${act}" data-pn="${n||''}" data-pt="${t.id}" role="button" tabindex="0">
+    <div><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>
+    <div class="fc-row">${show.map((f,i)=>`<span class="fc"><span>${esc(FT[f.type].val(t,x,f))}</span>${fs.length&&anch?`<i><b style="width:${parts[i]*100}%;background:${f.w?scol(parts[i]):'#444'}"></b></i>`:''}</span>`).join('')}</div>
+    <div class="sc" style="color:${sc==null||!anch?'var(--mute)':scol(sc)}">${sc==null||!anch?'':Math.round(sc*100)}</div>
+    <button class="pv" data-act="preview" data-id="${t.id}" aria-label="Preview">▶</button>
+    ${tr?.rating||nt.length||info?`<div class="ex">${tr?.rating?`<span class="lkb" style="--c:${rcol(tr.rating)}">A→B ★${tr.rating}</span>`:''}${nt.length?`<span title="${esc(nt.map(z=>z.text).join('\n'))}">✎ ${esc(nt[0].text.slice(0,60))}${nt[0].text.length>60?'…':''}</span>`:''}${info?`<span class="mute">${info}</span>`:''}</div>`:''}
+  </div>`;
+}
+
+/* ---------- your layer (bottom strip): the same on every tab ---------- */
+function layerTargets(){
+  if(U.tab==='lib')return U.libSel?[{kind:'t',id:U.libSel}]:[];
+  if(U.tab==='ws'){const g=G();if(!g)return[];if(U.ws.link){const[a,b]=U.ws.link;return [{kind:'x',a:nodeById(g,a).track,b:nodeById(g,b).track}]}if(U.ws.sel)return [{kind:'t',id:nodeById(g,U.ws.sel).track}];return []}
+  const r=P.route,out=[];if(r.length>1)out.push({kind:'x',a:r[r.length-2].t,b:r[r.length-1].t});if(r.length)out.push({kind:'t',id:r[r.length-1].t});return out;
+}
+function layerTarget(){const ts=layerTargets();if(U.tab==='play'&&ts.length>1)return ts.find(t=>(t.kind==='x')===(U.playLayer==='trans'))||ts[0];return ts[0]||null}
+const onKey=t=>t.kind==='t'?'t:'+t.id:'x:'+tk(t.a,t.b);
+function renderLayer(){
+  const t=layerTarget();const ts=layerTargets();
+  if(!t){$('#lyWhat').innerHTML=`<div class="mute small">${U.tab==='ws'?'Select a track or a transition badge in the graph.':U.tab==='play'?'Start playing to rate what you play.':'Select a track.'}</div>`;['#lyRate','#lyTags','#lyNotes'].forEach(s=>$(s).innerHTML='');return}
+  const on=onKey(t);
+  $('#lyWhat').innerHTML=(U.tab==='play'&&ts.length>1?`<div class="seg" style="margin-bottom:6px"><button data-act="plyr" data-v="trans" aria-pressed="${t.kind==='x'}">Last transition</button><button data-act="plyr" data-v="track" aria-pressed="${t.kind==='t'}">Playing track</button></div>`:'')+
+    (t.kind==='t'?`<div class="small mute">Track</div><div style="font-weight:600">${esc(T[t.id].title)}</div><div class="small mute">${esc(T[t.id].artist)}</div>`:`<div class="small mute">Transition A→B</div><div style="font-weight:600">${esc(T[t.a].title)} → ${esc(T[t.b].title)}</div><div class="small mute">Applies to this pair everywhere. B→A is separate.</div>`);
+  const r=t.kind==='t'?S.trackRating[t.id]:transOf(t.a,t.b)?.rating;
+  $('#lyRate').innerHTML=`${starsHTML(r||0,'data-act="rate"')}<div class="small mute" style="margin-top:4px">${r?'Click the same star to clear.':'Not rated'}</div>`;
+  const opts=S.tags.filter(x=>!tagsOn(on).some(a=>a.tag===x.id));
+  $('#lyTags').innerHTML=tagsOn(on).map(a=>{const tg=tagById(a.tag);if(!tg)return'';return `<div class="tagline"><span class="chip">${esc(tagLabel(tg))}</span>${dotsHTML(a.rating,`data-act="ltagr" data-tag="${a.tag}"`)}${minus('ltagdel','Remove tag',`data-tag="${a.tag}"`)}</div>`}).join('')+
+    (U.open==='ltag'?`<div class="form"><div class="row"><select id="ltSel" style="flex:1"><option value="">Choose a tag</option>${opts.map(x=>`<option value="${x.id}">${esc(tagLabel(x))}</option>`).join('')}</select><button class="pri" data-act="ltagsave">Add</button><button class="ghost" data-act="close">Cancel</button></div><div class="small mute">The 1–5 tag rating is optional. New tags are made in the Library's tag list.</div></div>`:`<div class="addrow">${plus('open','Add a tag','data-what="ltag"')}</div>`);
+  $('#lyNotes').innerHTML=notesOn(on).map(n=>`<div class="note"><span class="tx">${esc(n.text)}</span><span class="when">${fmtT(n.at)}</span>${minus('notedel','Remove note',`data-id="${n.id}"`)}</div>`).join('')+
+    (U.open==='note'?`<div class="form"><textarea id="noteTx" placeholder="Write a note"></textarea><div class="row"><button class="pri" data-act="notesave">Save</button><button class="ghost" data-act="close">Cancel</button></div></div>`:`<div class="addrow">${plus('open','Add a note','data-what="note"')}</div>`);
+}
+
+/* ---------- Library ---------- */
+const COLS=[['rating','★'],['artist','Artist'],['title','Title'],['cam','Key'],['bpm','BPM'],['energy','Energy'],['tags','Tags'],['notes','Notes']];
+function renderLib(){
+  const cnt=id=>S.assign.filter(a=>a.tag===id).length;
+  $('#zLh').innerHTML='Your tags';
+  $('#zLb').innerHTML=`<div class="pad"><div class="li ${!U.tagF?'on':''}" data-act="tagf" data-id=""><span class="nm">All tracks</span><span class="ct">${TRACKS.length}</span></div>${S.tags.map(t=>`<div class="li ${U.tagF===t.id?'on':''}" data-act="tagf" data-id="${t.id}"><span class="nm">${esc(tagLabel(t))}</span><span class="ct">${cnt(t.id)}</span>${minus('tagdel','Delete tag',`data-id="${t.id}"`)}</div>`).join('')}
+    ${U.open==='tag'?`<div class="form"><div class="row"><input id="ntSym" placeholder="Symbol" style="width:70px"><input id="ntName" placeholder="Name" style="flex:1"></div><div class="small mute">A symbol, a name, or both.</div><div class="row"><button class="pri" data-act="tagsave">Create</button><button class="ghost" data-act="close">Cancel</button></div></div>`:`<div class="addrow">${plus('open','New tag','data-what="tag"')}</div>`}</div>`;
+  $('#zCh').innerHTML=`<input id="q" type="search" placeholder="Search tracks or tags" value="${esc(U.q)}" style="flex:1;max-width:420px"><span class="sp"></span><span>${TRACKS.length} tracks · * = placeholder key</span>`;
+  const q=U.q.trim().toLowerCase();
+  let rows=TRACKS.filter(t=>{if(U.tagF&&!tagsOn('t:'+t.id).some(a=>a.tag===U.tagF))return false;if(!q)return true;
+    return (t.artist+' '+t.title+' '+t.key+' '+t.cam+' '+tagsOn('t:'+t.id).map(a=>tagLabel(tagById(a.tag)||{})).join(' ')).toLowerCase().includes(q)});
+  const val=(t,k)=>k==='rating'?(S.trackRating[t.id]||0):k==='tags'?tagsOn('t:'+t.id).length:k==='notes'?notesOn('t:'+t.id).length:k==='cam'?parseInt(t.cam)*2+(t.cam.endsWith('B')?1:0):t[k];
+  rows.sort((a,b)=>{const x=val(a,U.sort.k),y=val(b,U.sort.k);return (x>y?1:x<y?-1:0)*U.sort.dir});
+  $('#zCb').innerHTML=`<div style="overflow:auto;flex:1;min-height:0"><table><thead><tr>${COLS.map(([k,l])=>`<th data-act="sort" data-k="${k}" class="${['bpm','energy'].includes(k)?'num':''}">${l}${U.sort.k===k?(U.sort.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(t=>`<tr data-act="libsel" data-id="${t.id}" class="${t.id===U.libSel?'on':''}">
+    <td style="color:#d9b45a">${S.trackRating[t.id]?'★'.repeat(S.trackRating[t.id]):''}</td><td>${esc(t.artist)}</td><td>${esc(t.title)}</td><td>${t.cam}${t.keyReal?'':' <span class="flag">*</span>'}</td><td class="num">${t.bpm}</td><td class="num">${t.energy.toFixed(1)}</td>
+    <td>${tagsOn('t:'+t.id).map(a=>{const g=tagById(a.tag);return g?`<span class="chip">${esc(tagLabel(g))}</span>`:''}).join(' ')}</td><td>${notesOn('t:'+t.id).length||''}</td></tr>`).join('')||'<tr><td colspan="8" class="mute">No tracks match.</td></tr>'}</tbody></table></div>`;
+  const t=T[U.libSel];$('#zRh').innerHTML='Selected track';
+  if(!t){$('#zRb').innerHTML='';return}
+  const outs=Object.entries(S.trans).filter(([k,v])=>v.rating&&k.startsWith(t.id+'>'));
+  $('#zRb').innerHTML=`<div class="pad"><div class="row" style="justify-content:space-between;align-items:start"><div><div style="font-size:18px;font-weight:700">${esc(t.title)}</div><div class="mute">${esc(t.artist)}</div></div><button data-act="preview" data-id="${t.id}">▶ Preview</button></div>
+    <div class="kv" style="margin:10px 0"><span>Key</span><span>${t.cam} · ${t.key}${t.keyReal?'':' <span class="flag">* placeholder</span>'}</span><span>BPM</span><span>${t.bpm}</span><span>Energy</span><span>${t.energy.toFixed(1)} / 10</span>${t.dur?`<span>Length</span><span>${fmt(t.dur)}</span>`:''}</div>${curveSVG(t)}
+    <div class="small mute" style="margin:14px 0 4px">Your rated transitions from here</div>${outs.length?outs.map(([k,v])=>`<div class="row small" style="justify-content:space-between"><span>→ ${esc(T[k.split('>')[1]].title)}</span><span class="lkb" style="--c:${rcol(v.rating)}">★${v.rating}</span></div>`).join(''):'<div class="small mute">None yet.</div>'}</div>`;
+}
+
+/* ---------- Workspace ---------- */
+function targetOK(g,id){const r=U.ws.req;if(!r)return false;
+  if(r.type==='out'){if(r.xs.includes(id)||r.xs.every(x=>linked(g,x,id)))return false;return r.xs.every(x=>linked(g,x,id)||linkOK(g,x,id)===true)}
+  if(r.type==='in'){if(id===r.y||linked(g,id,r.y))return false;return linkOK(g,id,r.y)===true}return false}
+function linkTo(g,id){const r=U.ws.req;const pairs=r.type==='out'?r.xs.map(x=>[x,id]):[[id,r.y]];pairs.forEach(([x,y])=>addLink(g,x,y));
+  toast('Linked '+pairs.map(([x,y])=>T[nodeById(g,x).track].title+' → '+T[nodeById(g,y).track].title).join(', '));U.ws.req=null;U.ws.sel=id;save()}
+function wsCands(g,r){let before=[],after=[],ban=new Set();
   if(r.type==='out'){before=r.xs;ban=tracksOf(g,reach(g,r.xs,-1))}
   if(r.type==='in'){after=[r.y];ban=tracksOf(g,reach(g,[r.y],1))}
   if(r.type==='between'){before=[r.x];after=[r.y];ban=new Set([...tracksOf(g,reach(g,[r.x],-1)),...tracksOf(g,reach(g,[r.y],1))])}
   const x={before:before.map(i=>T[nodeById(g,i).track]),after:after.map(i=>T[nodeById(g,i).track])};
-  const fs=S.filters.filter(f=>f.type!=='tag'||tagById(f.tag));const tw=fs.reduce((s,f)=>s+f.w,0);
-  return {x,fs,rows:TRACKS.filter(c=>!ban.has(c.id)).map(c=>{
-    const parts=fs.map(f=>FT[f.type].fit(c,x,f));
-    const score=tw?fs.reduce((s,f,i)=>s+f.w*parts[i],0)/tw:null;
-    return {c,parts,score};
-  }).sort((a,b)=>a.score==null||a.score===b.score?a.c.title.localeCompare(b.c.title):b.score-a.score),banned:ban.size};
-}
-function place(g,r,trackId){
-  const n={id:nid('n'),track:trackId};g.nodes.push(n);
-  if(r.type==='out')r.xs.forEach(x=>addLink(g,x,n.id));
-  if(r.type==='in')addLink(g,n.id,r.y);
+  const rows=TRACKS.filter(c=>!ban.has(c.id)&&(r.type!=='start'||(c.artist+' '+c.title).toLowerCase().includes(U.libQ.toLowerCase()))).map(c=>({c,s:score(x,c).score}));
+  rows.sort((a,b)=>a.s==null||!x.before.length&&!x.after.length||a.s===b.s?a.c.title.localeCompare(b.c.title):b.s-a.s);return {x,rows,banned:ban.size}}
+function place(g,r,trackId){const n={id:nid('n'),track:trackId};g.nodes.push(n);
+  if(r.type==='out')r.xs.forEach(x=>addLink(g,x,n.id));if(r.type==='in')addLink(g,n.id,r.y);
   if(r.type==='between'){g.links=g.links.filter(l=>!(l[0]===r.x&&l[1]===r.y));addLink(g,r.x,n.id);addLink(g,n.id,r.y)}
-  sel=n.id;selLink=null;req=null;save();renderWs();
+  U.ws.sel=n.id;U.ws.link=null;U.ws.req=null;save()}
+function renderWs(){
+  const g=G();
+  $('#zLh').innerHTML='Your graphs';
+  $('#zLb').innerHTML=`<div class="pad">${S.graphs.map(x=>`<div class="li ${x.id===S.cur?'on':''}" data-act="gsel" data-id="${x.id}"><span class="nm">${esc(x.name||'Untitled')}</span><span class="ct">${x.nodes.length}</span>${minus('gdel','Delete graph',`data-id="${x.id}"`)}</div>`).join('')}
+    ${U.open==='graph'?`<div class="form"><input id="gNew" placeholder="Graph name"><div class="row"><button class="pri" data-act="gsave">Create</button><button class="ghost" data-act="close">Cancel</button></div></div>`:`<div class="addrow">${plus('open','New graph','data-what="graph"')}</div>`}
+    <div class="small mute" style="margin-top:16px">Hover a track and click its <b>+</b> (right: after, left: before), then click a track to link to it, or add one from the right. Click a badge on a line for that transition.</div></div>`;
+  $('#zCh').innerHTML=g?`<input id="gName" value="${esc(g.name)}" aria-label="Graph name" style="width:280px"><span class="sp"></span><span>${g.nodes.length} tracks · ${g.links.length} links</span>`:'No graph';
+  const cb=$('#zCb');const keep=$('#canvas');const sl=keep?keep.scrollLeft:0,st=keep?keep.scrollTop:0;
+  cb.innerHTML=`<div id="canvas"><div id="nodes" style="position:relative"></div></div><div id="pend"><span id="pendTxt"></span><button data-act="cancel">Cancel (Esc)</button></div>`;
+  const box=$('#nodes');
+  if(!g){box.innerHTML='<div class="emptyhint">No graph open. Use + on the left.</div>';box.style.width=box.style.height='100%';renderWsRight(g);return}
+  if(!g.nodes.length){box.innerHTML='<div class="emptyhint">Empty graph. Pick a first track on the right.</div>';box.style.width=box.style.height='100%';U.ws.req={type:'start'};renderWsRight(g);return}
+  const r=U.ws.req;const {pos,routes}=layout(g);
+  const W_=Math.max(...Object.values(pos).map(p=>p.x))+300,H_=Math.max(...Object.values(pos).map(p=>p.y))+140;box.style.width=W_+'px';box.style.height=H_+'px';
+  let svg=`<svg class="links" width="${W_}" height="${H_}">`,chips='';
+  g.links.forEach(([a,b])=>{const pts=routes[a+'|'+b];const[x1,y1]=pts[0],[x2,y2]=pts[1],mx=(x1+x2)/2;const A=nodeById(g,a).track,B=nodeById(g,b).track;const rt=transOf(A,B)?.rating??null;const hasN=notesOn('x:'+tk(A,B)).length;
+    const on=U.ws.link&&U.ws.link[0]===a&&U.ws.link[1]===b;const d=routePath(pts);
+    svg+=`<path class="hit" data-act="link" data-l="${a}|${b}" d="${d}"/><path class="ln" d="${d}" stroke="${on?'#7aa7ff':rcol(rt)}" stroke-width="${on?3:2}" marker-end="url(#ah)"/>`;
+    chips+=`<button class="lk ${on?'on':''} ${rt||hasN?'':'empty'}" data-act="link" data-l="${a}|${b}" style="left:${mx}px;top:${(y1+y2)/2}px;--c:${rcol(rt)}" title="This transition">${rt?'★'+rt:'☆'}${hasN?' ✎':''}</button>`});
+  svg+=`<defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#777"/></marker></defs></svg>`;
+  const src=new Set(r?.type==='out'?r.xs:r?.type==='in'?[r.y]:r?.type==='between'?[r.x,r.y]:[]);const pending=r&&(r.type==='out'||r.type==='in');
+  box.innerHTML=svg+chips+g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];const rt=S.trackRating[t.id];
+    const cls=['node',U.ws.sel===n.id?'on':'',src.has(n.id)?'src':'',pending&&!src.has(n.id)?(targetOK(g,n.id)?'tgt':'dim'):''].join(' ');
+    return `<div class="${cls}" data-act="node" data-n="${n.id}" style="left:${p.x}px;top:${p.y}px" title="${esc(t.artist+' – '+t.title)}"><span class="stripe" style="background:${ecol(t.energy)}"></span><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span>${rt?`<span style="color:#d9b45a">★${rt}</span>`:''}</div></div>
+      <button class="hd ${r?.type==='in'&&r.y===n.id?'on':''}" data-act="hin" data-n="${n.id}" style="left:${p.x-11}px;top:${p.y+NH/2-11}px" aria-label="Connect a track before" title="Connect a track before">+</button><button class="hd ${r?.type==='out'&&r.xs.includes(n.id)?'on':''}" data-act="hout" data-n="${n.id}" style="left:${p.x+NW-11}px;top:${p.y+NH/2-11}px" aria-label="Connect a track after" title="Connect a track after">+</button>`}).join('');
+  if(pending){$('#pend').style.display='flex';$('#pendTxt').innerHTML=r.type==='out'?`Connecting from <b>${r.xs.map(i=>esc(T[nodeById(g,i).track].title)).join(' + ')}</b>: click a highlighted track (or its +), or add one from the right. Another track's right + merges more branches.`:`Connecting into <b>${esc(T[nodeById(g,r.y).track].title)}</b>: click a highlighted track (or its +), or add one from the right.`}
+  const c2=$('#canvas');c2.scrollLeft=sl;c2.scrollTop=st;
+  renderWsRight(g);
 }
-const reqTitle=(g,r)=>{const nm=i=>`<b>${esc(T[nodeById(g,i).track].title)}</b>`;return r.type==='start'?'First track':r.type==='out'?(r.xs.length>1?`Merging track after ${r.xs.map(nm).join(' + ')}`:`After ${nm(r.xs[0])}`):r.type==='in'?`Before ${nm(r.y)}`:`Between ${nm(r.x)} and ${nm(r.y)}`};
-let libQ='';
-function filtersHTML(){
-  return `<div class="fl">${S.filters.map(f=>{const ft=FT[f.type];return `<div class="wt"><span title="${esc(ft.label(f))}">${esc(ft.label(f))}</span><input type="range" min="0" max="100" value="${f.w}" data-w="${f.id}" aria-label="${esc(ft.label(f))} weight"><output>${f.w}</output><button class="ghost x" data-rmf="${f.id}" aria-label="Remove filter">×</button></div>`}).join('')||'<div class="small mute">No filters: tracks are listed A–Z.</div>'}</div>
-    <div class="row"><select id="addF" ${filterOptions().length?'':'disabled'}><option value="">+ Add filter</option>${filterOptions().map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')}</select><span class="small mute">Weight 0 = off. Scores are placeholder maths.</span></div>`;
+function renderWsRight(g){
+  const r=U.ws.req;const h=$('#zRh'),b=$('#zRb');
+  if(!g){h.innerHTML='';b.innerHTML='';return}
+  if(r){const nm=i=>`<b>${esc(T[nodeById(g,i).track].title)}</b>`;
+    h.innerHTML=`<span>${r.type==='start'?'First track':r.type==='out'?(r.xs.length>1?'Merging track':'Next track'):r.type==='in'?'Track before':'Track between'}</span><span class="sp"></span><button class="ghost small" data-act="cancel">Cancel</button>`;
+    const {x,rows,banned}=wsCands(g,r);
+    b.innerHTML=`<div class="pad small" style="border-bottom:1px solid var(--line)">${r.type==='start'?`<input id="libQ" placeholder="Search library" value="${esc(U.libQ)}" style="width:100%">`:r.type==='out'?`After ${r.xs.map(nm).join(' + ')}`:r.type==='in'?`Before ${nm(r.y)}`:`Between ${nm(r.x)} and ${nm(r.y)}`}${banned?`<div class="mute" style="margin-top:3px">${banned} left out: already on this route</div>`:''}</div>${r.type==='start'?'':filtersBlock()}`+
+      rows.slice(0,40).map(({c})=>rowHTML({n:null,t:c},x,'lb','',false,'place')).join('');
+    return}
+  if(U.ws.link){const[a,c]=U.ws.link,A=T[nodeById(g,a).track],B=T[nodeById(g,c).track];
+    h.innerHTML='Transition';
+    b.innerHTML=`<div class="pad"><div style="font-weight:700">${esc(A.title)} → ${esc(B.title)}</div><div class="small mute" style="margin:4px 0 12px">${A.cam}→${B.cam} · ${A.bpm}→${B.bpm} BPM · E ${A.energy.toFixed(1)}→${B.energy.toFixed(1)}</div>
+      <div class="li" style="cursor:default">${plus('between','Insert a track between')}<span class="nm">Insert a track between</span></div>
+      <div class="li" style="cursor:default">${minus('unlink','Remove link',`data-l="${a}|${c}"`)}<span class="nm">Remove this link from the graph</span></div>
+      <div class="small mute" style="margin-top:12px">Rating, tags and notes for this transition are in your layer below.</div></div>`;return}
+  if(U.ws.sel){const t=T[nodeById(g,U.ws.sel).track];h.innerHTML='Selected track';
+    b.innerHTML=`<div class="pad"><div class="row" style="justify-content:space-between;align-items:start"><div><div style="font-weight:700;font-size:16px">${esc(t.title)}</div><div class="mute">${esc(t.artist)}</div></div><button data-act="preview" data-id="${t.id}">▶</button></div>
+      <div class="kv" style="margin:8px 0 12px"><span>Key</span><span>${t.cam} · ${t.key}${t.keyReal?'':' *'}</span><span>BPM</span><span>${t.bpm}</span><span>Energy</span><span>${t.energy.toFixed(1)}</span></div>
+      <div class="li" style="cursor:default">${plus('hout','Connect a track after',`data-n="${U.ws.sel}"`)}<span class="nm">Connect a track after</span></div>
+      <div class="li" style="cursor:default">${plus('hin','Connect a track before',`data-n="${U.ws.sel}"`)}<span class="nm">Connect a track before</span></div>
+      <div class="li" style="cursor:default">${minus('rmnode','Remove from graph',`data-n="${U.ws.sel}"`)}<span class="nm">Remove from this graph</span></div></div>`;return}
+  h.innerHTML='Next track';b.innerHTML='<div class="pad mute">Click a + on a track in the graph to get suggestions here.</div>';
 }
-function suggestHTML(g){
-  if(req.type==='start'){
-    const list=TRACKS.filter(t=>(t.artist+' '+t.title).toLowerCase().includes(libQ.toLowerCase()));
-    return `<div class="req"><div class="lbl">First track</div><input id="libQ" placeholder="Search library" value="${esc(libQ)}" style="width:100%;margin-top:6px"></div>`+
-      list.map(t=>`<div class="sug"><div><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="fc-row">${['key','bpm','energy'].map(k=>`<span class="fc"><span>${esc(FT[k].val(t))}</span></span>`).join('')}</div></div><div class="prev"><button data-preview="${t.id}" aria-label="Preview">▶</button><button class="pri" data-place="${t.id}">Add</button></div></div>`).join('');
-  }
-  const {x,fs,rows,banned}=candidates(g,req);
-  let h=`<div class="req stack"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div style="flex:1"><div class="lbl">Suggestions</div><div>${reqTitle(g,req)}</div></div><button class="ghost" id="reqX">Cancel</button></div>${filtersHTML()}</div>
-    <div class="small mute" style="margin:8px 4px">${rows.length} tracks${banned?` · ${banned} left out (already on this route)`:''}</div>`;
-  h+=rows.slice(0,40).map(({c,parts,score})=>`<div class="sug"><div><div class="t">${esc(c.title)}</div><div class="a">${esc(c.artist)}</div>
-    <div class="fc-row">${fs.length?fs.map((f,i)=>`<span class="fc" title="${esc(FT[f.type].label(f))}: fit ${Math.round(parts[i]*100)}"><span>${esc(FT[f.type].val(c,x,f))}</span><i><b style="width:${parts[i]*100}%;background:${f.w?scol(parts[i]):'#444'}"></b></i></span>`).join(''):['key','bpm','energy'].map(k=>`<span class="fc"><span>${esc(FT[k].val(c))}</span></span>`).join('')}</div></div>
-    <div><div class="score" style="color:${score==null?'var(--mute)':scol(score)}">${score==null?'':Math.round(score*100)}</div><div class="prev"><button data-preview="${c.id}" aria-label="Preview">▶</button><button class="pri" data-place="${c.id}">Add</button></div></div></div>`).join('');
-  return h;
-}
-function renderInsp(){
-  const g=G();const el=$('#insp');if(!g){el.innerHTML='';return}
-  let h='';
-  if(selLink){
-    const[a,b]=selLink,A=T[nodeById(g,a).track],B=T[nodeById(g,b).track];const tr=transOf(A.id,B.id);const on='x:'+tk(A.id,B.id);
-    const others=S.graphs.filter(x=>x!==g&&x.links.some(([p,q])=>nodeById(x,p).track===A.id&&nodeById(x,q).track===B.id)).map(x=>esc(x.name));
-    h=`<div class="lbl small mute">Transition</div><h3>${esc(A.title)} → ${esc(B.title)}</h3><div class="small mute">${esc(A.artist)} → ${esc(B.artist)} · ${A.cam}→${B.cam} · ${A.bpm}→${B.bpm} BPM · E ${A.energy.toFixed(1)}→${B.energy.toFixed(1)}</div>
-      <h2>Your rating of A→B</h2>${starsHTML(tr?.rating||0,`data-trr="1"`)}<div class="small mute">Applies to this pair everywhere, not just this graph. B→A is separate.${others.length?' Also used in: '+others.join(', ')+'.':''}</div>
-      ${layerPanel(on)}
-      <h2>In this graph</h2><div class="act"><button class="pri" data-between="1">Insert a track between</button><button data-unlink="1">Remove link</button></div>`;
-  } else if(req){
-    h=suggestHTML(g);
-  } else if(sel){
-    const t=T[nodeById(g,sel).track];
-    h=`<div class="row" style="justify-content:space-between;align-items:start"><div><h3>${esc(t.title)}</h3><div class="mute">${esc(t.artist)}</div></div><button data-preview="${t.id}" aria-label="Preview">▶</button></div>
-      <div class="kv" style="margin-top:6px"><span>Key</span><span>${t.cam} · ${t.key}${t.keyReal?'':' *'}</span><span>BPM</span><span>${t.bpm}</span><span>Energy</span><span>${t.energy.toFixed(1)}</span><span>Rating</span><span>${starsHTML(S.trackRating[t.id]||0,`data-trk="${t.id}"`,1)}</span></div>
-      ${tagsOn('t:'+t.id).length?'<div style="margin-top:8px">'+tagChips('t:'+t.id)+'</div>':''}
-      <div class="small mute" style="margin:10px 0">Use the + on either side of the track to connect. Tags and notes for the track are in the Library tab.</div>
-      <button data-rmnode="1">Remove from graph</button>`;
-  } else {
-    h=`<div class="mute">Click the <b>+</b> on a track's right edge for what comes after, or its left edge for what comes before. Then click a track in the graph, or add a suggested one.</div><div class="mute" style="margin-top:8px">Click a line to rate or note that A→B transition, or to insert a track between.</div>`;
-  }
-  el.innerHTML=h;
-  el.querySelectorAll('[data-w]').forEach(r=>r.oninput=()=>{const f=S.filters.find(f=>f.id===r.dataset.w);f.w=+r.value;r.nextElementSibling.value=r.value;save();clearTimeout(renderInsp.t);renderInsp.t=setTimeout(()=>{const sc=el.scrollTop;renderInsp();el.scrollTop=sc;el.querySelector(`[data-w="${f.id}"]`)?.focus()},60)});
-  const af=el.querySelector('#addF');if(af)af.onchange=()=>{const v=af.value;if(!v)return;S.filters.push(v.startsWith('tag:')?{id:nid('f'),type:'tag',tag:v.slice(4),w:50}:{id:nid('f'),type:v,w:50});save();renderInsp()};
-  const lq=el.querySelector('#libQ');if(lq){lq.oninput=()=>{libQ=lq.value;renderInsp();const n=el.querySelector('#libQ');n.focus();n.setSelectionRange(libQ.length,libQ.length)}}
-}
-$('#insp').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;const d=b.dataset;const g=G();
-  if(b.id==='reqX'){cancel();return}
-  if(d.rmf){S.filters=S.filters.filter(f=>f.id!==d.rmf);save();renderInsp()}
-  else if(d.place)place(g,req,d.place);
-  else if(d.trr){const[a,b2]=selLink;const A=nodeById(g,a).track,B=nodeById(g,b2).track;const r=+d.r;setTransRating(A,B,transOf(A,B)?.rating===r?null:r);renderWs()}
-  else if(d.between){req={type:'between',x:selLink[0],y:selLink[1]};selLink=null;renderWs()}
-  else if(d.unlink){g.links=g.links.filter(l=>!(l[0]===selLink[0]&&l[1]===selLink[1]));selLink=null;save();renderWs()}
-  else if(d.rmnode){const id=sel;g.nodes=g.nodes.filter(n=>n.id!==id);g.links=g.links.filter(l=>l[0]!==id&&l[1]!==id);sel=null;save();renderWs()}
-});
 
-/* ---------- Play: one concept (time runs left to right; graph picks first, library below; one meshing spot), three variations ---------- */
+/* ---------- Play: played | playing + mix + meshing | next ---------- */
 const SPEED=12;
-const P={v:'band',route:[],pick:null,pos:0,playing:true,rate:null,gid:null,fOpen:false};
-const VARIANTS=[['band','A · Branches ahead'],['compact','B · Compact'],['whole','C · Whole graph']];
-const durOf=t=>t.dur||300;
-const curveOf=t=>t.curve||Array.from({length:90},(_,i)=>+(t.energy*(0.55+0.45*Math.sin(Math.min(1,i/12)*Math.PI/2))*(i>78?(90-i)/12:1)).toFixed(1));
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return ((h>>>0)%1000)/1000};
-const fmt=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-function pReset(){const g=G();P.gid=g?.id;P.route=[];P.pick=null;P.pos=0;P.rate=null}
+function pReset(){P.gid=G()?.id;P.route=[];P.pick=null;P.pos=0}
 const pCur=()=>P.route[P.route.length-1]||null;
-const trOf=(g,id)=>T[nodeById(g,id).track];
 const played=()=>new Set(P.route.map(r=>r.t));
-/* graph choices: the next tracks in the graph; off the graph, the graph tracks you can rejoin (nearest first) */
-function graphOpts(g){
-  const c=pCur(),pl=played();const ok=id=>!pl.has(nodeById(g,id).track);
+function graphOpts(g){const c=pCur(),pl=played();const ok=id=>!pl.has(nodeById(g,id).track);
   if(!c){const ins=new Set(g.links.map(l=>l[1]));return {rejoin:false,ids:g.nodes.filter(n=>!ins.has(n.id)).map(n=>n.id).filter(ok)}}
   if(c.n)return {rejoin:false,ids:succs(g,c.n).filter(ok)};
-  const lg=[...P.route].reverse().find(r=>r.n);
-  const start=lg?succs(g,lg.n):[];const dist=new Map();let q=start.map(x=>[x,0]);
+  const lg=[...P.route].reverse().find(r=>r.n);const start=lg?succs(g,lg.n):[];const dist=new Map();let q=start.map(x=>[x,0]);
   while(q.length){const[x,d]=q.shift();if(dist.has(x))continue;dist.set(x,d);succs(g,x).forEach(y=>q.push([y,d+1]))}
-  return {rejoin:true,ids:[...dist.keys()].filter(ok).sort((a,b)=>dist.get(a)-dist.get(b)).slice(0,6),dist};
+  return {rejoin:true,ids:[...dist.keys()].filter(ok).sort((a,b)=>dist.get(a)-dist.get(b)).slice(0,6),dist}}
+function optInfo(g,o,opts){const others=new Set();opts.filter(x=>x!==o).forEach(x=>reach(g,[x],1).forEach(v=>others.add(v)));
+  let meet=null;const seen=new Set([o]);let q=[[o,0]];while(q.length){const[x,d]=q.shift();if(others.has(x)){meet=[x,d];break}for(const y of succs(g,x))if(!seen.has(y)){seen.add(y);q.push([y,d+1])}}
+  const ends=[...reach(g,[o],1)].filter(x=>!succs(g,x).length).length;return {meet,ends}}
+function meshStrip(cur,inc){const b=Math.floor(P.pos/durOf(cur)*8);const base=camScore(cur.cam,inc.cam);return Array.from({length:16},(_,i)=>Math.max(0,Math.min(1,base*0.75+0.5*(hash(cur.id+inc.id+b+':'+i)-0.35))))}
+function renderPlay(){
+  const g=G();if(P.gid!==g?.id)pReset();
+  $('#zLh').innerHTML='Played';
+  $('#zLb').innerHTML=P.route.length>1?P.route.slice(0,-1).map((r,i)=>`<div class="pc"><span class="i">${i+1}</span><div style="min-width:0"><div class="t">${esc(T[r.t].title)}</div><div class="a">${esc(T[r.t].artist)}${r.n?'':' · off the graph'}</div></div></div>`).join(''):'<div class="pad small mute">Tracks you\'ve played appear here, oldest at the top.</div>';
+  const zl=$('#zLb');zl.scrollTop=zl.scrollHeight;
+  $('#zCh').innerHTML=`<span>Following</span><b style="color:var(--ink)">${esc(g?g.name:'no graph')}</b><span class="sp"></span><span>mock playback, 12× speed, no audio</span><button data-act="pause">${P.playing?'Pause':'Play'}</button><button class="ghost" data-act="restart">Restart</button>`;
+  const c=pCur(),t=c?T[c.t]:null,pk=P.pick?T[P.pick.t]:null;
+  $('#zCb').innerHTML=`<div class="blk" style="height:136px"><div class="small mute">${t?`Now playing${c.n?'':' · off the graph'}`:'Not playing yet'}</div>${t?`<div class="row" style="justify-content:space-between;align-items:baseline"><span class="nowt">${esc(t.title)}</span><span class="tm mute">${fmt(P.pos)} / ${fmt(durOf(t))}</span></div><div class="small mute">${esc(t.artist)} · ${t.cam}${t.keyReal?'':'*'} · ${t.bpm} BPM · E ${t.energy.toFixed(1)}</div><div style="margin-top:6px">${ebars(t,1,38)}</div>`:'<div class="mute" style="margin-top:8px">Highlight a first track on the right, then press Start below.</div>'}</div>
+    <div class="blk" style="height:150px"><div class="small mute">${pk?`Next: <b style="color:var(--ink)">${esc(pk.title)}</b> · where it meshes with the playing track now`:'Next: highlight a track on the right'}</div>
+      <div style="margin-top:6px">${pk&&t?`<div class="mesh" id="mesh">${meshStrip(t,pk).map(v=>`<span style="background:${scol(v)}"></span>`).join('')}</div>`:'<div class="mesh empty"></div>'}${pk?ebars(pk,0,24):'<div class="eb" style="height:24px"></div>'}</div>
+      <div style="margin-top:8px"><button class="pri mixin" ${pk?'data-act="mix"':'disabled'}>${pk?`${c?'Mix in':'Start with'} ${esc(pk.title)} →`:'Mix in'}</button></div></div>
+    <div class="blk" style="padding:6px 14px;border-bottom:0"><span class="small mute">Where you are in the graph</span></div><div class="mini" id="mini"></div>`;
+  if(g&&g.nodes.length)drawMini(g);
+  /* right: graph choices first, then library */
+  const go=g?graphOpts(g):{ids:[]};const x={before:t?[t]:[],after:[]};const pl=played();const gT=new Set(go.ids.map(i=>nodeById(g,i).track));
+  $('#zRh').innerHTML='<span>Next track</span>';
+  const isOn=(n,tid)=>P.pick&&P.pick.t===tid&&(P.pick.n||'')===(n||'');
+  let h=`<div class="lh"><span>${go.rejoin?'Rejoin the graph':'In this graph'}</span><span>${go.ids.length?'':go.rejoin?'nothing to rejoin':'end of route'}</span></div>`+
+    go.ids.map(o=>{let info='';if(go.rejoin){const d=go.dist.get(o);info=d?`${d} step${d>1?'s':''} further along`:'next on the graph'}else if(t){const {meet,ends}=optInfo(g,o,go.ids);info=(meet?`rejoins at ${esc(T[nodeById(g,meet[0]).track].title)}`:'own route')+` · ${ends} ending${ends===1?'':'s'}`}
+      const tr=T[nodeById(g,o).track];return rowHTML({n:o,t:tr},x,'gr',info,isOn(o,tr.id),'pick')}).join('');
+  const lib=TRACKS.filter(tt=>!pl.has(tt.id)&&!gT.has(tt.id)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>a.s==null||!t||a.s===b.s?a.tt.title.localeCompare(b.tt.title):b.s-a.s).slice(0,25);
+  h+=`<div class="lh"><span>From your library</span></div>`+filtersBlock().replace('class="lh" style="top:0"','class="lh" style="position:static"')+lib.map(({tt})=>rowHTML({n:null,t:tt},x,'lb','',isOn('',tt.id),'pick')).join('');
+  const rb=$('#zRb');const st=rb.scrollTop;rb.innerHTML=h;rb.scrollTop=st;
 }
-function optInfo(g,o,opts){
-  const others=new Set();opts.filter(x=>x!==o).forEach(x=>reach(g,[x],1).forEach(v=>others.add(v)));
-  let meet=null;const seen=new Set([o]);let q=[[o,0]];
-  while(q.length){const[x,d]=q.shift();if(others.has(x)){meet=[x,d];break}for(const y of succs(g,x))if(!seen.has(y)){seen.add(y);q.push([y,d+1])}}
-  const ends=[...reach(g,[o],1)].filter(x=>!succs(g,x).length).length;
-  return {meet,ends};
-}
-function scoreOf(cur,c){const x={before:cur?[cur]:[],after:[]};const fs=S.filters.filter(f=>f.type!=='tag'||tagById(f.tag));const tw=fs.reduce((s,f)=>s+f.w,0);
-  const parts=fs.map(f=>cur||f.type==='trating'||f.type==='tag'?FT[f.type].fit(c,x,f):0);return {x,fs,parts,score:cur&&tw?fs.reduce((s,f,i)=>s+f.w*parts[i],0)/tw:null}}
-function rowHTML(g,{n,t},kind,info){
-  const c=pCur()?T[pCur().t]:null;const {x,fs,parts,score}=scoreOf(c,t);const on=P.pick&&P.pick.t===t.id&&(P.pick.n||'')===(n||'');
-  const tr=c?transOf(c.id,t.id):null;const nt=c?notesOn('x:'+tk(c.id,t.id)):[];
-  return `<div class="nr ${kind} ${on?'on':''}" data-pn="${n||''}" data-pt="${t.id}" role="button" tabindex="0">
-    <div class="nm"><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div></div>
-    <div class="fc-row">${(fs.length?fs:[{type:'key'},{type:'bpm'},{type:'energy'}]).map((f,i)=>`<span class="fc"><span>${esc(FT[f.type].val(t,x,f))}</span>${c&&fs.length?`<i><b style="width:${parts[i]*100}%;background:${f.w?scol(parts[i]):'#444'}"></b></i>`:''}</span>`).join('')}</div>
-    <div class="sc" style="color:${score==null?'var(--mute)':scol(score)}">${score==null?'':Math.round(score*100)}</div>
-    <button class="pv" data-preview="${t.id}" aria-label="Preview">▶</button>
-    ${tr?.rating||nt.length||info?`<div class="ex">${tr?.rating?`<span class="lkb" style="--c:${rcol(tr.rating)}">A→B ★${tr.rating}</span>`:''}${nt.length?`<span title="${esc(nt.map(z=>z.text).join('\n'))}">✎ ${esc(nt[0].text.slice(0,70))}${nt[0].text.length>70?'…':''}</span>`:''}${info?`<span class="mute">${info}</span>`:''}</div>`:''}
-  </div>`;
-}
-function listHTML(g){
-  const go=graphOpts(g);const pl=played();const c=pCur()?T[pCur().t]:null;
-  const gTracks=new Set(go.ids.map(i=>nodeById(g,i).track));
-  let h=`<div class="lh"><span>${go.rejoin?'Rejoin the graph':'In this graph'}</span><span class="mute small">${go.ids.length?'':go.rejoin?'nothing left to rejoin':'end of this route'}</span></div>`;
-  h+=go.ids.map(o=>{let info='';if(go.rejoin){const d=go.dist.get(o);info=d?`${d} step${d>1?'s':''} further along the graph`:'next on the graph'}else if(c){const {meet,ends}=optInfo(g,o,go.ids);info=(meet?`rejoins at ${esc(trOf(g,meet[0]).title)}`:'own route')+` · ${ends} ending${ends===1?'':'s'}`}
-    return rowHTML(g,{n:o,t:trOf(g,o)},'gr',info)}).join('');
-  const lib=TRACKS.filter(t=>!pl.has(t.id)&&!gTracks.has(t.id)).map(t=>({t,s:scoreOf(c,t).score})).sort((a,b)=>a.s==null||a.s===b.s?a.t.title.localeCompare(b.t.title):b.s-a.s).slice(0,25);
-  h+=`<div class="lh lib"><span>From your library</span><button class="ghost small" id="fTog" aria-expanded="${P.fOpen}">Filters (${S.filters.length}) ${P.fOpen?'▾':'▸'}</button></div>${P.fOpen?`<div class="fbox">${filtersHTML()}</div>`:''}`;
-  h+=lib.map(({t})=>rowHTML(g,{n:null,t},'lb','')).join('');
-  return `<div class="nlist">${h}</div>`;
-}
-function ebars(t,ph,h){const cv=curveOf(t);const step=Math.max(1,Math.floor(cv.length/60));const pts=cv.filter((_,i)=>i%step===0);
-  return `<div class="eb" style="height:${h||40}px">${pts.map(v=>`<span style="height:${v*10}%"></span>`).join('')}${ph?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}
-function meshStrip(cur,inc){
-  const b=Math.floor(P.pos/durOf(cur)*8);const base=camScore(cur.cam,inc.cam);
-  return Array.from({length:16},(_,i)=>Math.max(0,Math.min(1,base*0.75+0.5*(hash(cur.id+inc.id+b+':'+i)-0.35))));
-}
-/* the one place for the harmonic readout, the mix button and the rating prompt: right under the playing track */
-function nowBlock(g){
-  const c=pCur();if(!c)return `<div class="nowb"><div class="lbl">Not playing yet</div><div class="mute">Pick a first track from the list, then press Start.</div>${mixBtn(g)}</div>`;
-  const t=T[c.t];const pk=P.pick?T[P.pick.t]:null;
-  return `<div class="nowb"><div class="lbl">Now playing${c.n?'':' · off the graph'}</div><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:nowrap"><b class="nt">${esc(t.title)}</b><span class="tm mute">${fmt(P.pos)} / ${fmt(durOf(t))}</span></div>
-    <div class="mute small">${esc(t.artist)} · ${t.cam}${t.keyReal?'':'*'} · ${t.bpm} BPM · E ${t.energy.toFixed(1)}</div>${ebars(t,1,40)}
-    <div class="meshw"><div class="lbl">${pk?`Where <b>${esc(pk.title)}</b> meshes with now`:'Harmonic meshing'}</div>${pk?`<div class="mesh">${meshStrip(t,pk).map(v=>`<span style="background:${scol(v)}"></span>`).join('')}</div>${ebars(pk,0,22)}<div class="small mute">Mock data. Top: each part of the incoming track, red to green.</div>`:'<div class="mesh empty"></div><div class="small mute">Highlight a track in the list to see it here.</div>'}</div>
-    ${mixBtn(g)}${rateLine(g)}</div>`;
-}
-function mixBtn(g){const pk=P.pick;return `<button class="pri mixin" ${pk?`data-mix="1"`:'disabled'}>${pk?`${pCur()?'Mix in':'Start'} ${esc(T[pk.t].title)} →`:pCur()?'Highlight the next track':'Highlight a first track'}</button>`}
-function rateLine(g){if(!P.rate)return'';const[a,b]=P.rate;const r=transOf(a,b)?.rating||0;return `<div class="rateln"><span class="small">Rate ${esc(T[a].title)} → ${esc(T[b].title)}</span>${starsHTML(r,'data-prate="1"',1)}<button class="ghost small" data-rskip="1">×</button></div>`}
-function playedHTML(){const ps=P.route.slice(0,-1).slice(-4);return ps.length?ps.map(r=>`<div class="pc"><div class="t">${esc(T[r.t].title)}</div><div class="a">${esc(T[r.t].artist)}${r.n?'':' · off graph'}</div></div>`).join(''):'<div class="small mute">Played tracks</div>'}
-/* A: branches ahead drawn to the right of the playing track */
-function bandHTML(g){
-  const go=graphOpts(g);const c=pCur();
-  const col1=go.ids,col2=[...new Set(col1.flatMap(o=>succs(g,o)))].filter(x=>!played().has(nodeById(g,x).track));
-  const box=(id,cls)=>{const t=trOf(g,id);const on=P.pick&&P.pick.n===id;return `<div class="bx ${cls} ${on?'on':''}" data-bx="${id}" ${cls==='n1'?`data-pn="${id}" data-pt="${t.id}" role="button" tabindex="0"`:''}><div class="t">${esc(t.title)}</div><div class="a">${t.cam}${t.keyReal?'':'*'} · ${t.bpm} · E ${t.energy.toFixed(1)}</div></div>`};
-  return `<div class="band" id="band"><div class="bpast">${playedHTML()}</div><div class="bnow" data-bx="now">${c?`<div class="t">${esc(T[c.t].title)}</div><div class="a">${esc(T[c.t].artist)}</div>${ebars(T[c.t],1,22)}`:'<div class="mute small">Start</div>'}</div>
-    <div class="bcol">${col1.map(i=>box(i,'n1')).join('')||`<div class="mute small">${go.rejoin?'':'End of route'}</div>`}</div><div class="bcol faint">${col2.map(i=>box(i,'n2')).join('')}</div><svg class="blines" id="blines"></svg></div>`;
-}
-function drawBand(g){
-  const band=$('#band');if(!band)return;const svg=$('#blines');const R=band.getBoundingClientRect();svg.setAttribute('width',R.width);svg.setAttribute('height',R.height);
-  const pt=(el,side)=>{const r=el.getBoundingClientRect();return [side?r.right-R.left:r.left-R.left,r.top-R.top+r.height/2]};
-  const nowEl=band.querySelector('[data-bx="now"]');let d='';const go=graphOpts(g);const cur=pCur();
-  const line=(a,b,hi)=>{const[x1,y1]=pt(a,1),[x2,y2]=pt(b,0);const mx=(x1+x2)/2;d+=`<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" stroke="${hi?'#7aa7ff':'#555'}" stroke-width="${hi?2:1.4}" fill="none" ${go.rejoin?'stroke-dasharray="4 4"':''}/>`};
-  go.ids.forEach(o=>{const el=band.querySelector(`.n1[data-bx="${o}"]`);if(el)line(nowEl,el,P.pick&&P.pick.n===o);succs(g,o).forEach(s=>{const e2=band.querySelector(`.n2[data-bx="${s}"]`);if(e2&&el)line(el,e2,false)})});
-  svg.innerHTML=d;
-}
-/* C: the whole graph left to right, route lit */
-function wholeHTML(){return `<div class="mapc" id="mapc"></div>`}
-function drawWhole(g){
-  const box=$('#mapc');if(!box)return;const {pos,routes}=layout(g);const cur=pCur();const go=graphOpts(g);
-  const playedN=new Set(P.route.filter(r=>r.n).map(r=>r.n));const ahead=cur?.n?reach(g,[cur.n],1):new Set(go.ids.flatMap(i=>[...reach(g,[i],1)]));
-  const W_=Math.max(...Object.values(pos).map(p=>p.x))+240,H_=Math.max(...Object.values(pos).map(p=>p.y))+90;
-  const seq=P.route.map(r=>r.n);
+function drawMini(g){const box=$('#mini');const {pos,routes}=layout(g);const cur=pCur();const go=graphOpts(g);
+  const playedN=new Set(P.route.filter(r=>r.n).map(r=>r.n));const ahead=cur?.n?reach(g,[cur.n],1):cur?new Set(go.ids.flatMap(i=>[...reach(g,[i],1)])):new Set(g.nodes.map(n=>n.id));
+  const W_=Math.max(...Object.values(pos).map(p=>p.x))+240,H_=Math.max(...Object.values(pos).map(p=>p.y))+90;const seq=P.route.map(r=>r.n);
   let svg=`<svg class="links" width="${W_}" height="${H_}">`;
-  g.links.forEach(([a,b])=>{const d=routePath(routes[a+'|'+b]);const i=seq.indexOf(a);const walked=i>=0&&seq[i+1]===b;const live=ahead.has(a)&&ahead.has(b)||(cur?.n===a&&go.ids.includes(b));const nx=cur?.n===a&&P.pick?.n===b;
-    svg+=`<path d="${d}" stroke="${nx?'#7aa7ff':walked?'#bbb':live?'#666':'#2c2c2c'}" stroke-width="${nx||walked?2.5:1.4}" fill="none"/>`});
+  g.links.forEach(([a,b])=>{const d=routePath(routes[a+'|'+b]);const i=seq.indexOf(a);const walked=i>=0&&seq[i+1]===b;const live=ahead.has(a)&&ahead.has(b);const nx=cur?.n===a&&P.pick?.n===b;
+    svg+=`<path d="${d}" stroke="${nx?'#7aa7ff':walked?'#bbb':live?'#666':'#2a2a2a'}" stroke-width="${nx||walked?2.5:1.4}" fill="none"/>`});
   svg+='</svg>';
   box.innerHTML=`<div style="position:relative;width:${W_}px;height:${H_}px">${svg}${g.nodes.map(n=>{const t=T[n.track],p=pos[n.id];
-    const st=cur?.n===n.id?'cur':P.pick?.n===n.id?'pk':go.ids.includes(n.id)?'op':playedN.has(n.id)?'pl':ahead.has(n.id)||!cur?'':'gone';
-    return `<div class="node mn ${st}" ${st==='op'||st==='pk'?`data-pn="${n.id}" data-pt="${t.id}"`:''} style="left:${p.x}px;top:${p.y}px"><div class="t">${st==='pl'?'✓ ':''}${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span></div>${st==='cur'?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}</div>`}).join('')}</div>`;
-  const cn=cur?.n&&pos[cur.n];if(cn)box.scrollLeft=Math.max(0,cn.x-box.clientWidth/4);
-}
-function renderPlay(){
-  const g=G();const el=$('#playBody');
-  $('#pVar').innerHTML=VARIANTS.map(([k,l])=>`<button aria-pressed="${P.v===k}" data-v="${k}">${l}</button>`).join('');
-  $('#pGraph').textContent=g?g.name:'No graph';$('#pPause').textContent=P.playing?'Pause':'Play';
-  if(!g||!g.nodes.length){el.innerHTML='<div class="pad mute">Open a graph with tracks in the Workspace first.</div>';return}
-  if(P.gid!==g.id)pReset();
-  const sc=el.querySelector('.nlist')?.scrollTop||0;
-  if(P.v==='band')el.innerHTML=`<div class="pv-a">${bandHTML(g)}<div class="split"><div>${nowBlock(g)}</div>${listHTML(g)}</div></div>`;
-  if(P.v==='compact')el.innerHTML=`<div class="pv-b"><div class="ptrail">${playedHTML()}</div>${nowBlock(g)}${listHTML(g)}</div>`;
-  if(P.v==='whole')el.innerHTML=`<div class="pv-c">${wholeHTML()}<div class="split"><div>${nowBlock(g)}</div>${listHTML(g)}</div></div>`;
-  const nl=el.querySelector('.nlist');if(nl)nl.scrollTop=sc;
-  if(P.v==='band')drawBand(g);if(P.v==='whole')drawWhole(g);
-  el.querySelectorAll('#playBody [data-w]').forEach(r=>r.oninput=()=>{const f=S.filters.find(f=>f.id===r.dataset.w);f.w=+r.value;save();clearTimeout(renderPlay.t);renderPlay.t=setTimeout(()=>{renderPlay();$(`#playBody [data-w="${f.id}"]`)?.focus()},80)});
-  const af=el.querySelector('#addF');if(af)af.onchange=()=>{const v=af.value;if(!v)return;S.filters.push(v.startsWith('tag:')?{id:nid('f'),type:'tag',tag:v.slice(4),w:50}:{id:nid('f'),type:v,w:50});save();renderPlay()};
-}
-$('#vPlay').addEventListener('click',e=>{
-  const g=G();if(e.target.closest('[data-preview]'))return;
-  const b=e.target.closest('[data-v],[data-pt],[data-mix],[data-prate],[data-rskip],#pPause,#pRestart,#fTog,[data-rmf]');if(!b)return;
-  if(b.dataset.v){P.v=b.dataset.v}
-  else if(b.id==='pPause'){P.playing=!P.playing}
-  else if(b.id==='pRestart'){pReset()}
-  else if(b.id==='fTog'){P.fOpen=!P.fOpen}
-  else if(b.dataset.rmf){S.filters=S.filters.filter(f=>f.id!==b.dataset.rmf);save()}
-  else if(b.dataset.pt){P.pick={n:b.dataset.pn||null,t:b.dataset.pt}}
-  else if(b.dataset.mix&&P.pick){const prev=pCur();P.route.push(P.pick);P.rate=prev?[prev.t,P.pick.t]:null;P.pick=null;P.pos=0}
-  else if(b.dataset.prate){const[a,c]=P.rate;setTransRating(a,c,+b.dataset.r);P.rate=null;toast('Saved to your A→B ratings.')}
-  else if(b.dataset.rskip){P.rate=null}
-  renderPlay();
-});
-$('#vPlay').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-pt]')){e.preventDefault();e.target.click()}});
-addEventListener('resize',()=>{const g=G();if($('#vPlay').classList.contains('on')&&g&&P.v==='band')drawBand(g)});
-let pBucket=-1;
-setInterval(()=>{
-  if(!$('#vPlay').classList.contains('on')||!P.playing)return;const c=pCur();if(!c)return;const t=T[c.t];
-  P.pos=Math.min(durOf(t),P.pos+0.2*SPEED);
-  document.querySelectorAll('#vPlay .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');
-  document.querySelectorAll('#vPlay .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);
-  const b=Math.floor(P.pos/durOf(t)*8);if(b!==pBucket&&P.pick){pBucket=b;const m=$('#vPlay .mesh');if(m){const pk=T[P.pick.t];m.innerHTML=meshStrip(t,pk).map(v=>`<span style="background:${scol(v)}"></span>`).join('')}}
-},200);
+    const st=cur?.n===n.id?'cur':P.pick?.n===n.id?'pk':go.ids.includes(n.id)?'op':playedN.has(n.id)?'pl':ahead.has(n.id)?'':'gone';
+    return `<div class="node ${st}" ${st==='op'||st==='pk'?`data-act="pick" data-pn="${n.id}" data-pt="${t.id}"`:''} style="left:${p.x}px;top:${p.y}px"><div class="t">${st==='pl'?'✓ ':''}${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span></div></div>`}).join('')}</div>`;
+  const cn=cur?.n&&pos[cur.n];if(cn)box.scrollLeft=Math.max(0,cn.x-80)}
 
-/* ---------- mock preview (no audio) ---------- */
+/* ---------- render + events ---------- */
+function render(){
+  document.querySelectorAll('nav [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===U.tab));
+  if(U.tab==='lib')renderLib();else if(U.tab==='ws')renderWs();else renderPlay();
+  renderLayer();
+  const rb=$('#resetB');rb.textContent=U.armed==='reset'?'Reset all data?':'Reset';rb.classList.toggle('del',U.armed==='reset');rb.classList.toggle('armed',U.armed==='reset');
+}
+function layerOn(){const t=layerTarget();return t?onKey(t):null}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;const d=el.dataset,a=d.act;const g=G();
+  if(d.arm){if(U.armed!==d.arm){U.armed=d.arm;clearTimeout(U.armT);U.armT=setTimeout(()=>{U.armed=null;render()},3000);render();e.stopPropagation();return}U.armed=null}
+  else if(U.armed){U.armed=null}
+  switch(a){
+    case 'tab':U.tab=d.tab;U.open=null;break;
+    case 'open':U.open=d.what;break;
+    case 'close':U.open=null;break;
+    case 'reset':S=seed();save();pReset();U.ws={sel:null,link:null,req:null};toast('Mock data reset.');break;
+    /* library */
+    case 'sort':U.sort=U.sort.k===d.k?{k:d.k,dir:-U.sort.dir}:{k:d.k,dir:['rating','energy','bpm','tags','notes'].includes(d.k)?-1:1};break;
+    case 'libsel':U.libSel=d.id;U.open=U.open==='tag'?'tag':null;break;
+    case 'tagf':if(e.target.closest('.del'))return;U.tagF=d.id||null;break;
+    case 'tagsave':{const sym=$('#ntSym').value.trim(),name=$('#ntName').value.trim();if(!sym&&!name){toast('Give the tag a symbol, a name, or both.');return}S.tags.push({id:nid('g'),sym,name});U.open=null;save();break}
+    case 'tagdel':S.tags=S.tags.filter(t=>t.id!==d.id);S.assign=S.assign.filter(x=>x.tag!==d.id);if(U.tagF===d.id)U.tagF=null;save();break;
+    /* your layer */
+    case 'rate':{const t=layerTarget();const r=+d.r;if(t.kind==='t'){S.trackRating[t.id]=S.trackRating[t.id]===r?undefined:r}else setTransRating(t.a,t.b,transOf(t.a,t.b)?.rating===r?null:r);save();break}
+    case 'ltagr':{const on=layerOn();const x=S.assign.find(z=>z.tag===d.tag&&z.on===on);const r=+d.r;x.rating=x.rating===r?null:r;save();break}
+    case 'ltagdel':{const on=layerOn();S.assign=S.assign.filter(z=>!(z.tag===d.tag&&z.on===on));save();break}
+    case 'ltagsave':{const v=$('#ltSel').value;if(!v)return;S.assign.push({tag:v,on:layerOn(),rating:null,at:now()});U.open=null;save();break}
+    case 'notesave':{const v=$('#noteTx').value.trim();if(!v)return;S.notes.push({id:nid('n'),on:layerOn(),text:v,at:now()});U.open=null;save();break}
+    case 'notedel':S.notes=S.notes.filter(n=>n.id!==d.id);save();break;
+    case 'plyr':U.playLayer=d.v;U.open=null;break;
+    /* filters */
+    case 'ftog':U.fOpen=!U.fOpen;break;
+    case 'fdel':S.filters=S.filters.filter(f=>f.id!==d.id);save();break;
+    case 'fsave':{const v=$('#fSel').value;if(!v)return;S.filters.push(v.startsWith('tag:')?{id:nid('f'),type:'tag',tag:v.slice(4),w:50}:{id:nid('f'),type:v,w:50});U.open=null;save();break}
+    /* workspace */
+    case 'gsel':if(e.target.closest('.del'))return;S.cur=d.id;U.ws={sel:null,link:null,req:null};save();break;
+    case 'gsave':{const nm=$('#gNew').value.trim()||'New graph '+(S.graphs.length+1);const ng={id:nid('G'),name:nm,nodes:[],links:[]};S.graphs.push(ng);S.cur=ng.id;U.ws={sel:null,link:null,req:{type:'start'}};U.open=null;save();break}
+    case 'gdel':S.graphs=S.graphs.filter(x=>x.id!==d.id);if(S.cur===d.id)S.cur=S.graphs[0]?.id||null;U.ws={sel:null,link:null,req:null};save();break;
+    case 'hout':{const id=d.n;const r=U.ws.req;U.ws.link=null;if(r?.type==='in'&&targetOK(g,id)){linkTo(g,id);break}U.ws.sel=null;if(r?.type==='out'){r.xs=r.xs.includes(id)?r.xs.filter(x=>x!==id):[...r.xs,id];if(!r.xs.length)U.ws.req=null}else U.ws.req={type:'out',xs:[id]};break}
+    case 'hin':{const id=d.n;const r=U.ws.req;U.ws.link=null;if(r?.type==='out'&&targetOK(g,id)){linkTo(g,id);break}U.ws.sel=null;U.ws.req=r?.type==='in'&&r.y===id?null:{type:'in',y:id};break}
+    case 'node':{const id=d.n;const r=U.ws.req;
+      if(r&&(r.type==='out'||r.type==='in')){if(targetOK(g,id)){linkTo(g,id);break}if(r.type==='out'?r.xs.includes(id):id===r.y)return;if(r.type==='out'?r.xs.every(x=>linked(g,x,id)):linked(g,id,r.y)){toast('Already linked.');return}const bad=r.type==='out'?r.xs.map(x=>linkOK(g,x,id)).find(z=>z!==true):linkOK(g,id,r.y);if(bad&&bad!==true)toast(`Can't link: "${bad.title}" would be played twice on one route.`);return}
+      U.ws.req=null;U.ws.link=null;U.ws.sel=U.ws.sel===id?null:id;U.open=null;break}
+    case 'link':U.ws.link=d.l.split('|');U.ws.sel=null;U.ws.req=null;U.open=null;break;
+    case 'cancel':U.ws.req=g&&g.nodes.length?null:U.ws.req;break;
+    case 'between':U.ws.req={type:'between',x:U.ws.link[0],y:U.ws.link[1]};U.ws.link=null;break;
+    case 'unlink':{const[x,y]=d.l.split('|');g.links=g.links.filter(l=>!(l[0]===x&&l[1]===y));U.ws.link=null;save();break}
+    case 'rmnode':{const id=d.n;g.nodes=g.nodes.filter(n=>n.id!==id);g.links=g.links.filter(l=>l[0]!==id&&l[1]!==id);U.ws.sel=null;save();break}
+    case 'place':if(e.target.closest('.pv'))return;place(g,U.ws.req,d.pt);break;
+    /* play */
+    case 'pick':if(e.target.closest('.pv'))return;P.pick={n:d.pn||null,t:d.pt};break;
+    case 'mix':if(!P.pick)return;P.route.push(P.pick);P.pick=null;P.pos=0;U.playLayer='trans';U.open=null;break;
+    case 'pause':P.playing=!P.playing;break;
+    case 'restart':pReset();break;
+    case 'preview':e.stopPropagation();preview(d.id);return;
+    default:return;
+  }
+  render();
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(U.open){U.open=null;render()}else if(U.tab==='ws'&&(U.ws.req||U.ws.sel||U.ws.link)&&G()?.nodes.length){U.ws={sel:null,link:null,req:null};render()}}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.nr,.li,tr[data-act],.node[data-act]')){e.preventDefault();e.target.click()}
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='q'){U.q=t.value;const p=t.selectionStart;renderLib();const n=$('#q');n.focus();n.setSelectionRange(p,p)}
+  else if(t.id==='gName'){const g=G();if(g){g.name=t.value;save();const li=document.querySelector(`#zLb [data-id="${g.id}"] .nm`);if(li)li.textContent=g.name}}
+  else if(t.id==='libQ'){U.libQ=t.value;const p=t.selectionStart;renderWsRight(G());const n=$('#libQ');n.focus();n.setSelectionRange(p,p)}
+  else if(t.dataset.w){const f=S.filters.find(f=>f.id===t.dataset.w);f.w=+t.value;t.nextElementSibling.value=t.value;save();clearTimeout(U.wT);U.wT=setTimeout(()=>{const id=f.id;render();document.querySelector(`[data-w="${id}"]`)?.focus()},90)}
+});
+document.addEventListener('click',e=>{if(U.tab==='ws'&&(e.target.id==='nodes'||e.target.id==='canvas')){U.ws={sel:null,link:null,req:G()?.nodes.length?null:U.ws.req};render()}});
+
+/* mock preview (no audio) */
 let pvT=null,pvRaf=0;
-function preview(id){
-  const t=T[id];cancelAnimationFrame(pvRaf);
-  if(pvT===id){pvT=null;$('#pv').innerHTML='<span class="mute small">Preview stopped.</span>';return}
+function preview(id){const t=T[id];cancelAnimationFrame(pvRaf);
+  if(pvT===id){pvT=null;$('#pv').innerHTML='<span>Preview stopped.</span>';return}
   pvT=id;const start=performance.now();
-  $('#pv').innerHTML=`<button data-preview="${id}">■</button><span><b>${esc(t.title)}</b> <span class="mute">${esc(t.artist)}</span></span><canvas id="pvc"></canvas><span class="mute small" id="pvTime"></span>`;
-  const cv=$('#pvc'),dpr=devicePixelRatio||1;cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr;const cx=cv.getContext('2d');
-  const curve=t.curve||Array.from({length:90},(_,i)=>t.energy*(0.55+0.45*Math.sin(Math.min(1,i/12)*Math.PI/2))*(i>78?(90-i)/12:1));
-  const dur=t.dur||300;
+  $('#pv').innerHTML=`<button data-act="preview" data-id="${id}" style="min-height:22px">■</button><span><b style="color:var(--ink)">${esc(t.title)}</b> ${esc(t.artist)}</span><canvas id="pvc"></canvas><span id="pvTime"></span>`;
+  const cv=$('#pvc'),dpr=devicePixelRatio||1;cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr;const cx=cv.getContext('2d');const curve=curveOf(t),dur=durOf(t);
   (function fr(){const el=((performance.now()-start)/1000*8)%dur;const w=cv.width,h=cv.height;cx.clearRect(0,0,w,h);
-    curve.forEach((v,i)=>{const x=i/curve.length*w;cx.fillStyle=(i/curve.length<el/dur)?'#9a9a9a':'#444';const bh=v/10*h;cx.fillRect(x,h-bh,w/curve.length-1,bh)});
-    $('#pvTime').textContent=`${Math.floor(el/60)}:${String(Math.floor(el%60)).padStart(2,'0')} (fast-forwarded, no audio)`;pvRaf=requestAnimationFrame(fr)})();
-}
+    curve.forEach((v,i)=>{const x=i/curve.length*w;cx.fillStyle=(i/curve.length<el/dur)?'#bbb':'#444';const bh=v/10*h;cx.fillRect(x,h-bh,w/curve.length-1,bh)});
+    $('#pvTime').textContent=`${fmt(el)} (fast, no audio)`;pvRaf=requestAnimationFrame(fr)})()}
 
-/* ---------- tabs ---------- */
-document.querySelectorAll('nav [role=tab]').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('nav [role=tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
-  $('#vLib').classList.toggle('on',b.dataset.v==='lib');$('#vWs').classList.toggle('on',b.dataset.v==='ws');$('#vPlay').classList.toggle('on',b.dataset.v==='play');rerender();
-});
-$('#resetAll').onclick=()=>{if($('#resetAll').dataset.c){localStorage.removeItem(KEY);S=seed();sel=null;selLink=null;req=null;pReset();delete $('#resetAll').dataset.c;$('#resetAll').textContent='Reset';rerender()}else{$('#resetAll').dataset.c=1;$('#resetAll').textContent='Click again to reset';setTimeout(()=>{delete $('#resetAll').dataset.c;$('#resetAll').textContent='Reset'},2500)}};
-rerender();
+/* playback tick */
+let pB=-1;
+setInterval(()=>{if(U.tab!=='play'||!P.playing)return;const c=pCur();if(!c)return;const t=T[c.t];P.pos=Math.min(durOf(t),P.pos+0.2*SPEED);
+  document.querySelectorAll('#zCb .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('#zCb .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);
+  const b=Math.floor(P.pos/durOf(t)*8);if(b!==pB&&P.pick){pB=b;const m=$('#mesh');if(m)m.innerHTML=meshStrip(t,T[P.pick.t]).map(v=>`<span style="background:${scol(v)}"></span>`).join('')}},200);
+
+render();
+}
 </script>
 </body></html>
