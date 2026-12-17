@@ -207,6 +207,17 @@ body{font-size:13px}
 .hset .seg button{min-height:20px;padding:0 6px;font-size:11px}
 .lk.lensb{transform:translate(-50%,-50%) scale(var(--s));transform-origin:center}
 .startb{width:100%;margin-bottom:8px}
+
+/* round 6 */
+.strip{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.6fr)!important}
+.gridn span{background:#3a3a3a}.gridn span:nth-child(even){background:#4a4a4a}.gridn span.old{opacity:.35}.gridn span.now{background:#bdbdbd}
+.nr{grid-template-columns:minmax(0,1fr) 34px 30px;grid-template-areas:"t sc pv" "f f f" "ex ex ex";gap:4px 10px;padding:7px 12px}
+.nr>div:first-child{grid-area:t;display:flex;align-items:baseline;gap:8px;min-width:0}.nr>div:first-child .t{flex:0 1 auto}.nr>div:first-child .a{flex:1 1 0}
+.nr .fc-row{grid-area:f;gap:10px}.nr .sc{grid-area:sc}.nr .pv{grid-area:pv}.nr .ex{grid-area:ex}
+.nr .fc{flex:1 1 0;width:auto;flex-direction:row;align-items:center;gap:6px}.nr .fc>span{width:44px;flex:none}.nr .fc i{flex:1}
+.wt{grid-template-columns:130px 1fr 30px 22px;gap:10px;min-height:26px}
+.fbox{padding:8px 12px 6px}
+.strip .c1 .act{gap:4px}.strip .c1 .act .stars button{font-size:14px;padding:0}
 </style></head>
 <body>
 <header>
@@ -573,14 +584,16 @@ function stripHTML(){
   const kf=t&&pk?camScore(t.cam,pk.cam):null;const bc=pickBC();
   return `<div class="strip">
   <div class="c c1"><div class="lb"><span>Played</span><span class="sp"></span>${P.route.length>1?`<span>${P.route.length-1} so far</span>`:''}</div><div class="tt">${pv?esc(pv.title):'<span class="mute">—</span>'}</div><div class="mt">${meta(pv)}</div>${pv?ebars(pv,0,34):'<div class="eb"></div>'}<div class="mrow"></div>
-    <div class="act">${pv?`<span class="small mute">Rate that mix</span>${starsHTML(r||0,`data-act="rate" data-on="x:${tk(pv.id,t.id)}"`)}`:''}</div></div>
+    <div class="act">${pv?`<span class="small mute">Rate mix</span>${starsHTML(r||0,`data-act="rate" data-on="x:${tk(pv.id,t.id)}"`)}`:''}</div></div>
   <div class="c c2"><div class="lb"><span>Now playing${t&&!P.free&&!c.n?' · off graph':''}</span>${t&&!P.free&&!c.n?'<button class="ghost small" data-act="addcur" style="min-height:16px;padding:0 4px;color:var(--sel)">+ Add to graph</button>':''}<span class="sp"></span>${t?`<span class="lgd" title="Phrase change">┃ phrase</span>`:''}<span class="tm">${t?`${fmt(P.pos)} / ${fmt(durOf(t))}`:''}</span></div><div class="tt">${t?esc(t.title):'<span class="mute">Nothing yet: choose a first track</span>'}</div><div class="mt">${meta(t)}</div>${t?ebars(t,1,34):'<div class="eb"></div>'}
-    <div class="mrow small mute" id="nphr">${t?nextPhraseTxt(t):''}</div><div class="act"></div></div>
+    <div class="mrow">${t?`<div class="mesh gridn" id="gnow" title="${S.harm.grid}-bar sections of ${esc(t.title)}">${gridNow(t)}</div>`:'<div class="mesh empty"></div>'}</div><div class="act small mute" id="nphr">${t?nextPhraseTxt(t):''}</div></div>
   <div class="c c3" ${bc?`style="--bc:${bc}"`:''}><div class="lb"><span>Next${isJump()?' · jump':''}</span><span class="sp"></span>${kf!=null?`<span class="kf" style="color:${scol(kf)}">${t.cam} → ${pk.cam}${pk.keyReal?'':'*'} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div><div class="tt">${pk?esc(pk.title):'<span class="mute">Choose a track</span>'}</div><div class="mt">${meta(pk)}</div>${pk?ebars(pk,0,34):'<div class="eb"></div>'}
-    <div class="mrow">${t&&pk?`<span class="mlab">Fit at next phrase</span><div class="mesh" id="mesh" title="How each ${S.harm.grid}-bar section of ${esc(pk.title)} sits over ${esc(t.title)} from its next phrase. Updates as the track plays.">${meshIn(t,pk)}</div>`:'<div class="mesh empty"></div>'}</div>
+    <div class="mrow">${t&&pk?`<div class="mesh" id="mesh" title="How each ${S.harm.grid}-bar section of ${esc(pk.title)} sits over ${esc(t.title)} from its next phrase. Updates as the track plays.">${meshIn(t,pk)}</div>`:'<div class="mesh empty"></div>'}</div>
     <div class="act"><button class="pri mixin ${bc?'br':''}" style="flex:1" ${pk?'data-act="mix"':'disabled'}>${pk?`${c?'Mix in':'Start with'} ${esc(pk.title)} →`:c?'Mix in':'Start'}</button></div></div>
   </div>
   <div class="hset"><span>Harmonic matching</span><span class="sp" style="flex:1"></span><span>Grid</span><span class="seg">${[4,8,16,32].map(n=>`<button data-act="grid" data-v="${n}" aria-pressed="${S.harm.grid===n}">${n}</button>`).join('')}</span><span>bars</span><span style="width:12px"></span><span>Key</span><span class="seg">${['normal','strict'].map(m=>`<button data-act="hmode" data-v="${m}" aria-pressed="${S.harm.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</span></div>`}
+function gridNow(t){const bars=barsOf(t);const n=Math.max(2,Math.min(64,Math.round(bars/S.harm.grid)));const at=P.pos/durOf(t)*n;
+  return Array.from({length:n},(_,i)=>`<span class="${i+1<=at?'old':i<=at?'now':''}"></span>`).join('')+`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`}
 function nextPhrase(t){const bar=P.pos*t.bpm/240;const ph=phrases(t);const nx=ph.find(b=>b>bar+.5);return nx==null?null:{bar:nx,sec:(nx-bar)*240/t.bpm}}
 function nextPhraseTxt(t){const n=nextPhrase(t);return n?`Next phrase in ${fmt(n.sec)} · bar ${n.bar+1}`:'No phrase change left in this track'}
 function playRight(){
@@ -726,7 +739,7 @@ function preview(id){const t=T[id];cancelAnimationFrame(pvRaf);
 let pB=-1;
 setInterval(()=>{if(!live()||!P.playing)return;const c=pCur();if(!c)return;const t=T[c.t];P.pos=Math.min(durOf(t),P.pos+0.2*SPEED);nowbar();
   document.querySelectorAll('#zCb .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('#zCb .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);
-  const np=$('#nphr');if(np)np.textContent=nextPhraseTxt(t);document.querySelectorAll('.nprog').forEach(x=>x.style.width=(P.pos/durOf(t)*100)+'%');
+  const gn=$('#gnow');if(gn)gn.innerHTML=gridNow(t);const np=$('#nphr');if(np)np.textContent=nextPhraseTxt(t);document.querySelectorAll('.nprog').forEach(x=>x.style.width=(P.pos/durOf(t)*100)+'%');
   const k=JSON.stringify(nextPhrase(t)?.bar);if(P.pick&&k!==U.lastPh){U.lastPh=k;const m=$('#mesh');if(m)m.innerHTML=meshIn(t,T[P.pick.t])}},200);
 
 document.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;const box=e.target.closest('#canvas');if(!box)return;e.preventDefault();const k='ws';U.zoom[k]=clampZ(U.zoom[k]*(e.deltaY<0?1.1:1/1.1));render()},{passive:false});
