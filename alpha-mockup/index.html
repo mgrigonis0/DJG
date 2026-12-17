@@ -244,12 +244,11 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const now=()=>new Date().toISOString();
 const fmtT=iso=>new Date(iso).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 /* Colour system. Neutral greys carry structure. Chroma is spent only where it means something, and kept moderate so nothing glares.
-   1) Quality (fit, scores, ratings): one ordered scale whose LIGHTNESS rises with quality (OKLCH L .50 → .80), hue only as a second cue,
-      so it still reads in greyscale and with red-green colour blindness.
+   1) Quality (fit, scores, ratings): red → yellow → green at even brightness, the convention people already read.
    2) Branches: categorical, all at the same lightness and chroma, so no branch shouts louder than another.
    3) Playing = the brightest neutral (white). Selection / your choice = one soft blue accent. Destructive = red, only on confirm. */
-const q=s=>{s=Math.max(0,Math.min(1,s));const L=.50+.30*s,C=.075+.03*Math.sin(Math.PI*s),H=s<.5?32+106*s:85+180*(s-.5);return `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${H.toFixed(0)})`};
-const rcol=r=>r==null?'#5c5c5c':q((r-1)/4);
+const q=s=>`hsl(${Math.round(120*Math.max(0,Math.min(1,s)))} 50% 47%)`;
+const rcol=r=>r==null?'#5c5c5c':['#d9534f','#e08a3c','#d6b43f','#8fbf4f','#4caf6a'][r-1];
 const scol=q;
 const ecol=e=>`hsl(0 0% ${28+e*5}%)`;
 let uid=Date.now()%100000;const nid=p=>p+(uid++).toString(36);
