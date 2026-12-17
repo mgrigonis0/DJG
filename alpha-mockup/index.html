@@ -239,11 +239,27 @@ tr.miss td{opacity:.5}
 .resume .row button{flex:1}
 .wt output{min-width:30px}
 .auto .nm{font-style:italic}
+
+/* compact mode: live play only, one narrow column */
+#compact{display:none}
+body.cmp #frame,body.cmp footer{display:none}
+body.cmp #compact{display:flex;flex-direction:column;width:440px;margin:0 auto;height:calc(100vh - 42px);border-left:1px solid var(--line);border-right:1px solid var(--line);background:var(--panel);overflow:hidden}
+body.cmp #nowbar{display:none}.cph button{white-space:nowrap;flex:none}.cph{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}.cph b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpn,.cpx{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
+.cpx{border-left:3px solid var(--bc,transparent)}
+.cpl{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--mute)}.cpl .sp{flex:1}
+.cpt{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpn .tl{font-size:22px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums}
+.cpm{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cpn .mesh,.cpx .mesh{height:14px;position:relative}
+.cpa{display:flex;gap:8px}.cpa .mixin{flex:1;min-height:40px;font-size:15px}
+.cpl2{flex:1;overflow:auto}
+#cmpB{display:none}#cmpB.on{display:inline-flex}
 </style></head>
 <body>
 <header>
   <b>DJ Graph</b><span class="mute small">alpha mockup</span>
-  <span class="sp"></span><button id="nowbar" data-act="gonow"></button><span class="sp"></span>
+  <span class="sp"></span><button id="nowbar" data-act="gonow"></button><button id="cmpB" class="pri" data-act="compact">Compact</button><span class="sp"></span>
   <span class="mute small">Mock data</span><button class="ghost small" id="resetB" data-act="reset" data-arm="reset" title="Reset all mock data">Reset</button>
 </header>
 <div id="frame" class="lay-B">
@@ -251,6 +267,7 @@ tr.miss td{opacity:.5}
   <div class="zone" id="zC"><div class="zh" id="zCh"></div><div class="zb" id="zCb"></div></div>
   <div class="zone" id="zR"><div class="zh" id="zRh"></div><div class="zb" id="zRb"></div></div>
 </div>
+<div id="compact"></div>
 <footer id="pv"><span>Preview: nothing playing. ▶ on any track previews it (no audio in the mockup).</span></footer>
 <div class="toast" id="toast"></div>
 <script>
@@ -690,9 +707,22 @@ function savLive(){if(RES)return;try{if(live()&&P.route.length)localStorage.setI
 function autosave(p){if(!p.route.length)return;const src=p.free?p.fg:S.graphs.find(g=>g.id===p.gid);const ids=p.route.map(()=>nid('a'));
   S.auto={id:'AUTO',name:'Last set',at:now(),from:p.free?'free play':(src?.name||'a graph'),nodes:p.route.map((r,i)=>({id:ids[i],track:r.t})),links:ids.slice(1).map((id,i)=>[ids[i],id])};save()}
 function endSet(){if(live())autosave(P)}
+/* ---------- compact mode: the same live pieces, stacked in one narrow column ---------- */
+function compactHTML(){const c=pCur(),t=c?T[c.t]:null,pk=P.pick?T[P.pick.t]:null;const ea=U.armed==='endset';const bc=pickBC();
+  const meta=x=>`${esc(x.artist)} · ${x.cam}${x.keyReal?'':'*'} · ${x.bpm} BPM · E ${x.energy.toFixed(1)}`;const kf=t&&pk?camScore(t.cam,pk.cam):null;
+  return `<div class="cph"><span class="livedot"></span><span class="lvl">${P.playing?'LIVE':'PAUSED'}</span><b>${P.free?'Free play':esc(PG()?.name||'')}</b><span class="sp" style="flex:1"></span><button data-act="pause">${P.playing?'Pause':'Play'}</button><button class="${ea?'armd':'ghost'}" data-act="stop" data-arm="endset">${ea?'End set?':'End set'}</button><button class="ghost" data-act="compact">Expand</button></div>
+  <div class="cpn"><div class="cpl"><span>Now playing${P.route.length>1?` · ${P.route.length-1} played`:''}</span><span class="sp"></span><span class="tl">${t?'-'+fmt(Math.max(0,durOf(t)-P.pos)):''}</span></div>
+    <div class="cpt">${t?esc(t.title):'<span class="mute">Choose a first track below</span>'}</div>${t?`<div class="cpm">${meta(t)}</div>${ebars(t,1,30)}<div class="mesh gridn" id="gnow">${gridNow(t)}</div><div class="small mute" id="nphr">${nextPhraseTxt(t)}</div>`:''}</div>
+  <div class="cpx" ${bc?`style="--bc:${bc}"`:''}><div class="cpl"><span>Next${isJump()?' · jump':''}</span><span class="sp"></span>${kf!=null?`<span style="color:${scol(kf)}">${t.cam} → ${pk.cam}${pk.keyReal?'':'*'} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
+    <div class="cpt" style="font-size:16px">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="cpm">${meta(pk)}</div>`:''}${t&&pk?`<div class="mesh" id="mesh">${meshIn(t,pk)}</div>`:''}
+    <div class="cpa">${P.hist.length?'<button class="undo" data-act="undo">↶ Undo</button>':''}<button class="pri mixin ${bc?'br':''}" ${pk?'data-act="mix"':'disabled'}>${pk?`${c?'Mix in':'Start with'} →`:c?'Mix in':'Start'}</button>${P.free&&P.route.length?'<button class="ghost" data-act="savefree">Save as graph</button>':''}</div></div>
+  <div class="cpl2">${playRight()[1]}</div>`}
 /* ---------- one layout: browser tree ---------- */
 const L=()=>U.layout;
 function render(){
+  if(U.compact&&!live())U.compact=false;document.body.classList.toggle('cmp',!!U.compact);$('#cmpB').classList.toggle('on',live()&&!U.compact);
+  if(U.compact){$('#zCb').innerHTML='';$('#zRb').innerHTML='';const cp=$('#compact');const l2=cp.querySelector('.cpl2');const st=l2?l2.scrollTop:0;cp.innerHTML=compactHTML();cp.querySelector('.cpl2').scrollTop=st;nowbar();savLive();return}
+  $('#compact').innerHTML='';
   $('#frame').className='lay-B';
   const zl=$('#zLb');const lst=zl.scrollTop;
   $('#zLh').innerHTML='Browser';
@@ -785,6 +815,7 @@ document.addEventListener('click',e=>{
       else if(P.free&&pk.n){const c=pCur();if(c?.n&&!linked(gg,c.n,pk.n)&&linkOK(gg,c.n,pk.n)===true)gg.links.push([c.n,pk.n])}
       P.route.push(pk);P.pick=null;P.pos=0;U.ws.sel=null;U.center={k:'ws',smooth:true};break}
     case 'pause':P.playing=!P.playing;break;
+    case 'compact':U.compact=!U.compact;if(!U.compact){S.cur=P.free?'FREE':P.gid;U.tab='ws';U.center={k:'ws',smooth:false}}U.ws={sel:null,link:null,req:null};break;
     case 'restart':endSet();pReset();if(P.free)P.fg=newFree();break;
     case 'preview':e.stopPropagation();preview(d.id);return;
     default:return;
@@ -825,7 +856,7 @@ function preview(id){const t=T[id];cancelAnimationFrame(pvRaf);
 /* playback tick */
 let pB=-1;
 let lvT=0;setInterval(()=>{if(!live()||!P.playing)return;const c=pCur();if(!c)return;const t=T[c.t];P.pos=Math.min(durOf(t),P.pos+0.2*SPEED);nowbar();if(++lvT%5===0)savLive();
-  document.querySelectorAll('#zCb .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('#zCb .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);
+  document.querySelectorAll('#zCb .ph,#compact .ph').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('#zCb .tm').forEach(x=>x.textContent=`${fmt(P.pos)} / ${fmt(durOf(t))}`);document.querySelectorAll('#compact .tl').forEach(x=>x.textContent='-'+fmt(Math.max(0,durOf(t)-P.pos)));
   const gn=$('#gnow');if(gn)gn.innerHTML=gridNow(t);const np=$('#nphr');if(np)np.textContent=nextPhraseTxt(t);document.querySelectorAll('.nprog').forEach(x=>x.style.width=(P.pos/durOf(t)*100)+'%');
   const k=curDiv(t)+':'+S.harm.grid;if(P.pick&&k!==U.lastPh){U.lastPh=k;const m=$('#mesh');if(m)m.innerHTML=meshIn(t,T[P.pick.t])}},200);
 
