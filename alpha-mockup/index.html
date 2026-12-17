@@ -163,9 +163,9 @@ footer canvas{flex:1;height:30px;max-width:620px}
       <h2>How to</h2>
       <div class="small mute stack">
         <div>Click a <b>+</b> on a track's edge, then click a target: a track in the graph links to it, a suggested track is added.</div>
-        <div>Right + then a linked next track: a track in between.</div>
+        <div>Adding a track only links it to the track whose + you clicked. Nothing else is joined.</div>
         <div>Right + on several tracks: a merging track.</div>
-        <div>Click a line to rate or note that A→B transition.</div>
+        <div>Click a line to rate or note that A→B transition, or to insert a track between.</div>
       </div>
     </div></div>
     <div class="col" id="wsCanvasWrap"><div id="pend"><span id="pendTxt"></span><button id="pendX">Cancel (Esc)</button></div><div id="wsCanvas"><div id="nodes" style="position:relative"></div></div></div>
@@ -324,8 +324,8 @@ function layout(g){
 /* which tracks in the graph can be clicked as the target of the open + */
 function targetOK(g,id){
   if(!req)return false;
-  if(req.type==='out'){if(req.xs.includes(id))return false;if(req.xs.length===1&&linked(g,req.xs[0],id))return true;return req.xs.every(x=>linkOK(g,x,id)===true)}
-  if(req.type==='in'){if(id===req.y)return false;return linked(g,id,req.y)||linkOK(g,id,req.y)===true}
+  if(req.type==='out'){if(req.xs.includes(id)||req.xs.every(x=>linked(g,x,id)))return false;return req.xs.every(x=>linked(g,x,id)||linkOK(g,x,id)===true)}
+  if(req.type==='in'){if(id===req.y||linked(g,id,req.y))return false;return linkOK(g,id,req.y)===true}
   return false;
 }
 function renderWs(){
@@ -369,9 +369,7 @@ $('#nodes').addEventListener('click',e=>{
   if(!n){if(e.target.closest('svg')||e.target.id==='nodes')cancel();return}
   const id=n.dataset.n;
   if(req&&(req.type==='out'||req.type==='in')){
-    if(!targetOK(g,id)){if(req.type==='out'?req.xs.includes(id):id===req.y)return;const bad=req.type==='out'?req.xs.map(x=>linkOK(g,x,id)).find(r=>r!==true):linkOK(g,id,req.y);if(bad&&bad!==true)toast(`Can't link: "${bad.title}" would be played twice on one route.`);return}
-    if(req.type==='out'&&req.xs.length===1&&linked(g,req.xs[0],id)){req={type:'between',x:req.xs[0],y:id};renderWs();return}
-    if(req.type==='in'&&linked(g,id,req.y)){req={type:'between',x:id,y:req.y};renderWs();return}
+    if(!targetOK(g,id)){if(req.type==='out'?req.xs.includes(id):id===req.y)return;if(req.type==='out'?req.xs.every(x=>linked(g,x,id)):linked(g,id,req.y)){toast('Already linked.');return}const bad=req.type==='out'?req.xs.map(x=>linkOK(g,x,id)).find(r=>r!==true):linkOK(g,id,req.y);if(bad&&bad!==true)toast(`Can't link: "${bad.title}" would be played twice on one route.`);return}
     const pairs=req.type==='out'?req.xs.map(x=>[x,id]):[[id,req.y]];
     pairs.forEach(([x,y])=>addLink(g,x,y));
     toast('Linked '+pairs.map(([x,y])=>T[nodeById(g,x).track].title+' → '+T[nodeById(g,y).track].title).join(', '));
@@ -455,7 +453,7 @@ function renderInsp(){
     h=`<div class="lbl small mute">Transition</div><h3>${esc(A.title)} → ${esc(B.title)}</h3><div class="small mute">${esc(A.artist)} → ${esc(B.artist)} · ${A.cam}→${B.cam} · ${A.bpm}→${B.bpm} BPM · E ${A.energy.toFixed(1)}→${B.energy.toFixed(1)}</div>
       <h2>Your rating of A→B</h2>${starsHTML(tr?.rating||0,`data-trr="1"`)}<div class="small mute">Applies to this pair everywhere, not just this graph. B→A is separate.${others.length?' Also used in: '+others.join(', ')+'.':''}</div>
       ${layerPanel(on)}
-      <h2>In this graph</h2><button data-unlink="1">Remove link</button>`;
+      <h2>In this graph</h2><div class="act"><button class="pri" data-between="1">Insert a track between</button><button data-unlink="1">Remove link</button></div>`;
   } else if(req){
     h=suggestHTML(g);
   } else if(sel){
@@ -466,7 +464,7 @@ function renderInsp(){
       <div class="small mute" style="margin:10px 0">Use the + on either side of the track to connect. Tags and notes for the track are in the Library tab.</div>
       <button data-rmnode="1">Remove from graph</button>`;
   } else {
-    h=`<div class="mute">Click the <b>+</b> on a track's right edge for what comes after, or its left edge for what comes before. Then click a track in the graph, or add a suggested one.</div><div class="mute" style="margin-top:8px">Click a line to rate or note that A→B transition.</div>`;
+    h=`<div class="mute">Click the <b>+</b> on a track's right edge for what comes after, or its left edge for what comes before. Then click a track in the graph, or add a suggested one.</div><div class="mute" style="margin-top:8px">Click a line to rate or note that A→B transition, or to insert a track between.</div>`;
   }
   el.innerHTML=h;
   el.querySelectorAll('[data-w]').forEach(r=>r.oninput=()=>{const f=S.filters.find(f=>f.id===r.dataset.w);f.w=+r.value;r.nextElementSibling.value=r.value;save();clearTimeout(renderInsp.t);renderInsp.t=setTimeout(()=>{const sc=el.scrollTop;renderInsp();el.scrollTop=sc;el.querySelector(`[data-w="${f.id}"]`)?.focus()},60)});
@@ -479,6 +477,7 @@ $('#insp').addEventListener('click',e=>{
   if(d.rmf){S.filters=S.filters.filter(f=>f.id!==d.rmf);save();renderInsp()}
   else if(d.place)place(g,req,d.place);
   else if(d.trr){const[a,b2]=selLink;const A=nodeById(g,a).track,B=nodeById(g,b2).track;const r=+d.r;setTransRating(A,B,transOf(A,B)?.rating===r?null:r);renderWs()}
+  else if(d.between){req={type:'between',x:selLink[0],y:selLink[1]};selLink=null;renderWs()}
   else if(d.unlink){g.links=g.links.filter(l=>!(l[0]===selLink[0]&&l[1]===selLink[1]));selLink=null;save();renderWs()}
   else if(d.rmnode){const id=sel;g.nodes=g.nodes.filter(n=>n.id!==id);g.links=g.links.filter(l=>l[0]!==id&&l[1]!==id);sel=null;save();renderWs()}
 });
