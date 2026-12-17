@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DJ Graph</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <b>DJ Graph</b><span class="mute small">alpha</span>
+  <span class="sp"></span><button id="nowbar" data-act="gonow"></button><button id="cmpB" class="pri" data-act="compact">Compact</button><span class="sp"></span>
+  <span class="mute small" id="anaSt"></span><button class="ghost small" data-act="rescan" title="Look for new, moved or removed files in your folders">Rescan</button>
+</header>
+<div id="frame" class="lay-B">
+  <div class="zone" id="zL"><div class="zh" id="zLh"></div><div class="zb" id="zLb"></div></div>
+  <div class="zone" id="zC"><div class="zh" id="zCh"></div><div class="zb" id="zCb"></div></div>
+  <div class="zone" id="zR"><div class="zh" id="zRh"></div><div class="zb" id="zRb"></div></div>
+</div>
+<div id="compact"></div>
+<footer id="pv"><span>Preview: nothing playing. ▶ on any track previews it.</span></footer>
+<div class="toast" id="toast"></div>
+<script src="vendor/score.js"></script>
+<script src="vendor/score2.js"></script>
+<script src="js/scoring.js"></script>
+<script src="js/graph.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body></html>

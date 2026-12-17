@@ -1,0 +1,60 @@
+# DJ Graph alpha app: tests on every change to the app, and the macOS (Apple Silicon) build.
+# The macOS build uses GitHub's macOS runners, which count 10x against a private repo's free Actions minutes, so it
+# runs only when the app, pipeline or this file change on a claude/* branch or main, or when started by hand
+# (Actions tab > "DJ Graph app" > Run workflow). The .dmg is attached to the run as an artifact.
+name: DJ Graph app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/**', 'pipeline/**', '.github/workflows/app.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pip install pytest tinytag
+      - name: Storage, scan and analysis tests
+        working-directory: app/backend
+        run: python -m pytest -q tests
+      - name: Scoring and graph tests
+        working-directory: app
+        run: node --test ui/test/*.test.js
+
+  macos:
+    needs: test
+    runs-on: macos-14          # Apple Silicon
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Python dependencies
+        run: pip install -r requirements.txt pyinstaller tinytag
+      - name: Bundle the background process
+        run: pyinstaller --noconfirm --log-level WARN --distpath app/backend/dist --workpath build/pyi app/backend/djg-backend.spec
+      - name: Check the bundled background process starts
+        run: |
+          app/backend/dist/djg-backend/djg-backend --data "$RUNNER_TEMP/djg" --port 0 --token ci > "$RUNNER_TEMP/out.txt" &
+          for i in $(seq 1 60); do grep -q port "$RUNNER_TEMP/out.txt" && break; sleep 1; done
+          cat "$RUNNER_TEMP/out.txt"; grep -q port "$RUNNER_TEMP/out.txt"
+          kill %1
+      - name: Build the app
+        working-directory: app
+        run: |
+          npm ci
+          npx tauri build --bundles app,dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DJ-Graph-alpha-macOS
+          path: app/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error

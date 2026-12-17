@@ -1,0 +1,35 @@
+/* Client for the local backend (app/backend/djg_backend/server.py). Inside the desktop app the shell tells us the
+   backend's port and token; in development the backend serves this page itself and the token is in the URL (?t=). */
+(function(root){
+  let base=null,token=null;
+  async function init(){
+    if(base)return;
+    const tauri=root.__TAURI__;
+    if(tauri&&tauri.core){
+      for(let i=0;i<200;i++){const info=await tauri.core.invoke('backend_info');if(info&&info.port){base=`http://127.0.0.1:${info.port}`;token=info.token;return}
+        await new Promise(r=>setTimeout(r,100))}
+      throw new Error('the background process did not start');
+    }
+    base=location.origin;token=new URLSearchParams(location.search).get('t')||'';
+  }
+  async function get(path){await init();const r=await fetch(base+path,{headers:{'X-DJG-Token':token}});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||r.statusText);return r.json()}
+  const API={
+    state:()=>get('/api/state'),
+    status:()=>get('/api/status'),
+    detail:id=>get('/api/detail?track='+encodeURIComponent(id)),
+    audioURL:id=>`${base}/audio/${encodeURIComponent(id)}?t=${encodeURIComponent(token)}`,
+    /* one change; returns its result, or undefined after showing the error */
+    async call(method,params){
+      try{await init();const r=await fetch(`${base}/api/${method}`,{method:'POST',headers:{'Content-Type':'application/json','X-DJG-Token':token},body:JSON.stringify(params||{})});
+        const j=await r.json();if(!j.ok)throw new Error(j.error);return j.result===undefined?null:j.result}
+      catch(e){console.error(method,e);const t=document.querySelector('#toast');if(t){t.textContent='Not saved: '+e.message;t.style.display='block';setTimeout(()=>t.style.display='none',4000)}return undefined}
+    },
+  };
+  /* native pickers in the desktop app; a typed path in development */
+  async function dialog(opts){const tauri=root.__TAURI__;
+    if(tauri&&tauri.core){const r=tauri.dialog?await tauri.dialog.open(opts):await tauri.core.invoke('plugin:dialog|open',{options:opts});return Array.isArray(r)?r[0]:r}
+    return prompt(opts.directory?'Path of your music folder':'Path of the audio file')}
+  root.API=API;
+  root.pickFolder=()=>dialog({directory:true,multiple:false,title:'Add a music folder'});
+  root.pickFile=()=>dialog({directory:false,multiple:false,title:'Find the missing file',filters:[{name:'Audio',extensions:['mp3','wav','aif','aiff','flac','ogg']}]});
+})(window);
