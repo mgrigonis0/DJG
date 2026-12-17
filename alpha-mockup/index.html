@@ -305,22 +305,45 @@ function linkOK(g,x,y){if(x===y)return T[nodeById(g,x).track];const A=tracksOf(g
 function addLink(g,x,y){if(linked(g,x,y))return true;const ok=linkOK(g,x,y);if(ok!==true){toast(`Refused: "${ok.title}" would be played twice on one route.`);return false}g.links.push([x,y]);return true}
 const cancel=()=>{req=null;sel=null;selLink=null;renderWs()};
 
+/* Layered layout: long links get their own lane (virtual points in each column they cross),
+   columns are re-ordered to cut crossings, and rows are aligned so straight runs stay straight. */
+const NW=184,NH=62,CW=250;
 function layout(g){
-  const depth={};const order=[];const indeg={};g.nodes.forEach(n=>indeg[n.id]=preds(g,n.id).length);
+  const depth={};const indeg={};g.nodes.forEach(n=>indeg[n.id]=preds(g,n.id).length);
   const q=g.nodes.filter(n=>!indeg[n.id]).map(n=>n.id);q.forEach(i=>depth[i]=0);
-  while(q.length){const x=q.shift();order.push(x);for(const y of succs(g,x)){depth[y]=Math.max(depth[y]??0,depth[x]+1);if(--indeg[y]===0)q.push(y)}}
-  const cols={};order.forEach(i=>(cols[depth[i]]=cols[depth[i]]||[]).push(i));
-  const row={};const pos={};
-  Object.keys(cols).sort((a,b)=>a-b).forEach(c=>{
-    const ids=cols[c];let ri=0;
-    const want=i=>{const p=preds(g,i);return p.length?p.reduce((s,x)=>s+row[x],0)/p.length:ri++};
-    const w=Object.fromEntries(ids.map(i=>[i,want(i)]));
-    ids.sort((a,b)=>w[a]-w[b]);
-    const used=new Set();ids.forEach(i=>{let r=Math.round(w[i]);while(used.has(r))r++;used.add(r);row[i]=r});
-  });
-  g.nodes.forEach(n=>pos[n.id]={x:40+(depth[n.id]||0)*240,y:40+(row[n.id]||0)*92});
-  return pos;
+  while(q.length){const x=q.shift();for(const y of succs(g,x)){depth[y]=Math.max(depth[y]??0,depth[x]+1);if(--indeg[y]===0)q.push(y)}}
+  const L=Math.max(0,...Object.values(depth));const layers=Array.from({length:L+1},()=>[]);
+  const up={},dn={},kind={};const add=(id,k,l)=>{kind[id]=k;up[id]=[];dn[id]=[];layers[l].push(id)};
+  g.nodes.forEach(n=>add(n.id,'n',depth[n.id]));
+  const chains={};
+  g.links.forEach(([a,b])=>{let prev=a;const ch=[];for(let l=depth[a]+1;l<depth[b];l++){const v='v:'+a+'|'+b+'|'+l;add(v,'v',l);up[v].push(prev);dn[prev].push(v);ch.push(v);prev=v}up[b].push(prev);dn[prev].push(b);chains[a+'|'+b]=ch});
+  // order: a few barycenter sweeps down and up
+  const idx={};const reidx=l=>layers[l].forEach((v,i)=>idx[v]=i);layers.forEach((_,l)=>reidx(l));
+  const bary=(v,nb)=>nb[v].length?nb[v].reduce((s,x)=>s+idx[x],0)/nb[v].length:idx[v];
+  for(let it=0;it<6;it++){
+    for(let l=1;l<=L;l++){const b=Object.fromEntries(layers[l].map(v=>[v,bary(v,up)]));layers[l].sort((x,y)=>b[x]-b[y]||idx[x]-idx[y]);reidx(l)}
+    for(let l=L-1;l>=0;l--){const b=Object.fromEntries(layers[l].map(v=>[v,bary(v,dn)]));layers[l].sort((x,y)=>b[x]-b[y]||idx[x]-idx[y]);reidx(l)}
+  }
+  // rows: pull each item toward its neighbours, keep order and spacing
+  const half=v=>kind[v]==='n'?NH/2:0;const sep=(a,b)=>half(a)+half(b)+(kind[a]==='n'&&kind[b]==='n'?28:kind[a]==='n'||kind[b]==='n'?22:16);
+  const y={};layers.forEach(ly=>{let c=0;ly.forEach((v,i)=>{if(i)c+=sep(ly[i-1],v);y[v]=c})});
+  const place=(ly,want)=>{const n=ly.length;if(!n)return;const f=[],b=[];
+    for(let i=0;i<n;i++)f[i]=i?Math.max(want[i],f[i-1]+sep(ly[i-1],ly[i])):want[i];
+    for(let i=n-1;i>=0;i--)b[i]=i<n-1?Math.min(want[i],b[i+1]-sep(ly[i],ly[i+1])):want[i];
+    let p=null;for(let i=0;i<n;i++){let v=(f[i]+b[i])/2;if(i)v=Math.max(v,p+sep(ly[i-1],ly[i]));y[ly[i]]=p=v}};
+  const mean=(v,nbs)=>{const xs=nbs.flatMap(nb=>nb[v]);return xs.length?xs.reduce((s,x)=>s+y[x],0)/xs.length:y[v]};
+  for(let it=0;it<8;it++){
+    for(let l=1;l<=L;l++)place(layers[l],layers[l].map(v=>mean(v,[up])));
+    for(let l=L-1;l>=0;l--)place(layers[l],layers[l].map(v=>mean(v,[dn])));
+  }
+  for(let l=0;l<=L;l++)place(layers[l],layers[l].map(v=>mean(v,[up,dn])));
+  const top=Math.min(...Object.keys(y).map(v=>y[v]-half(v)));
+  const X=l=>40+l*CW,Y=v=>y[v]-top+40;
+  const pos={};g.nodes.forEach(n=>pos[n.id]={x:X(depth[n.id]),y:Y(n.id)-NH/2});
+  const routes={};g.links.forEach(([a,b])=>{const pts=[[X(depth[a])+NW+11,Y(a)]];chains[a+'|'+b].forEach((v,k)=>{const xl=X(depth[a]+1+k);pts.push([xl-11,Y(v)],[xl+NW+11,Y(v)])});pts.push([X(depth[b])-11,Y(b)]);routes[a+'|'+b]=pts});
+  return {pos,routes};
 }
+function routePath(pts){let d=`M${pts[0][0]},${pts[0][1]}`;for(let i=1;i<pts.length;i++){const[x0,y0]=pts[i-1],[x1,y1]=pts[i];if(i%2){const mx=(x0+x1)/2;d+=` C${mx},${y0} ${mx},${y1} ${i===pts.length-1?x1-4:x1},${y1}`}else d+=` L${x1},${y1}`}return d}
 /* which tracks in the graph can be clicked as the target of the open + */
 function targetOK(g,id){
   if(!req)return false;
@@ -334,13 +357,13 @@ function renderWs(){
   const box=$('#nodes');$('#pend').style.display='none';
   if(!g){box.innerHTML='<div class="emptyhint">No graph open. Make a new one on the left.</div>';box.style.width=box.style.height='100%';renderInsp();return}
   if(!g.nodes.length){box.innerHTML='<div class="emptyhint">Empty graph. Pick a first track on the right.</div>';box.style.width=box.style.height='100%';req={type:'start'};renderInsp();return}
-  const pos=layout(g);
-  const W_=Math.max(...Object.values(pos).map(p=>p.x))+280,H_=Math.max(...Object.values(pos).map(p=>p.y))+140;
+  const {pos,routes}=layout(g);
+  const W_=Math.max(...Object.values(pos).map(p=>p.x))+300,H_=Math.max(...Object.values(pos).map(p=>p.y))+140;
   box.style.width=W_+'px';box.style.height=H_+'px';
   let svg=`<svg class="links" width="${W_}" height="${H_}">`;
-  g.links.forEach(([a,b])=>{const p=pos[a],q=pos[b];const x1=p.x+184+11,y1=p.y+31,x2=q.x-11,y2=q.y+31,mx=(x1+x2)/2;
+  g.links.forEach(([a,b])=>{const pts=routes[a+'|'+b];const[x1,y1]=pts[0],[x2,y2]=pts[1],mx=(x1+x2)/2;
     const A=nodeById(g,a).track,B=nodeById(g,b).track;const r=transOf(A,B)?.rating??null;const hasN=notesOn('x:'+tk(A,B)).length;
-    const on=selLink&&selLink[0]===a&&selLink[1]===b;const d=`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2-4},${y2}`;
+    const on=selLink&&selLink[0]===a&&selLink[1]===b;const d=routePath(pts);
     svg+=`<path class="ln ${on?'on':''}" d="${d}" stroke="${rcol(r)}" marker-end="url(#ah)"/><path class="hit" data-l="${a}|${b}" d="${d}"/>`;
     if(r||hasN)svg+=`<text x="${mx}" y="${(y1+y2)/2-6}" fill="${rcol(r)}" font-size="11" text-anchor="middle">${r?'★'+r:''}${hasN?' 📝':''}</text>`});
   svg+=`<defs><marker id="ah" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="#8a7f9c"/></marker></defs></svg>`;
@@ -350,8 +373,8 @@ function renderWs(){
     const cls=['node',sel===n.id?'on':'',src.has(n.id)?'src':'',pending&&!src.has(n.id)?(targetOK(g,n.id)?'tgt':'dim'):''].join(' ');
     const outOn=req?.type==='out'&&req.xs.includes(n.id),inOn=req?.type==='in'&&req.y===n.id;
     return `<div class="${cls}" data-n="${n.id}" style="left:${p.x}px;top:${p.y}px" title="${esc(t.artist+' – '+t.title)}"><span class="stripe" style="background:${ecol(t.energy)}"></span><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span>${r?`<span style="color:#f5c35b">★${r}</span>`:''}</div></div>
-      <button class="hd ${inOn?'on':''}" data-hin="${n.id}" style="left:${p.x-11}px;top:${p.y+20}px" aria-label="Connect a track before ${esc(t.title)}" title="Connect a track before">+</button>
-      <button class="hd ${outOn?'on':''}" data-hout="${n.id}" style="left:${p.x+184-11}px;top:${p.y+20}px" aria-label="Connect a track after ${esc(t.title)}" title="Connect a track after">+</button>`}).join('');
+      <button class="hd ${inOn?'on':''}" data-hin="${n.id}" style="left:${p.x-11}px;top:${p.y+NH/2-11}px" aria-label="Connect a track before ${esc(t.title)}" title="Connect a track before">+</button>
+      <button class="hd ${outOn?'on':''}" data-hout="${n.id}" style="left:${p.x+NW-11}px;top:${p.y+NH/2-11}px" aria-label="Connect a track after ${esc(t.title)}" title="Connect a track after">+</button>`}).join('');
   if(pending){$('#pend').style.display='flex';$('#pendTxt').innerHTML=req.type==='out'?`Connecting from <b>${req.xs.map(i=>esc(T[nodeById(g,i).track].title)).join(' + ')}</b>. Click a highlighted track (or its +) to link to it, or add a suggested one. Click another track's right + to merge more branches.`:`Connecting into <b>${esc(T[nodeById(g,req.y).track].title)}</b>. Click a highlighted track (or its +) to link from it, or add a suggested one.`}
   renderInsp();
 }
