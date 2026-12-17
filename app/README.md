@@ -7,8 +7,12 @@ background. Design and data decisions are in [`docs/spec/app-design.md`](../docs
 
 ## Installing the alpha
 
-1. Download the `.dmg` from the latest run of the **DJ Graph app** workflow (repo > Actions > DJ Graph app > the run >
-   Artifacts > `DJ-Graph-alpha-macOS`). It is a zip with the `.dmg` inside. Apple Silicon Macs only for now.
+1. Get the `.dmg`, either:
+   - from the latest run of the **DJ Graph app** workflow (repo > Actions > DJ Graph app > the run > Artifacts >
+     `DJ-Graph-alpha-macOS`; a zip with the `.dmg` inside; Apple Silicon only), once GitHub Actions can run on the
+     account, or
+   - by building it on your Mac: `bash app/build-mac.sh` from the repo folder (needs Python 3.13, Node and Rust; the
+     script says how to install them with Homebrew). The finished `.dmg` opens in Finder.
 2. Open the `.dmg` and drag **DJ Graph** to Applications.
 3. The app isn't signed with an Apple developer certificate, so macOS blocks the first start:
    - macOS 14 and earlier: right-click (or Control-click) DJ Graph in Applications > **Open** > **Open**.
