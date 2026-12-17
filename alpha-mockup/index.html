@@ -352,7 +352,7 @@ function renderWs(){
     return `<div class="${cls}" data-n="${n.id}" style="left:${p.x}px;top:${p.y}px" title="${esc(t.artist+' – '+t.title)}"><span class="stripe" style="background:${ecol(t.energy)}"></span><div class="t">${esc(t.title)}</div><div class="a">${esc(t.artist)}</div><div class="m"><span>${t.cam}${t.keyReal?'':'*'}</span><span>${t.bpm}</span><span>E ${t.energy.toFixed(1)}</span>${r?`<span style="color:#f5c35b">★${r}</span>`:''}</div></div>
       <button class="hd ${inOn?'on':''}" data-hin="${n.id}" style="left:${p.x-11}px;top:${p.y+20}px" aria-label="Connect a track before ${esc(t.title)}" title="Connect a track before">+</button>
       <button class="hd ${outOn?'on':''}" data-hout="${n.id}" style="left:${p.x+184-11}px;top:${p.y+20}px" aria-label="Connect a track after ${esc(t.title)}" title="Connect a track after">+</button>`}).join('');
-  if(pending){$('#pend').style.display='flex';$('#pendTxt').innerHTML=req.type==='out'?`Connecting from <b>${req.xs.map(i=>esc(T[nodeById(g,i).track].title)).join(' + ')}</b>. Click a track to link to it, or add a suggested one. Click another track's right + to merge more branches.`:`Connecting into <b>${esc(T[nodeById(g,req.y).track].title)}</b>. Click a track to link from it, or add a suggested one.`}
+  if(pending){$('#pend').style.display='flex';$('#pendTxt').innerHTML=req.type==='out'?`Connecting from <b>${req.xs.map(i=>esc(T[nodeById(g,i).track].title)).join(' + ')}</b>. Click a highlighted track (or its +) to link to it, or add a suggested one. Click another track's right + to merge more branches.`:`Connecting into <b>${esc(T[nodeById(g,req.y).track].title)}</b>. Click a highlighted track (or its +) to link from it, or add a suggested one.`}
   renderInsp();
 }
 $('#pendX').onclick=cancel;
@@ -360,6 +360,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#vWs').classList
 $('#nodes').addEventListener('click',e=>{
   const g=G();
   const ho=e.target.closest('[data-hout]'),hi=e.target.closest('[data-hin]');
+  /* + to +: with a + open, clicking the facing + on a valid track links them */
+  if(hi&&req?.type==='out'&&targetOK(g,hi.dataset.hin)){linkTo(g,hi.dataset.hin);return}
+  if(ho&&req?.type==='in'&&targetOK(g,ho.dataset.hout)){linkTo(g,ho.dataset.hout);return}
   if(ho){const id=ho.dataset.hout;sel=null;selLink=null;
     if(req?.type==='out'){req.xs=req.xs.includes(id)?req.xs.filter(x=>x!==id):[...req.xs,id];if(!req.xs.length)req=null}
     else req={type:'out',xs:[id]};renderWs();return}
@@ -370,12 +373,15 @@ $('#nodes').addEventListener('click',e=>{
   const id=n.dataset.n;
   if(req&&(req.type==='out'||req.type==='in')){
     if(!targetOK(g,id)){if(req.type==='out'?req.xs.includes(id):id===req.y)return;if(req.type==='out'?req.xs.every(x=>linked(g,x,id)):linked(g,id,req.y)){toast('Already linked.');return}const bad=req.type==='out'?req.xs.map(x=>linkOK(g,x,id)).find(r=>r!==true):linkOK(g,id,req.y);if(bad&&bad!==true)toast(`Can't link: "${bad.title}" would be played twice on one route.`);return}
+    linkTo(g,id);return}
+  req=null;selLink=null;sel=sel===id?null:id;renderWs();
+});
+function linkTo(g,id){
     const pairs=req.type==='out'?req.xs.map(x=>[x,id]):[[id,req.y]];
     pairs.forEach(([x,y])=>addLink(g,x,y));
     toast('Linked '+pairs.map(([x,y])=>T[nodeById(g,x).track].title+' → '+T[nodeById(g,y).track].title).join(', '));
-    req=null;sel=id;save();renderWs();return}
-  req=null;selLink=null;sel=sel===id?null:id;renderWs();
-});
+    req=null;sel=id;save();renderWs();
+}
 $('#gList').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){S.cur=b.dataset.g;sel=null;selLink=null;req=null;save();renderWs()}});
 $('#gNew').onclick=()=>{const g={id:nid('G'),name:'New graph '+(S.graphs.length+1),nodes:[],links:[]};S.graphs.push(g);S.cur=g.id;sel=null;selLink=null;req={type:'start'};save();renderWs()};
 $('#gName').oninput=e=>{const g=G();if(g){g.name=e.target.value;save();$('#gList').querySelector(`[data-g="${g.id}"]`).firstChild.textContent=g.name+' '}};
