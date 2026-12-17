@@ -86,7 +86,7 @@ svg.links{position:absolute;left:0;top:0;pointer-events:none}
 svg.links path.hit{pointer-events:stroke;cursor:pointer;stroke:transparent;stroke-width:14;fill:none}
 svg.links path.ln{fill:none;stroke-width:2.2;pointer-events:none}
 svg.links path.hit:hover+path.ln{stroke-width:4}
-.lk{position:absolute;transform:translate(-50%,-50%);min-height:0;height:20px;padding:0 6px;border-radius:10px;font-size:11px;line-height:18px;font-weight:700;background:#18141e;border:1px solid var(--c);color:var(--c);z-index:2;white-space:nowrap}
+.lk{position:absolute;transform:translate(-50%,-50%);min-height:0;height:20px;padding:0 6px;border-radius:4px;font-size:11px;line-height:18px;font-weight:700;background:#18141e;border:1px solid var(--c);color:var(--c);z-index:2;white-space:nowrap}
 .lk.empty{border-style:dashed;color:var(--mute);border-color:#5a5168}
 .lk:hover,.lk.on{background:var(--c);color:#141119;border-style:solid}
 svg.links path.ln.on{stroke-width:4}
@@ -111,7 +111,10 @@ svg.links path.ln.on{stroke-width:4}
 .wt .x{min-height:26px;padding:0;width:26px}
 #addF{flex:none}
 .hd{position:absolute;width:22px;height:22px;border-radius:50%;padding:0;min-height:0;line-height:20px;font-weight:800;font-size:15px;background:var(--panel2);border:1px solid var(--line2);color:var(--mute);z-index:2}
+.hd{opacity:.28;transition:opacity .12s}
+.node:hover+.hd,.node:hover+.hd+.hd,.hd:hover,.hd.on,.node.on+.hd,.node.on+.hd+.hd,.node.tgt+.hd,.node.tgt+.hd+.hd,.node.src+.hd,.node.src+.hd+.hd{opacity:1}
 .hd:hover{color:var(--hi);border-color:var(--sel)}
+@media (prefers-reduced-motion:reduce){.hd{transition:none}}
 .hd.on{background:var(--sel);border-color:var(--sel);color:#141119}
 .node.src{border-color:var(--sel);box-shadow:0 0 0 2px var(--sel)}
 .node.tgt{border:1px dashed #46c27a}.node.tgt:hover{box-shadow:0 0 0 2px #46c27a}
@@ -311,7 +314,7 @@ const cancel=()=>{req=null;sel=null;selLink=null;renderWs()};
 
 /* Layered layout: long links get their own lane (virtual points in each column they cross),
    columns are re-ordered to cut crossings, and rows are aligned so straight runs stay straight. */
-const NW=184,NH=62,CW=250;
+const NW=184,NH=62,CW=310;
 function layout(g){
   const depth={};const indeg={};g.nodes.forEach(n=>indeg[n.id]=preds(g,n.id).length);
   const q=g.nodes.filter(n=>!indeg[n.id]).map(n=>n.id);q.forEach(i=>depth[i]=0);
