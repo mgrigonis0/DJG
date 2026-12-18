@@ -482,7 +482,7 @@ ANALYSIS_LAYOUT = [[
 ], [
     # Harmony filter values for every ordered pair of analysed tracks, worked out in the background (harmony/job.py).
     # Each analysis run gets a small number n; a pair is stored under k = n_playing << 20 | n_incoming, as 8 uint16:
-    # 100 x value for grids 4, 8, 16, 32, each Normal then Strict (65535 = no value). upto: this track (as the playing
+    # 100 x value (green bars) for grids 4, 8, 16, 32, each Normal then Strict (65535 = no value). upto: this track (as the playing
     # one) has values for every incoming track numbered up to upto.
     """CREATE TABLE harm_track (track_id TEXT PRIMARY KEY, n INTEGER NOT NULL UNIQUE, run INTEGER NOT NULL, upto INTEGER NOT NULL DEFAULT 0)""",
     """CREATE TABLE harm (k INTEGER PRIMARY KEY, v BLOB NOT NULL)""",
@@ -600,7 +600,7 @@ class SQLiteAnalysisStore(AnalysisStore):
             r = self.db.one('SELECT n FROM harm_track WHERE track_id=?', (track_id,))
             if not r or r['n'] != n:
                 return False
-            rows = [((n << HARM_BITS) | bn, struct.pack('<8H', *[HARM_NONE if x is None or x != x else int(round(x * 100)) for x in v]))
+            rows = [((n << HARM_BITS) | bn, struct.pack('<8H', *[HARM_NONE if x is None or x != x else min(HARM_NONE - 1, int(round(x * 100))) for x in v]))
                     for bn, v in values]
             self.db.c.executemany('INSERT INTO harm VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', rows)
             self.db.x('UPDATE harm_track SET upto=? WHERE track_id=? AND upto<?', (upto, track_id, upto))

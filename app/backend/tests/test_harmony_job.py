@@ -31,7 +31,7 @@ def test_every_pair_saved_and_redone_after_reanalysis(tmp_path):
         row, complete = ana.harm_row(a)
         assert complete and set(row) == set(ids) - {a}
         for b, v in row.items():
-            h = scorer.pair_harmony(T[a], T[b])
+            h = scorer.pair_bars(T[a], T[b])
             want = [None if x is None else round(x * 100) / 100 for g in scorer.GRIDS for x in h[g]]
             assert v == want, (a, b, v, want)
     ana.save_analysis(ids[0], V, {}, [], FIX['det'][ids[0]])      # re-analysed: its pairs are dropped and redone

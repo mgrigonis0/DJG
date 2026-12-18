@@ -45,7 +45,7 @@ function loadState(st){
   loadTracks(st,true);
   S.trans=Object.fromEntries(st.transitions.filter(x=>x.rating).map(x=>[x.from+'>'+x.to,x.rating]));
   const saved=st.settings.filters||[];
-  S.filters=FILTERS.map(type=>{const f=saved.find(x=>x.type===type);return {id:type,type,w:f?f.w:FDEF[type]}});
+  S.filters=FILTERS.map(type=>{const f=saved.find(x=>x.type===type);let w=f?f.w:FDEF[type];if(type==='harm')w=Math.round(w/25)*25;return {id:type,type,w}});
   S.harm=st.settings.harm||{grid:16,mode:'normal'};
   S.ontop=st.settings.ontop!==false;
   /* a set is stored as a list of tracks in play order */
@@ -109,7 +109,8 @@ const SCORER=DJGScoring.makeScorer({trackRating:id=>S.trackRating[id],transRatin
 const FT=SCORER.FT;
 const FSHORT={key:'Key',bpm:'BPM',energy:'Energy',harm:'Harmony',arating:'Mix',trating:'Track'};
 const FLABEL={key:'Key',bpm:'BPM',energy:'Energy',harm:'Harmonic match',arating:'A→B rating',trating:'Track rating'};
-/* harmonic match (0-100): for each section of the candidate, its best fit over any section of the playing track; averaged,
+/* harmonic match, in bars: the longest stretch where the two tracks, playing together and moving forward section by
+   section, stay workable (green counts fully, nearly green partly, orange or red ends it; quiet sections are skipped),
    at the chosen grid and key setting. Worked out in the background for every pair of tracks and saved, so here it is
    only looked up: one request per playing track. Until a pair is done the track counts as no match. */
 const HV={},hvWait={};const GI={4:0,8:1,16:2,32:3};
@@ -119,15 +120,16 @@ function hvRow(id){const r=HV[id];if(r&&(r.complete||Date.now()-r.at<10000))retu
   return r||null}
 function harmAvg(cur,c){if(!cur||!c)return null;const r=hvRow(cur.id);const v=r&&r.values[c.id];if(!v)return null;
   return v[GI[S.harm.grid]*2+(S.harm.mode==='strict'?1:0)]}
-const harmN=v=>Math.max(0,Math.min(1,(v-40)/50));
-FT.harm={label:()=>'Harmonic match',rel:1,out:f=>f.w+'%',val:(c,x)=>{const h=harmAvg(x.before[0],c);return h==null?'H –':'H '+Math.round(h)},
-  fit:(c,x,f)=>{const h=harmAvg(x.before[0],c);return h==null?0:1-Math.abs(harmN(h)-f.w/100)}};
+/* the slider asks for at least this many green bars: off, 8, 16, 32, 64 */
+const HBARS=[0,8,16,32,64];const hMin=f=>HBARS[Math.max(0,Math.min(4,Math.round(f.w/25)))];
+FT.harm={label:()=>'Harmonic match',rel:1,step:25,out:f=>'≥'+hMin(f),val:(c,x)=>{const h=harmAvg(x.before[0],c);return h==null?'H –':'H '+Math.round(h)},
+  fit:(c,x,f)=>{const h=harmAvg(x.before[0],c);return h==null?0:Math.min(1,h/hMin(f))}};
 const score=(x,c)=>SCORER.score(S.filters,x,c);
 const ctx=()=>{const t=pCur();return {before:t?[t]:[],after:[]}};
 function filtersBlock(){const on=S.filters.filter(f=>f.w>0).length;const ns=!!S.harm.noSame;
   /* two columns, one row per filter (name, slider, value); "Hide same key" is a switch in the header */
   return `<div class="lh lhb" data-act="ftog"><span>Filters</span><span class="sp"></span><button class="swb ${ns?'on':''}" data-act="nosame" role="switch" aria-checked="${ns}" title="Leave out tracks in the playing key"><i></i>Hide same key</button><span class="fsum">${U.fOpen?ICON.chevD:`${on} on ${ICON.chevR}`}</span></div>`+
-  (U.fOpen?`<div class="fgrid">${S.filters.map(f=>`<div class="fi ${f.w?'':'off'}"><span>${FSHORT[f.type]}</span><input type="range" min="0" max="100" step="${FT[f.type].st?20:1}" value="${f.w}" data-w="${f.id}" aria-label="${FLABEL[f.type]}"><output>${f.w?FT[f.type].out(f):'off'}</output></div>`).join('')}</div>`:'');
+  (U.fOpen?`<div class="fgrid">${S.filters.map(f=>`<div class="fi ${f.w?'':'off'}"><span>${FSHORT[f.type]}</span><input type="range" min="0" max="100" step="${FT[f.type].step||(FT[f.type].st?20:1)}" value="${f.w}" data-w="${f.id}" aria-label="${FLABEL[f.type]}"><output>${f.w?FT[f.type].out(f):'off'}</output></div>`).join('')}</div>`:'');
 }
 
 /* a suggestion row: title and artist, key / BPM / energy with how well each fits, the score, preview */
@@ -215,7 +217,7 @@ const HELP=[
   ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Stars: your rating of the track and of the mix into it.'],
   ['.blk.nxt','Next','Its sections show how each sits over the section playing now: green fits, red clashes. Click a section to see instead where it fits on Now playing; click it again to go back.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
-  ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: for each section of a track, how well it fits its best spot in the one playing, averaged. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
+  ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars where the two tracks, played together, stay green (H on each row: their longest green stretch). Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
   ['#list .nr','Suggestion','Score 0 to 100 from your filters. ▶ previews it.'],
   ['#pv','Preview','What you are previewing, separate from the set.','up'],
 ];

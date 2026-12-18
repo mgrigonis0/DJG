@@ -36,3 +36,25 @@ def test_harmony_filter_values_match():
         v = np.array(list(cols.values()), float)
         h = H.pair_harmony(TR[a], TR[b])[g]
         assert abs(h[0] - v[:, 0].mean()) < 1e-9 and abs(h[1] - v[:, 1].mean()) < 1e-9, (a, b, g, h, v.mean(0))
+
+
+def test_green_bars_follow_both_tracks_forward():
+    import numpy as np
+    from djg_backend.harmony.scorer import _green_bars
+    yes = np.ones(4, np.bool_)
+    la = lb = np.full(4, 8.0)
+    v = np.full((4, 4), 40.0)
+    assert _green_bars(v, yes, yes, la, lb) == 0                     # all red
+    v[1, 1] = 90                                                      # one green spot: 8 bars
+    assert _green_bars(v, yes, yes, la, lb) == 8
+    v[2, 2] = 65                                                      # its next overlap nearly green: partly counted
+    assert _green_bars(v, yes, yes, la, lb) == 8 + 8 * (65 - 55) / 20
+    v[0, 0] = 80; v[3, 3] = 30                                        # 30 ends the stretch
+    assert _green_bars(v, yes, yes, la, lb) == 8 + 8 + 4
+    v[1, 2] = 95                                                      # same row, next column is not played together
+    assert _green_bars(v, yes, yes, la, lb) == 20
+    quiet = yes.copy(); quiet[2] = False                              # a quiet section neither adds nor breaks
+    v2 = np.full((4, 4), 40.0); v2[1, 1] = v2[3, 3] = 90; v2[2, 2] = 10
+    assert _green_bars(v2, quiet, yes, la, lb) == 16
+    v3 = np.full((4, 4), 40.0); np.fill_diagonal(v3, 90); v3[2, 2] = 50   # an orange overlap breaks it
+    assert _green_bars(v3, yes, yes, la, lb) == 16

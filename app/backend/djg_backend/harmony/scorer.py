@@ -491,3 +491,52 @@ def pair_harmony(A, B, grids=GRIDS):
         else:
             res[g] = _harm(s, kf, A.M2, B.WB, A.eA, B.eB, Wc, DA['ra0'], DA['ran'], cols, cofs, *_args())
     return res
+
+
+# ----- green bars: how much workable harmonic material two tracks share (the Harmony filter's value)
+GREEN, BREAK, FULL = 70, 55, 75
+
+
+@njit(cache=True)
+def _green_bars(v, ra, rb, la, lb):
+    """Longest stretch, in bars, of the two tracks playing together (section x of A over section x+d of B, both moving
+    forward) that stays workable: each overlap adds its bars, fully from 75 up and partly from 55 to 75; 55 or below
+    ends the stretch; it needs at least one green (70+). Overlaps where either section has (almost) no notes add
+    nothing and don't end it."""
+    nx, ny = v.shape
+    best = 0.0
+    for d in range(-nx + 1, ny):
+        cur = 0.0
+        has = False
+        for x in range(nx):
+            y = x + d
+            if y < 0 or y >= ny:
+                continue
+            if not (ra[x] and rb[y]):
+                continue
+            s = v[x, y]
+            if s <= BREAK:
+                cur = 0.0
+                has = False
+                continue
+            cur += min(la[x], lb[y]) * min(1.0, (s - BREAK) / (FULL - BREAK))
+            if s >= GREEN:
+                has = True
+            if has and cur > best:
+                best = cur
+    return best
+
+
+def pair_bars(A, B, grids=GRIDS):
+    """{grid: (Normal, Strict) green bars, or None}: the Harmony filter's value of B while A plays."""
+    res = {}
+    e0 = P['e0']
+    for g, r in pair_scores(A, B, grids).items():
+        if r is None:
+            res[g] = None
+            continue
+        DA, DB = A.sec[g], B.sec[g]
+        ra, rb = DA['e'] >= e0, DB['e'] >= e0
+        la, lb = DA['n'] / 4.0, DB['n'] / 4.0
+        res[g] = tuple(float(_green_bars(np.floor(m + .5), ra, rb, la, lb)) for m in r)
+    return res
