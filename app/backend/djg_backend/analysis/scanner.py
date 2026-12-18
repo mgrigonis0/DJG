@@ -58,9 +58,10 @@ def read_tags(path):
 
 
 def walk(folder):
+    # sorted, so a scan always meets files in the same order (the first copy of a duplicate gives the track its tags)
     for root, dirs, files in os.walk(folder):
-        dirs[:] = [d for d in dirs if not d.startswith('.')]
-        for f in files:
+        dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
+        for f in sorted(files):
             if f.startswith('.'):
                 continue
             if os.path.splitext(f)[1].lower() in AUDIO_EXT:
