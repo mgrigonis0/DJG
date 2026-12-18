@@ -102,8 +102,12 @@ def segment(bc, be, bf, o8):
     return sorted(int(x) for x in b), nov
 
 
-def phrases_score(t, lens=LENS_APP):
-    """score.py's per-track loop: phrase boundaries at each length (chroma etc. are recomputed by merge below)."""
+def phrases_score(t, lens=LENS_APP, fixed_grid=False):
+    """score.py's per-track loop: phrase boundaries at each length (chroma etc. are recomputed by merge below).
+
+    Change from score.py (agreed 18 Dec 2026): the 4/8/16/32-bar sections are cut at the detected phrase changes
+    first, then split into that length inside each phrase, so no section straddles two phrases. score.py laid a
+    fixed grid over the whole track from one offset; fixed_grid=True keeps that, for comparison."""
     bars = np.array(t['bars']); bc = np.array(t['barC']); be = np.array(t['barE'])
     nov = np.zeros(len(bars))
     for i in range(4, len(bars) - 4):
@@ -112,8 +116,8 @@ def phrases_score(t, lens=LENS_APP):
     ph = {}
     bf = np.array(t['barF']); o8 = int(np.argmax([nov[o::8].sum() for o in range(8)]))
     for L in lens:
-        if L in ('auto', 'auto4'):
-            SPL = 16 if L == 'auto' else 4
+        if L in ('auto', 'auto4') or not fixed_grid:
+            SPL = 16 if L == 'auto' else 4 if L == 'auto4' else L
             det, _ = segment(bc, be, bf, o8); starts = []
             for k, s0 in enumerate(det):
                 e0 = det[k + 1] if k + 1 < len(det) else len(bars)
