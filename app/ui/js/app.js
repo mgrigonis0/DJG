@@ -1,7 +1,7 @@
 /* DJ Graph alpha UI. Ported from the agreed alpha mockup (project files alpha-mockup/index.html, 17 Dec 2026):
    same layout, behaviour and wording, now on your real library. What changed from the mockup is marked "real:".
    Scoring lives in scoring.js, graph structure and layout in graph.js, the backend client in api.js. */
-{
+(function(){   /* real: a function scope, not a bare block: older Safari (macOS 12) resolves names wrongly in async functions declared inside a block */
 const CAMK={'1A':'G# minor','2A':'D# minor','3A':'A# minor','4A':'F minor','5A':'C minor','6A':'G minor','7A':'D minor','8A':'A minor','9A':'E minor','10A':'B minor','11A':'F# minor','12A':'C# minor','1B':'B major','2B':'F# major','3B':'C# major','4B':'G# major','5B':'D# major','6B':'A# major','7B':'F major','8B':'C major','9B':'G major','10B':'D major','11B':'A major','12B':'E major'};
 /* real: tracks come from the library scan and analysis. A track not analysed yet has no key, BPM or energy;
    it shows in the library and is left out of suggestions until it has them. */
@@ -568,4 +568,4 @@ let lastSt='';
 async function poll(){let r;try{r=await API.status()}catch(e){return}STATUS=r.status;const k=JSON.stringify([r.status.phase,r.status.done,r.status.failed,r.status.scan_total,r.status.last_scan]);
   if(k!==lastSt){lastSt=k;try{const st=await API.state();loadTracks(st,false)}catch(e){}if(!document.activeElement||!document.activeElement.matches('input,textarea,select'))render();else statusLine()}else statusLine()}
 boot();
-}
+})();
