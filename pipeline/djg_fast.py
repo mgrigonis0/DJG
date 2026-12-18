@@ -149,6 +149,17 @@ def key_notes_part(y, yh, t):
         tot = X.sum(1); ref = np.percentile(tot[tot > 0], 95) if (tot > 0).any() else 1; R[:, b] = X / ref * 100
     return dict(v, R=np.round(R, 1).tolist())
 
+def band_levels(mag):
+    """Waveform for the app: low (<150 Hz), mid (150-2500 Hz) and high (>2500 Hz) levels per STFT frame
+    (43 a second), each scaled to 0-255 against its own 99th percentile. Read from the shared spectrogram."""
+    f = librosa.fft_frequencies(sr=SR, n_fft=2 * (mag.shape[0] - 1))
+    out = {}
+    for name, sel in (('lo', f < 150), ('mi', (f >= 150) & (f < 2500)), ('hi', f >= 2500)):
+        v = np.sqrt((mag[sel] ** 2).sum(0))
+        ref = np.percentile(v, 99) + 1e-9
+        out[name] = np.clip(v / ref * 255, 0, 255).astype(np.uint8)
+    return dict(rate=SR / HOP, **out)
+
 def analyse_track(path, timings=None):
     T = {}; t0 = time.perf_counter()
     def lap(name):
@@ -166,9 +177,10 @@ def analyse_track(path, timings=None):
     yh2 = librosa.istft((mag * m2) * phase, dtype=y.dtype, length=len(y))           # harmonic(margin=2)
     del m2, phase; lap('istft')
     en = E.analyse_shared(y, mag, me); del me; lap('energy')
+    wf = band_levels(mag); lap('waveform bands')
     raw = analyze_part(y, mag, yh1, yp1, path); del yh1, yp1; lap('beats+chroma (analyze)')
     bst = key_notes_part(y, yh2, raw); lap('tuning+bass+notes')
-    return dict(path=path, raw=raw, beats_stable=bst, energy=en, timings=T)
+    return dict(path=path, raw=raw, beats_stable=bst, energy=en, waveform=wf, timings=T)
 
 def _init():
     os.environ.setdefault('OMP_NUM_THREADS', '1')
