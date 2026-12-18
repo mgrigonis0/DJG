@@ -195,6 +195,20 @@ def downsample_curve(curve, n=90):
     return [round(float(c[a:b].mean()), 1) for a, b in zip(edges[:-1], edges[1:]) if b > a]
 
 
+def bands_overview(wf, n=120):
+    """120 columns of [low, mid, high], each the mean of its frames (a max would sit at the top everywhere)."""
+    if not wf: return None
+    L = len(wf['lo']); edges = np.linspace(0, L, n + 1).astype(int)
+    return [[int(round(float(np.mean(wf[k][a:max(b, a + 1)])))) for k in ('lo', 'mi', 'hi')] for a, b in zip(edges[:-1], edges[1:])]
+
+
+def waveform_detail(wf):
+    """Full-resolution bands (43 values a second each) as base64 bytes, for the zoomed now-playing waveform."""
+    if not wf: return None
+    import base64
+    return dict(rate=round(float(wf['rate']), 4), **{k: base64.b64encode(np.asarray(wf[k], np.uint8).tobytes()).decode() for k in ('lo', 'mi', 'hi')})
+
+
 def build(result):
     """result = one analyse_track() record from pipeline/djg_fast.py. Returns (summary, key_candidates, detail)."""
     raw, bst, en = result['raw'], result['beats_stable'], result['energy']
@@ -210,10 +224,12 @@ def build(result):
         energy=en['energy'], energy_low=en['energy_low'], energy_peak=en['energy_peak'],
         ingredients=en['ingredients_0to1'],
         curve=downsample_curve(en['curve']),
+        bands=bands_overview(result.get('waveform')),   # 120 columns of [low, mid, high] 0-255, for small waveforms
     )
     detail = dict(
         bars=[round(b, 3) for b in raw['bars']], beats=bst['beats'], peaks=raw['peaks'],
         phrases=phrases, R=R, kick_notes=bst['kick'],
         energy_curve=en['curve'], energy_step_s=en['curve_step_s'], kick=en['kick'], tension=en['tension'],
+        waveform=waveform_detail(result.get('waveform')),
     )
     return summary, keys, detail

@@ -45,7 +45,7 @@ class App:
                 dur=(s or {}).get('duration') or t['duration'],
                 **({} if not s else dict(bpm=s['bpm'], bpm_energy=s['bpm_energy'], key=s['key'], cam=s['camelot'],
                                          energy=s['energy'], energy_low=s['energy_low'], energy_peak=s['energy_peak'],
-                                         curve=s['curve'], tuning=s['tuning'], tconf=s['tconf']))))
+                                         curve=s['curve'], tuning=s['tuning'], tconf=s['tconf'], bands=s.get('bands')))))
         graphs = [self.lib.load_graph(g['id']) for g in self.lib.list_graphs()]
         return dict(
             rev=self.rev, versions=VERSIONS, folders=self.lib.list_folders(), tracks=tracks,

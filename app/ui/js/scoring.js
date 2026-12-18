@@ -26,7 +26,7 @@
   const avg = (xs, f) => xs.length ? xs.reduce((s, x) => s + f(x), 0) / xs.length : 0;
   const stars = f => Math.max(1, Math.round(f.w / 20));
   const near = (v, tgt, span) => Math.max(0, 1 - Math.abs(v - tgt) / span);
-  const tagLabel = t => [t.sym, t.name].filter(Boolean).join(' ');
+  const tagLabel = t => t.name || (t.shape ? t.color + ' ' + t.shape : t.sym || '');   // v2: shape + colour tags
 
   /* ctx: { trackRating(id) -> 1..5|undefined, transRating(a,b) -> 1..5|null|undefined,
             tagOn(trackId, tagId) -> {rating}|undefined, tagById(id) -> {id,sym,name}|undefined } */
