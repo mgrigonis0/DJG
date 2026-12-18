@@ -33,12 +33,9 @@
   async function dialog(opts){const tauri=root.__TAURI__;
     if(tauri&&tauri.core){const r=tauri.dialog?await tauri.dialog.open(opts):await tauri.core.invoke('plugin:dialog|open',{options:opts});return Array.isArray(r)?r[0]:r}
     return prompt(opts.directory?'Path of your music folder':'Path of the audio file')}
-  /* v2: compact mode shrinks the window to the compact column and Expand gives the old size back (desktop app only) */
-  let saved=null;
-  async function winCompact(on,width){const w=root.__TAURI__&&root.__TAURI__.window;if(!w)return;try{const win=w.getCurrentWindow();const sf=await win.scaleFactor();
-    if(on){const sz=await win.innerSize();if(!saved)saved={w:sz.width/sf,h:sz.height/sf};await win.setMinSize(new w.LogicalSize(320,420));await win.setSize(new w.LogicalSize(Math.round(width),Math.round(saved.h)))}
-    else if(saved){await win.setSize(new w.LogicalSize(Math.round(saved.w),Math.round(saved.h)));saved=null}}catch(e){console.error('resize',e)}}
-  root.API=API;root.winCompact=winCompact;
+  /* keep the window above other apps (desktop app only) */
+  async function winOnTop(on){const w=root.__TAURI__&&root.__TAURI__.window;if(!w)return;try{await w.getCurrentWindow().setAlwaysOnTop(!!on)}catch(e){console.error('on top',e)}}
+  root.API=API;root.winOnTop=winOnTop;
   root.pickFolder=()=>dialog({directory:true,multiple:false,title:'Add a music folder'});
   root.pickFile=()=>dialog({directory:false,multiple:false,title:'Find the missing file',filters:[{name:'Audio',extensions:['mp3','wav','aif','aiff','flac','ogg']}]});
 })(window);

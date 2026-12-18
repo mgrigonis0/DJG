@@ -52,7 +52,7 @@ class App:
             tags=self.lib.list_tags(), assignments=self.lib.list_tag_assignments(),
             transitions=self.lib.list_transitions(), notes=self.lib.list_notes(), crates=self.lib.list_crates(),
             presets=self.lib.list_presets(), graphs=graphs,
-            settings={k: self.lib.get_setting(k) for k in ('filters', 'harm', 'live')},
+            settings={k: self.lib.get_setting(k) for k in ('filters', 'harm', 'live', 'ontop')},
             status=self.runner.status())
 
     def detail(self, track_id):
@@ -129,7 +129,7 @@ class App:
         self.lib.delete_preset(id)
 
     def m_set_setting(self, key, value):
-        if key not in ('filters', 'harm', 'live'):
+        if key not in ('filters', 'harm', 'live', 'ontop'):
             raise ValueError('unknown setting')
         self.lib.set_setting(key, value)
 

@@ -6,28 +6,23 @@
 </head>
 <body>
 <header>
-  <b>DJ Graph</b><span class="mute small">alpha</span>
-  <span class="sp"></span><button id="nowbar" data-act="gonow"></button><button id="cmpB" class="pri" data-act="compact">Compact</button><span class="sp"></span>
-  <span class="mute small" id="anaSt"></span><button class="ghost helpb" id="helpB" data-act="help" aria-label="Explain this screen" title="Explain this screen">?</button><button class="ghost small" data-act="rescan" title="Look for new, moved or removed files in your folders">Rescan</button>
+  <b>DJ Graph</b><span class="mute small" id="anaSt"></span><span class="sp"></span>
+  <button class="ghost hb2" id="pinB" data-act="pin" aria-label="Keep on top of other windows" title="Keep on top of other windows"></button>
+  <button class="ghost hb2 helpb" id="helpB" data-act="help" aria-label="Explain this screen" title="Explain this screen">?</button>
 </header>
-<div id="frame" class="lay-B">
-  <div class="zone" id="zL"><div class="zh" id="zLh"></div><div class="zb" id="zLb"></div></div>
-  <div class="zone" id="zC"><div class="zh" id="zCh"></div><div class="zb" id="zCb"><div class="emptyhint" id="bootMsg">Starting DJ Graph…</div></div></div>
-  <div class="zone" id="zR"><div class="zh" id="zRh"></div><div class="zb" id="zRb"></div></div>
-</div>
-<div id="compact"></div>
+<nav><button data-act="tab" data-tab="play" aria-selected="true">Play</button><button data-act="tab" data-tab="sets">Sets</button><button data-act="tab" data-tab="lib">Library</button></nav>
+<main id="main"><div class="emptyhint" id="bootMsg">Starting DJ Graph…</div></main>
 <footer id="pv"><span>Preview: nothing playing</span></footer>
 <div class="toast" id="toast"></div><div id="help" data-act="help"></div>
 <script>
-/* real: show any error that stops the page, instead of an empty window */
-(function(){function show(m){var b=document.getElementById('zCb');if(b)b.innerHTML='<div class="emptyhint" style="user-select:text">Something went wrong: '+String(m).replace(/[<&]/g,function(c){return c=='<'?'&lt;':'&amp;'})+'</div>'}
+/* show any error that stops the page, instead of an empty window */
+(function(){function show(m){var b=document.getElementById('main');if(b)b.innerHTML='<div class="emptyhint" style="user-select:text">Something went wrong: '+String(m).replace(/[<&]/g,function(c){return c=='<'?'&lt;':'&amp;'})+'</div>'}
   window.addEventListener('error',function(e){show((e.message||e.error)+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
   window.addEventListener('unhandledrejection',function(e){show(e.reason&&e.reason.message||e.reason)});})();
 </script>
 <script src="vendor/score.js"></script>
 <script src="vendor/score2.js"></script>
 <script src="js/scoring.js"></script>
-<script src="js/graph.js"></script>
 <script src="js/api.js"></script>
 <script src="js/app.js"></script>
 </body></html>
