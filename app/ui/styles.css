@@ -1,5 +1,5 @@
 /* DJ Graph, harmonic mixing: one narrow column (header, tabs, the tab's content scrolling, preview bar). */
-:root{color-scheme:dark;--star:oklch(.80 .085 85);--phr:oklch(.78 .06 85 / .55);--bg:#161616;--panel:#1d1d1d;--panel2:#252525;--line:#2f2f2f;--line2:#444;--ink:#e4e4e4;--mute:#8c8c8c;--hi:#fff;--sel:oklch(.74 .085 255);--warn:oklch(.60 .13 25)}
+:root{color-scheme:dark;--star:#d7ba7d;--phr:rgba(201,181,140,.55);--bg:#161616;--panel:#1d1d1d;--panel2:#252525;--line:#2f2f2f;--line2:#444;--ink:#e4e4e4;--mute:#8c8c8c;--hi:#fff;--sel:#86aee0;--warn:#c25d58}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
@@ -54,14 +54,14 @@ main{flex:1;overflow:auto;position:relative}
 .eb.wf .lo{background:#e5383b}.eb.wf .mi{background:#3ccf5a}.eb.wf .hi{background:#3d8bff}
 .eb.wf.zm{gap:0}.eb .zbl{position:absolute;top:0;bottom:0;width:0;border-left:1px solid rgba(255,255,255,.18);z-index:1}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi);z-index:2}
-.phz{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid oklch(.86 .11 85 / .85);z-index:1}.phz::before{content:'';position:absolute;top:0;left:-3.75px;border:3px solid transparent;border-top:4px solid oklch(.86 .11 85)}
+.phz{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid rgba(242,204,122,.85);z-index:1}.phz::before{content:'';position:absolute;top:0;left:-3.75px;border:3px solid transparent;border-top:4px solid #f2cc7a}
 [data-seek]{cursor:pointer;touch-action:none}
 .mesh{display:flex;gap:1px;height:14px;position:relative;background:#1a1a1a}.mesh span{flex:1}
 .gridn span,.mesh.nx span{position:absolute;top:0;bottom:0;box-shadow:inset -1px 0 0 #161616}.mesh.nx span{cursor:pointer}
 .mesh.nx.rv span.off{background:#3a3a3a}.mesh.nx.rv span.off:nth-child(even){background:#4a4a4a}.mesh.nx span.sel{background:#e4e4e4;box-shadow:inset 0 0 0 2px var(--sel)}
 .gridn.rv span.now{box-shadow:inset 0 0 0 2px #fff}.mesh span.pz{box-shadow:inset 2px 0 0 var(--phr)}
 .gridn span{background:#3a3a3a}.gridn span:nth-child(even){background:#4a4a4a}.gridn span.old{opacity:.35}.gridn span.now{background:#bdbdbd}
-.bq{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:3px;border-radius:50%;background:oklch(.62 .12 70);color:#111;font-size:9.5px;font-weight:800;line-height:1;vertical-align:1px;cursor:help}
+.bq{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:3px;border-radius:50%;background:#b47825;color:#111;font-size:9.5px;font-weight:800;line-height:1;vertical-align:1px;cursor:help}
 
 /* search, filters, suggestions */
 .nxs{padding:8px 12px 4px}.nxs input{width:100%}
@@ -114,7 +114,7 @@ footer{flex:none;height:34px;border-top:1px solid var(--line);background:#121212
 footer>span{overflow:hidden;text-overflow:ellipsis}.pvn{flex:0 1 auto}.pvn b{color:var(--ink)}footer canvas{flex:1 1 60px;height:18px;min-width:40px}#pvTime{flex:none;font-variant-numeric:tabular-nums}
 .toast{position:fixed;left:50%;top:46px;transform:translateX(-50%);background:#2a2a2a;border:1px solid #555;color:var(--hi);padding:7px 14px;border-radius:4px;display:none;z-index:60;max-width:calc(100vw - 24px)}
 #help{position:fixed;left:0;right:0;bottom:0;top:72px;z-index:50;background:rgba(10,10,10,.55);display:none}#help.on{display:block}
-#help .hb{position:absolute;border:1.5px dashed oklch(.74 .085 255 / .9);border-radius:6px}
-#help .hl{position:absolute;background:#0f1622;border:1px solid oklch(.74 .085 255 / .7);color:#e8eef8;border-radius:6px;padding:6px 9px;font-size:12px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#help .hb{position:absolute;border:1.5px dashed rgba(134,174,224,.9);border-radius:6px}
+#help .hl{position:absolute;background:#0f1622;border:1px solid rgba(134,174,224,.7);color:#e8eef8;border-radius:6px;padding:6px 9px;font-size:12px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 #help .hl b{display:block;font-size:12.5px;margin-bottom:2px;color:#fff}
 

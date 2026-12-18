@@ -11,6 +11,7 @@ from fastmed2 import hpss_filters
 import fastviterbi; fastviterbi.install()
 import energy_core as E
 import fastpyin; fastpyin.install()
+import fastcqt; fastcqt.install()
 
 SR = 22050; HOP = 512
 
@@ -172,7 +173,9 @@ def analyse_track(path, timings=None):
     m1, m2, me = hpss_masks(harm, perc); del harm, perc; lap('median filters + masks')
     # the three signals the key steps need, then free the complex spectrogram and masks early (memory)
     yh1 = librosa.istft((mag * m1) * phase, dtype=y.dtype, length=len(y))           # hpss margin 1: harmonic
-    yp1 = librosa.istft((mag * (1.0 - m1)) * phase, dtype=y.dtype, length=len(y))   # hpss margin 1: percussive
+    # hpss margin 1: percussive. The inverse STFT is linear and the two masks add up to 1, so this is the signal minus
+    # its harmonic part; one inverse STFT fewer (outputs checked identical on 51 tracks, optimisation/README.md)
+    yp1 = y - yh1
     del m1
     yh2 = librosa.istft((mag * m2) * phase, dtype=y.dtype, length=len(y))           # harmonic(margin=2)
     del m2, phase; lap('istft')

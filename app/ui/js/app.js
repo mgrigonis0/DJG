@@ -30,14 +30,17 @@ const FILTERS=['key','bpm','energy','harm','arating','trating'];
 const FDEF={key:100,bpm:100,energy:70,harm:0,arating:0,trating:0};
 let S={trackRating:{},trans:{},edit:{},filters:[],harm:{grid:16,mode:'normal'},sets:[],ontop:true};
 let FOLDERS=[],STATUS={};
+/* _orig: the analysed values, kept for "Use analysed"; your corrections apply on top */
+function prepTrack(t){t._orig={cam:t.cam,key:t.key,bpm:t.bpm,energy:t.energy};const e=t.edit;if(e){if(e.camelot){t.cam=e.camelot;t.key=CAMK[e.camelot]}if(e.bpm!=null)t.bpm=e.bpm;if(e.energy!=null)t.energy=e.energy;t.edited=true}}
+let REV=0;
 function loadTracks(st,initial){
-  TRACKS=st.tracks;T=Object.fromEntries(TRACKS.map(t=>[t.id,t]));
-  /* corrections made in the full app still apply */
-  /* _orig: the analysed values, kept for "Use analysed" */
-  TRACKS.forEach(t=>{t._orig={cam:t.cam,key:t.key,bpm:t.bpm,energy:t.energy};const e=t.edit;if(e){if(e.camelot){t.cam=e.camelot;t.key=CAMK[e.camelot]}if(e.bpm!=null)t.bpm=e.bpm;if(e.energy!=null)t.energy=e.energy;t.edited=true}});
+  TRACKS=st.tracks;T=Object.fromEntries(TRACKS.map(t=>[t.id,t]));TRACKS.forEach(prepTrack);REV=st.rev;
   if(initial)S.trackRating=Object.fromEntries(TRACKS.filter(t=>t.rating).map(t=>[t.id,t.rating]));
   FOLDERS=st.folders;STATUS=st.status;
 }
+/* during analysis only the tracks that just finished come in (not the whole library each time) */
+function mergeTracks(list){list.forEach(t=>{prepTrack(t);const i=TRACKS.findIndex(x=>x.id===t.id);if(i>=0)TRACKS[i]=t;else TRACKS.push(t);T[t.id]=t;
+  delete DET[t.id];delete detWait[t.id];delete HV[t.id];for(const k in PS)if(k.split('|').includes(t.id))delete PS[k]})}
 function loadState(st){
   loadTracks(st,true);
   S.trans=Object.fromEntries(st.transitions.filter(x=>x.rating).map(x=>[x.from+'>'+x.to,x.rating]));
@@ -107,12 +110,15 @@ const FT=SCORER.FT;
 const FSHORT={key:'Key',bpm:'BPM',energy:'Energy',harm:'Harmony',arating:'Mix',trating:'Track'};
 const FLABEL={key:'Key',bpm:'BPM',energy:'Energy',harm:'Harmonic match',arating:'A→B rating',trating:'Track rating'};
 /* harmonic match (0-100): for each section of the candidate, its best fit over any section of the playing track; averaged,
-   at the chosen grid and key setting. Needs both tracks' analysis detail; until it arrives the track counts as no match. */
-const HC={};
-function harmAvg(cur,c){if(!cur||!c)return null;const k=cur.id+'|'+c.id+'|'+S.harm.grid+'|'+S.harm.mode;if(HC[k]!=null)return HC[k];
-  /* each section of the candidate counts with its best-fitting section of the playing track; the average of those */
-  const a=secs(cur),b=secs(c);if(!a||!b)return null;let sum=0,n=0;for(const pb of b){let best=0;for(const pa of a)best=Math.max(best,vOf(HM2.score(DET[cur.id],pa,DET[c.id],pb)));sum+=best;n++}
-  if(Object.keys(HC).length>2000)for(const x in HC)delete HC[x];return HC[k]=n?sum/n:null}
+   at the chosen grid and key setting. Worked out in the background for every pair of tracks and saved, so here it is
+   only looked up: one request per playing track. Until a pair is done the track counts as no match. */
+const HV={},hvWait={};const GI={4:0,8:1,16:2,32:3};
+function hvRow(id){const r=HV[id];if(r&&(r.complete||Date.now()-r.at<10000))return r;
+  if(!hvWait[id]){hvWait[id]=1;API.harmony(id).then(x=>{HV[id]={values:x.values,complete:x.complete,at:Date.now()};
+    for(const k in HV)if(k!==id&&!P.route.includes(k))delete HV[k];render()}).catch(()=>{}).finally(()=>delete hvWait[id])}
+  return r||null}
+function harmAvg(cur,c){if(!cur||!c)return null;const r=hvRow(cur.id);const v=r&&r.values[c.id];if(!v)return null;
+  return v[GI[S.harm.grid]*2+(S.harm.mode==='strict'?1:0)]}
 const harmN=v=>Math.max(0,Math.min(1,(v-40)/50));
 FT.harm={label:()=>'Harmonic match',rel:1,out:f=>f.w+'%',val:(c,x)=>{const h=harmAvg(x.before[0],c);return h==null?'H –':'H '+Math.round(h)},
   fit:(c,x,f)=>{const h=harmAvg(x.before[0],c);return h==null?0:1-Math.abs(harmN(h)-f.w/100)}};
@@ -141,9 +147,14 @@ function suggestions(){const x=ctx(),t=pCur(),pl=played();const q=U.q.trim().toL
 /* ---------- per-section harmonic matching (harmonic-meshing/score2.js, unchanged) ---------- */
 const secs=t=>{const d=det(t);return d?d.phrases[String(S.harm.grid)]||null:null};
 function secAt(t,pos){const ps=secs(t);if(!ps||!ps.length)return -1;let i=ps.findIndex(p=>pos>=p.t0&&pos<p.t1);if(i<0)i=pos<ps[0].t0?0:ps.length-1;return i}
-const MC={};const mcTrim=()=>{if(Object.keys(MC).length>400)for(const k in MC)delete MC[k]};
-function meshRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b)return null;const i=Math.max(0,secAt(cur,P.pos));const k=cur.id+'|'+inc.id+'|'+S.harm.grid+'|'+i;
-  if(!MC[k])mcTrim();return MC[k]||(MC[k]=b.map(pb=>HM2.score(DET[cur.id],a[i],DET[inc.id],pb)))}
+/* every section pair of two tracks, all grids, Normal and Strict: worked out by the background process on request
+   (a few ms), kept for the last few pairs */
+const PS={},psWait={};
+function pairS(cur,inc){const k=cur.id+'|'+inc.id;if(PS[k])return PS[k][S.harm.grid]||null;
+  if(!psWait[k]){psWait[k]=1;API.pair(cur.id,inc.id).then(x=>{const ks=Object.keys(PS);if(ks.length>=12)delete PS[ks[0]];PS[k]=x;render()}).catch(()=>{}).finally(()=>delete psWait[k])}
+  return null}
+function meshRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b)return null;const m=pairS(cur,inc);const i=Math.max(0,secAt(cur,P.pos));
+  if(!m||!m.s[i]||m.s[i].length!==b.length)return null;return b.map((pb,j)=>({s:m.s[i][j],st:m.st[i][j]}))}
 const meshCol=v=>scol((v-40)/50);
 const secPos=(t,p)=>`left:${p.t0/durOf(t)*100}%;width:${(p.t1-p.t0)/durOf(t)*100}%`;
 const vOf=r=>S.harm.mode==='strict'?r.st:r.s;
@@ -152,8 +163,8 @@ function meshIn(cur,inc){const b=secs(inc);if(!b)return '';const rv=U.rsel!=null
   return b.map((pb,j)=>{const v=rv?null:vOf(row[j]);
     return `<span class="${rv?(j===U.rsel?'sel':'off'):''}" data-act="rsec" data-i="${j}" style="${secPos(inc,pb)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${pb.b0+1}–${pb.b1}${v!=null?': '+v:''}"></span>`}).join('')}
 /* reverse mode: the picked section of Next against every section of Now playing */
-function revRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b||!b[U.rsel])return null;const k='r|'+cur.id+'|'+inc.id+'|'+S.harm.grid+'|'+U.rsel;
-  if(!MC[k])mcTrim();return MC[k]||(MC[k]=a.map(pa=>HM2.score(DET[cur.id],pa,DET[inc.id],b[U.rsel])))}
+function revRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b||!b[U.rsel])return null;const m=pairS(cur,inc);
+  if(!m||m.s.length!==a.length)return null;return a.map((pa,i)=>({s:m.s[i][U.rsel],st:m.st[i][U.rsel]}))}
 function gridNow(t){const ps=secs(t);const ph=`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`;if(!ps)return ph;const i=secAt(t,P.pos);
   const pk=P.pick?T[P.pick]:null;const rv=U.rsel!=null&&pk?revRow(t,pk):null;
   return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:''}"></span>`}).join('')+ph}
@@ -227,8 +238,8 @@ function render(){if(U.drag){U.pend=true;return}queueMicrotask(()=>{if(U.help)dr
   m.innerHTML=U.tab==='play'?playHTML():U.tab==='sets'?`<div class="pad">${setsHTML()}</div>`:`<div class="pad">${libHTML()}</div>`;
   m.scrollTop=st;savLive();statusLine()}
 function statusLine(){const st=STATUS||{};const el=$('#anaSt');if(!el)return;const n=TRACKS.length,a=TRACKS.filter(t=>t.analysed).length;
-  el.textContent=st.phase==='scanning'?`Scanning ${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`Analysing ${st.done}/${st.total}`:!n?'No music':a<n?`${a}/${n} analysed`:`${n} tracks`;
-  el.title=st.phase==='analysing'?`Analysing ${st.done} of ${st.total}, ${st.workers} at a time`:''}
+  el.textContent=st.phase==='scanning'?`Scanning ${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`Analysing ${st.done}/${st.total}`:st.phase==='harmony'&&st.harm_total?`Harmony ${Math.floor(100*st.harm_done/st.harm_total)}%`:!n?'No music':a<n?`${a}/${n} analysed`:`${n} tracks`;
+  el.title=st.phase==='analysing'?`Analysing ${st.done} of ${st.total}, ${st.workers} at a time`:st.phase==='harmony'?'Working out how well every pair of tracks fits harmonically (once; new tracks add their own)':''}
 
 /* ---------- the set: recorded as you play, kept until you delete it ---------- */
 let RES=null,liveTimer=0;
@@ -337,7 +348,10 @@ async function boot(){
   setInterval(poll,1500)}
 let lastSt='';
 async function poll(){let r;try{r=await API.status()}catch(e){return}STATUS=r.status;const k=JSON.stringify([r.status.phase,r.status.done,r.status.failed,r.status.scan_total,r.status.last_scan]);
-  if(k!==lastSt){lastSt=k;try{const st=await API.state();loadTracks(st,false)}catch(e){}if(!document.activeElement||!document.activeElement.matches('input'))render();else statusLine()}else statusLine()}
+  /* the playing track's Harmony values are still being worked out: look again now and then */
+  const cur=pCur();if(cur&&HV[cur.id]&&!HV[cur.id].complete)hvRow(cur.id);
+  if(k!==lastSt){lastSt=k;try{const c=await API.tracksSince(REV);if(c.full){const st=await API.state();loadTracks(st,false)}else{REV=c.rev;mergeTracks(c.tracks)}}catch(e){}
+    if(!document.activeElement||!document.activeElement.matches('input'))render();else statusLine()}else statusLine()}
 boot();
 })();
 

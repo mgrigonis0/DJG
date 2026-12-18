@@ -11,7 +11,7 @@ for pkg in ('librosa', 'soundfile', 'soxr', 'numba', 'llvmlite', 'tinytag', 'laz
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hidden += h
 hidden += collect_submodules('scipy.signal') + collect_submodules('sklearn.utils')
-hidden += ['djg_fast', 'energy_core', 'fastmed', 'fastmed2', 'fastpyin', 'fastviterbi']
+hidden += ['djg_fast', 'energy_core', 'fastmed', 'fastmed2', 'fastpyin', 'fastviterbi', 'fastcqt']
 
 a = Analysis(
     [os.path.join(here, 'djg_main.py')],

@@ -3,6 +3,9 @@ printed at start-up (the desktop shell passes both to the UI). Serves:
   GET  /api/state            everything the UI shows (library, your layer, graphs, settings, analysis status)
   GET  /api/status           scan / analysis progress
   GET  /api/detail?track=ID  one track's bulky analysis (bars, beats, phrases, per-beat notes) for harmonic matching
+  GET  /api/tracks?since=REV the tracks whose analysis changed since REV (or full=true: reload /api/state)
+  GET  /api/harmony?track=ID Harmony filter values of every other track while ID plays (worked out in the background)
+  GET  /api/pair?a=ID&b=ID   section-by-section harmonic scores of b coming in over a, all grids (the strips)
   POST /api/<method>         one change (see METHODS)
   GET  /audio/ID             the track's audio, with range requests, for preview
   GET  /                     the UI files, when started with --ui (development without the desktop shell)
@@ -24,36 +27,113 @@ class App:
     def __init__(self, lib, ana, runner):
         self.lib, self.ana, self.runner = lib, ana, runner
         self.rev = 0
-        runner.on_change(lambda what: self.bump())
+        self.full_rev = 0           # the last change that needs a full reload (scan, your edits)
+        self.track_rev = {}         # track id -> rev of its last new analysis
+        self._lock = threading.Lock()
+        self._tracks = {}           # prepared tracks for the strips (a few, most recent)
+        runner.on_change(self._runner_change)
+        threading.Thread(target=self._warm, daemon=True).start()
 
-    def bump(self):
+    @staticmethod
+    def _warm():
+        """Load the scorer (its kernels take about a second) before the first strips are asked for."""
+        try:
+            from .harmony import scorer
+            scorer.kernels()
+        except Exception:
+            pass
+
+    def bump(self, full=True):
         self.rev += 1
+        if full:
+            self.full_rev = self.rev
+
+    def _runner_change(self, what):
+        if what.startswith('analysis:'):
+            self.bump(full=False)
+            self.track_rev[what[9:]] = self.rev
+        elif what.startswith('harmony') or what == 'status':
+            self.bump(full=False)
+        else:
+            self.bump()
 
     # ----- reads
+    @staticmethod
+    def _entry(t, s, fails):
+        files = t['files']
+        return dict(
+            id=t['id'], artist=t['artist'] or '', title=t['title'] or '', rating=t['rating'],
+            files=[f['path'] for f in files], present=[f['path'] for f in files if f['present']],
+            missing=bool(files) and not any(f['present'] for f in files),
+            edit=t['edit'], analysed=bool(s), failed=fails.get(t['id']),
+            dur=(s or {}).get('duration') or t['duration'],
+            **({} if not s else dict(bpm=s['bpm'], bpm_energy=s['bpm_energy'], key=s['key'], cam=s['camelot'],
+                                     energy=s['energy'], energy_low=s['energy_low'], energy_peak=s['energy_peak'],
+                                     curve=s['curve'], tuning=s['tuning'], tconf=s['tconf'], bands=s.get('bands'))))
+
     def state(self):
+        rev = self.rev
         summ = self.ana.list_summaries()
         fails = self.ana.failures(VERSIONS)
-        tracks = []
-        for t in self.lib.list_tracks():
-            s = summ.get(t['id'])
-            files = t['files']
-            tracks.append(dict(
-                id=t['id'], artist=t['artist'] or '', title=t['title'] or '', rating=t['rating'],
-                files=[f['path'] for f in files], present=[f['path'] for f in files if f['present']],
-                missing=bool(files) and not any(f['present'] for f in files),
-                edit=t['edit'], analysed=bool(s), failed=fails.get(t['id']),
-                dur=(s or {}).get('duration') or t['duration'],
-                **({} if not s else dict(bpm=s['bpm'], bpm_energy=s['bpm_energy'], key=s['key'], cam=s['camelot'],
-                                         energy=s['energy'], energy_low=s['energy_low'], energy_peak=s['energy_peak'],
-                                         curve=s['curve'], tuning=s['tuning'], tconf=s['tconf'], bands=s.get('bands')))))
+        tracks = [self._entry(t, summ.get(t['id']), fails) for t in self.lib.list_tracks()]
         graphs = [self.lib.load_graph(g['id']) for g in self.lib.list_graphs()]
         return dict(
-            rev=self.rev, versions=VERSIONS, folders=self.lib.list_folders(), tracks=tracks,
+            rev=rev, versions=VERSIONS, folders=self.lib.list_folders(), tracks=tracks,
             tags=self.lib.list_tags(), assignments=self.lib.list_tag_assignments(),
             transitions=self.lib.list_transitions(), notes=self.lib.list_notes(), crates=self.lib.list_crates(),
             presets=self.lib.list_presets(), graphs=graphs,
             settings={k: self.lib.get_setting(k) for k in ('filters', 'harm', 'live', 'ontop')},
             status=self.runner.status())
+
+    def tracks_since(self, since):
+        """Only the tracks whose analysis changed since `since` (during analysis this replaces reloading everything)."""
+        rev = self.rev                      # read first: anything newer is sent again next time
+        if since < self.full_rev:
+            return dict(full=True, rev=rev)
+        ids = [t for t, r in list(self.track_rev.items()) if r > since]
+        fails = self.ana.failures(VERSIONS) if ids else {}
+        out = []
+        for tid in ids:
+            t = self.lib.get_track(tid)
+            if t:
+                s = self.ana.get_latest_summary(tid)
+                out.append(self._entry(t, s, fails))
+        return dict(full=False, rev=rev, tracks=out, status=self.runner.status())
+
+    def harmony(self, track_id):
+        vals, complete = self.ana.harm_row(track_id)
+        if not complete:
+            self.runner.harm_first = track_id
+        return dict(values=vals, complete=complete)
+
+    def _prepared(self, tid):
+        from .harmony import scorer
+        run = self.ana._latest(tid, 'id')
+        if not run:
+            return None
+        with self._lock:
+            c = self._tracks.get(tid)
+            if c and c[0] == run['id']:
+                return c[1]
+        det = self.ana.get_detail(tid)
+        t = scorer.Track(det)
+        with self._lock:
+            self._tracks[tid] = (run['id'], t)
+            while len(self._tracks) > 12:
+                self._tracks.pop(next(iter(self._tracks)))
+        return t
+
+    def pair(self, a, b):
+        """Rounded Normal and Strict of every section of b (columns) over every section of a (rows), for each grid."""
+        import numpy as np
+        from .harmony import scorer
+        A, B = self._prepared(a), self._prepared(b)
+        if A is None or B is None:
+            return None
+        out = {}
+        for g, r in scorer.pair_scores(A, B).items():
+            out[str(g)] = None if r is None else dict(s=np.floor(r[0] + .5).astype(int).tolist(), st=np.floor(r[1] + .5).astype(int).tolist())
+        return out
 
     def detail(self, track_id):
         d = self.ana.get_detail(track_id)
@@ -216,6 +296,13 @@ def make_handler(app, token, ui_dir):
                     return self._json(200, app.state())
                 if u.path == '/api/status':
                     return self._json(200, dict(rev=app.rev, status=app.runner.status()))
+                if u.path == '/api/tracks':
+                    return self._json(200, app.tracks_since(int(q.get('since', ['0'])[0] or 0)))
+                if u.path == '/api/harmony':
+                    return self._json(200, app.harmony(q.get('track', [''])[0]))
+                if u.path == '/api/pair':
+                    d = app.pair(q.get('a', [''])[0], q.get('b', [''])[0])
+                    return self._json(200 if d else 404, d or dict(error='not analysed'))
                 if u.path == '/api/detail':
                     d = app.detail(q.get('track', [''])[0])
                     return self._json(200 if d else 404, d or dict(error='not analysed'))

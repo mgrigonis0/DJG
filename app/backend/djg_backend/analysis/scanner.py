@@ -1,5 +1,6 @@
 """Library scan: finds audio files in the folders you added, recognises tracks by their audio (so a moved, renamed or
 duplicated file is the same track), and marks files that are gone as missing. Never deletes anything of yours."""
+import contextlib
 import hashlib
 import os
 
@@ -98,17 +99,35 @@ def scan(lib, progress=None):
             fp = fingerprint(p)
         except OSError:
             continue
-        t = lib.find_track_by_fingerprint(fp)
-        if t is None:
-            if known:   # the file at this path was replaced by different audio: it's a new track now
-                lib.remove_file(p)
-            artist, title, dur = read_tags(p)
-            t = lib.add_track(fp, artist, title, dur)
-            added += 1
-        elif not known:
-            moved += 1  # same audio found at a new path (moved, renamed, or a second copy)
-        lib.set_file(t['id'], p, st.st_size, st.st_mtime, True)
+        with batch(lib):          # this file's changes saved together (reading and hashing stay outside)
+            added, moved = _record(lib, p, st, known, fp, added, moved)
     # files we know about that weren't found (inside the scanned folders, or anywhere if the file is gone)
+    missing = 0
+    with batch(lib):
+        missing = _missing(lib, seen)
+    return dict(files=len(paths), added=added, moved=moved, missing=missing)
+
+
+def batch(lib):
+    b = getattr(lib, 'batch', None)
+    return b() if b else contextlib.nullcontext()
+
+
+def _record(lib, p, st, known, fp, added, moved):
+    t = lib.find_track_by_fingerprint(fp)
+    if t is None:
+        if known:   # the file at this path was replaced by different audio: it's a new track now
+            lib.remove_file(p)
+        artist, title, dur = read_tags(p)
+        t = lib.add_track(fp, artist, title, dur)
+        added += 1
+    elif not known:
+        moved += 1  # same audio found at a new path (moved, renamed, or a second copy)
+    lib.set_file(t['id'], p, st.st_size, st.st_mtime, True)
+    return added, moved
+
+
+def _missing(lib, seen):
     missing = 0
     for t in lib.list_tracks():
         for f in t['files']:
@@ -120,7 +139,7 @@ def scan(lib, progress=None):
                 missing += 1
             elif not f['present'] and exists:
                 lib.set_file_present(f['path'], True)
-    return dict(files=len(paths), added=added, moved=moved, missing=missing)
+    return missing
 
 
 def relink(lib, track_id, new_path):

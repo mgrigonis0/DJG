@@ -69,12 +69,15 @@ class _Tx:
 
     def __enter__(self):
         self.db.lock.acquire()
-        self.db.c.execute('BEGIN')
+        self.outer = not self.db.c.in_transaction      # inside another transaction: part of it
+        if self.outer:
+            self.db.c.execute('BEGIN')
         return self.db
 
     def __exit__(self, et, ev, tb):
         try:
-            self.db.c.execute('ROLLBACK' if et else 'COMMIT')
+            if self.outer:
+                self.db.c.execute('ROLLBACK' if et else 'COMMIT')
         finally:
             self.db.lock.release()
 
@@ -134,6 +137,10 @@ class SQLiteLibraryStore(LibraryStore):
     def __init__(self, path):
         self.db = _DB(path)
         self.db.migrate(LIBRARY_LAYOUT)
+
+    def batch(self):
+        """Several changes saved together (one write to disk instead of one per change)."""
+        return self.db.tx()
 
     # ----- folders
     def add_folder(self, path):
@@ -472,7 +479,17 @@ ANALYSIS_LAYOUT = [[
     """CREATE TABLE analysis (id INTEGER PRIMARY KEY, track_id TEXT NOT NULL, versions TEXT NOT NULL, created_at TEXT NOT NULL,
          ok INTEGER NOT NULL, error TEXT, summary TEXT, key_candidates TEXT, detail BLOB)""",
     """CREATE INDEX analysis_track ON analysis(track_id, id)""",
+], [
+    # Harmony filter values for every ordered pair of analysed tracks, worked out in the background (harmony/job.py).
+    # Each analysis run gets a small number n; a pair is stored under k = n_playing << 20 | n_incoming, as 8 uint16:
+    # 100 x value for grids 4, 8, 16, 32, each Normal then Strict (65535 = no value). upto: this track (as the playing
+    # one) has values for every incoming track numbered up to upto.
+    """CREATE TABLE harm_track (track_id TEXT PRIMARY KEY, n INTEGER NOT NULL UNIQUE, run INTEGER NOT NULL, upto INTEGER NOT NULL DEFAULT 0)""",
+    """CREATE TABLE harm (k INTEGER PRIMARY KEY, v BLOB NOT NULL)""",
+    """CREATE TABLE harm_meta (key TEXT PRIMARY KEY, value TEXT)""",
 ]]
+HARM_BITS = 20
+HARM_NONE = 65535
 
 
 class SQLiteAnalysisStore(AnalysisStore):
@@ -480,6 +497,7 @@ class SQLiteAnalysisStore(AnalysisStore):
     The bulky part (curves, beats, phrases, per-beat notes) is one zlib-compressed JSON block per row."""
 
     def __init__(self, path):
+        self.path = path
         self.db = _DB(path)
         self.db.migrate(ANALYSIS_LAYOUT)
 
@@ -537,3 +555,80 @@ class SQLiteAnalysisStore(AnalysisStore):
 
     def forget(self, track_id):
         self.db.x('DELETE FROM analysis WHERE track_id=?', (track_id,))
+
+    # ----- harmony values (pairs)
+    def _hmeta(self, key, value=None):
+        if value is None:
+            r = self.db.one('SELECT value FROM harm_meta WHERE key=?', (key,))
+            return r['value'] if r else None
+        self.db.x('INSERT INTO harm_meta VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (key, str(value)))
+
+    def harm_sync(self, scorer_version):
+        """Numbers the newest analysis run of every track; a re-analysed track gets a new number, so its old values are
+        dropped and it is worked out again. Returns {track_id: (n, run, upto)}."""
+        with self.db.tx():
+            if self._hmeta('scorer') != str(scorer_version):
+                self.db.x('DELETE FROM harm')
+                self.db.x('DELETE FROM harm_track')
+                self._hmeta('scorer', scorer_version)
+                self._hmeta('next', 1)
+            nxt = int(self._hmeta('next') or 1)
+            runs = {r['track_id']: r['m'] for r in self.db.q('SELECT track_id, MAX(id) m FROM analysis WHERE ok=1 GROUP BY track_id')}
+            have = {r['track_id']: (r['n'], r['run'], r['upto']) for r in self.db.q('SELECT * FROM harm_track')}
+            changed = False
+            for tid in have:
+                if tid not in runs:
+                    self.db.x('DELETE FROM harm_track WHERE track_id=?', (tid,))
+                    changed = True
+            for tid, run in runs.items():
+                h = have.get(tid)
+                if h is None or h[1] != run:
+                    self.db.x('INSERT INTO harm_track VALUES (?,?,?,0) ON CONFLICT(track_id) DO UPDATE SET n=excluded.n, run=excluded.run, upto=0',
+                              (tid, nxt, run))
+                    nxt += 1
+                    changed = changed or h is not None
+            self._hmeta('next', nxt)
+            if changed:   # values of runs that are gone, on either side
+                m = (1 << HARM_BITS) - 1
+                self.db.x(f'DELETE FROM harm WHERE (k >> {HARM_BITS}) NOT IN (SELECT n FROM harm_track) OR (k & {m}) NOT IN (SELECT n FROM harm_track)')
+            return {r['track_id']: (r['n'], r['run'], r['upto']) for r in self.db.q('SELECT * FROM harm_track')}
+
+    def harm_save(self, track_id, n, values, upto):
+        """values: [(n_incoming, 8 numbers or None)]. Ignored if the track was re-analysed meanwhile."""
+        import struct
+        with self.db.tx():
+            r = self.db.one('SELECT n FROM harm_track WHERE track_id=?', (track_id,))
+            if not r or r['n'] != n:
+                return False
+            rows = [((n << HARM_BITS) | bn, struct.pack('<8H', *[HARM_NONE if x is None or x != x else int(round(x * 100)) for x in v]))
+                    for bn, v in values]
+            self.db.c.executemany('INSERT INTO harm VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', rows)
+            self.db.x('UPDATE harm_track SET upto=? WHERE track_id=? AND upto<?', (upto, track_id, upto))
+            return True
+
+    def harm_row(self, track_id):
+        """Harmony values of every incoming track while track_id plays: ({incoming_id: [8 values or None]}, complete)."""
+        import struct
+        r = self.db.one('SELECT n, upto, run FROM harm_track WHERE track_id=?', (track_id,))
+        if not r:
+            return {}, False
+        # only values of the newest analysis runs (a re-analysed track is left out until it is redone)
+        runs = {x['track_id']: x['m'] for x in self.db.q('SELECT track_id, MAX(id) m FROM analysis WHERE ok=1 GROUP BY track_id')}
+        rows = self.db.q('SELECT track_id, n, run FROM harm_track')
+        ids = {x['n']: x['track_id'] for x in rows if runs.get(x['track_id']) == x['run']}
+        stale = len(ids) < len(rows) or len(runs) > len(rows)
+        if r['n'] not in ids:
+            return {}, False
+        lo = r['n'] << HARM_BITS
+        out = {}
+        for x in self.db.q('SELECT k, v FROM harm WHERE k >= ? AND k < ?', (lo, lo + (1 << HARM_BITS))):
+            b = ids.get(x['k'] & ((1 << HARM_BITS) - 1))
+            if b:
+                out[b] = [None if u == HARM_NONE else u / 100 for u in struct.unpack('<8H', x['v'])]
+        return out, not stale and r['upto'] >= max(ids)
+
+
+def read_latest_detail(conn, track_id):
+    """(run, detail) of a track's newest successful analysis, from a plain sqlite3 connection (background workers)."""
+    r = conn.execute('SELECT id, detail FROM analysis WHERE track_id=? AND ok=1 ORDER BY id DESC LIMIT 1', (track_id,)).fetchone()
+    return (r[0], json.loads(zlib.decompress(r[1]))) if r else (None, None)

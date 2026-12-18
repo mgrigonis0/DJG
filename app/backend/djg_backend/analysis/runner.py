@@ -52,7 +52,9 @@ class Runner:
         self.lib, self.ana = lib, ana
         self.workers = workers or default_workers()
         self.cache_dir = cache_dir
-        self.state = dict(phase='idle', scan_done=0, scan_total=0, total=0, done=0, failed=0, current=[], last_scan=None)
+        self.state = dict(phase='idle', scan_done=0, scan_total=0, total=0, done=0, failed=0, current=[], last_scan=None,
+                          harm_done=0, harm_total=0)
+        self.harm_first = None          # the playing track: its Harmony values are worked out first
         self._wake = threading.Event()
         self._lock = threading.Lock()
         self._listeners = []
@@ -89,6 +91,7 @@ class Runner:
                 self._set(last_scan=res)
                 self._changed('library')
                 self._analyse_pending()
+                self._harmony_pending()
             except Exception:
                 traceback.print_exc()
             finally:
@@ -154,3 +157,47 @@ class Runner:
                     started = True
                     while len(futs) < self.workers and submit():
                         pass
+
+    def _harmony_pending(self):
+        """Harmony filter values for every pair not done yet (harmony/job.py). Stops early when a scan is asked for,
+        so new music is analysed first; the rest is picked up after."""
+        from ..harmony import job
+        jobs, top = job.plan(self.ana, self.harm_first)
+        if not jobs:
+            return
+        total = sum(len(j[2]) for j in jobs)
+        self._set(phase='harmony', harm_total=total, harm_done=0, current=[])
+        ctx = mp.get_context('spawn')
+        from concurrent.futures import wait, FIRST_COMPLETED
+        with ProcessPoolExecutor(self.workers, mp_context=ctx, initializer=job.worker_init,
+                                 initargs=(self.cache_dir, self.ana.path)) as ex:
+            pending = list(jobs)
+            futs = {}
+
+            def submit():
+                if not pending or self._wake.is_set():
+                    return False
+                i = next((k for k, j in enumerate(pending) if j[0] == self.harm_first), 0)
+                j = pending.pop(i)
+                futs[ex.submit(job.values, j[0], j[2])] = j
+                return True
+
+            submit()                    # first alone: numba compiles into its cache (see _analyse_pending)
+            started = False
+            while futs:
+                done, _ = wait(list(futs), return_when=FIRST_COMPLETED)
+                for f in done:
+                    tid, n, bids, bns = futs.pop(f)
+                    try:
+                        self.ana.harm_save(tid, n, list(zip(bns, f.result())), top)
+                    except Exception:
+                        traceback.print_exc()
+                    self._set(harm_done=self.state['harm_done'] + len(bids))
+                    if tid == self.harm_first:
+                        self._changed('harmony:' + tid)
+                    submit()
+                if not started:
+                    started = True
+                    while len(futs) < self.workers and submit():
+                        pass
+        self._changed('harmony')

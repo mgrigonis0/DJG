@@ -60,3 +60,10 @@ Assumes its cores are 1.3-2x slower than the container's.
 | 13" (2 cores) | 43-66 h (one at a time) | 1.7-2.6 h |
 | 15" (4 cores) | 43-66 h (one at a time) | 1-1.8 h |
 Memory: ~0.7-1.1 GB per worker for 3-6 min tracks, so 4 workers fit in 8 GB.
+
+## Third pass (18 Dec 2026), outputs identical on all 51 test tracks (raw, beats_stable, energy, waveform, app records)
+13. **CQT filter product without a transposed copy** (`fastcqt.py`): librosa multiplies a sparse filter basis by each
+    octave's STFT; scipy first copied the STFT into C order. A numba loop reads it as it is, same sums in the same order.
+14. **One inverse STFT fewer**: the inverse STFT is linear and the margin-1 masks add up to 1, so the percussive signal is
+    the signal minus its harmonic part.
+Together about 4%: 1.88 -> 1.81 s of CPU per audio minute (51 tracks, 193 audio-min, 4 workers).

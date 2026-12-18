@@ -21,6 +21,9 @@
     state:()=>get('/api/state'),
     status:()=>get('/api/status'),
     detail:id=>get('/api/detail?track='+encodeURIComponent(id)),
+    tracksSince:rev=>get('/api/tracks?since='+rev),
+    harmony:id=>get('/api/harmony?track='+encodeURIComponent(id)),
+    pair:(a,b)=>get('/api/pair?a='+encodeURIComponent(a)+'&b='+encodeURIComponent(b)),
     audioURL:id=>`${base}/audio/${encodeURIComponent(id)}?t=${encodeURIComponent(token)}`,
     /* one change; returns its result, or undefined after showing the error */
     async call(method,params){
