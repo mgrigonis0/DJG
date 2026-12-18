@@ -19,7 +19,7 @@ jobs:
         with: { python-version: '3.13' }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - run: pip install pytest tinytag
+      - run: pip install -r requirements.txt pytest tinytag
       - name: Storage, scan and analysis tests
         working-directory: app/backend
         run: python -m pytest -q tests
