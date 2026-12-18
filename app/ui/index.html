@@ -12,12 +12,18 @@
 </header>
 <div id="frame" class="lay-B">
   <div class="zone" id="zL"><div class="zh" id="zLh"></div><div class="zb" id="zLb"></div></div>
-  <div class="zone" id="zC"><div class="zh" id="zCh"></div><div class="zb" id="zCb"></div></div>
+  <div class="zone" id="zC"><div class="zh" id="zCh"></div><div class="zb" id="zCb"><div class="emptyhint" id="bootMsg">Starting DJ Graph…</div></div></div>
   <div class="zone" id="zR"><div class="zh" id="zRh"></div><div class="zb" id="zRb"></div></div>
 </div>
 <div id="compact"></div>
 <footer id="pv"><span>Preview: nothing playing. ▶ on any track previews it.</span></footer>
 <div class="toast" id="toast"></div>
+<script>
+/* real: show any error that stops the page, instead of an empty window */
+(function(){function show(m){var b=document.getElementById('zCb');if(b)b.innerHTML='<div class="emptyhint" style="user-select:text">Something went wrong: '+String(m).replace(/[<&]/g,function(c){return c=='<'?'&lt;':'&amp;'})+'</div>'}
+  window.addEventListener('error',function(e){show((e.message||e.error)+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
+  window.addEventListener('unhandledrejection',function(e){show(e.reason&&e.reason.message||e.reason)});})();
+</script>
 <script src="vendor/score.js"></script>
 <script src="vendor/score2.js"></script>
 <script src="js/scoring.js"></script>

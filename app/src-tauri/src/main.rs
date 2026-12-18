@@ -50,7 +50,14 @@ fn main() {
         .setup(|app| {
             let info = Arc::new(Mutex::new(BackendInfo::default()));
             let mut cmd = backend_command(app.handle());
-            cmd.arg("--watch-stdin").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+            // the background process's messages and errors go to ~/Library/Logs/DJ Graph/backend.log
+            let log = app.path().home_dir().ok().and_then(|h| {
+                let dir = h.join("Library").join("Logs").join("DJ Graph");
+                std::fs::create_dir_all(&dir).ok()?;
+                std::fs::File::create(dir.join("backend.log")).ok()
+            });
+            let err = match log { Some(f) => Stdio::from(f), None => Stdio::inherit() };
+            cmd.arg("--watch-stdin").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(err);
             let child = match cmd.spawn() {
                 Ok(mut child) => {
                     let out = child.stdout.take().unwrap();

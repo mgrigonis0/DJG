@@ -6,9 +6,13 @@
     if(base)return;
     const tauri=root.__TAURI__;
     if(tauri&&tauri.core){
-      for(let i=0;i<200;i++){const info=await tauri.core.invoke('backend_info');if(info&&info.port){base=`http://127.0.0.1:${info.port}`;token=info.token;return}
-        await new Promise(r=>setTimeout(r,100))}
-      throw new Error('the background process did not start');
+      /* the first start after installing can take a minute on an older Mac (macOS checks every file of the bundle) */
+      const t0=Date.now(),msg=document.querySelector('#bootMsg');
+      const ask=()=>Promise.race([tauri.core.invoke('backend_info'),new Promise((_,no)=>setTimeout(()=>no(new Error('the app did not answer')),5000))]);
+      while(Date.now()-t0<300000){const info=await ask();if(info&&info.port){base=`http://127.0.0.1:${info.port}`;token=info.token;return}
+        const s=Math.round((Date.now()-t0)/1000);if(msg&&s>=3)msg.textContent=`Starting the background process… ${s}s (the first start can take a minute)`;
+        await new Promise(r=>setTimeout(r,250))}
+      throw new Error('the background process did not start within 5 minutes');
     }
     base=location.origin;token=new URLSearchParams(location.search).get('t')||'';
   }

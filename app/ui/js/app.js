@@ -562,7 +562,7 @@ async function boot(){
   try{const st=await API.state();loadState(st,true);
     const lv=st.settings.live;if(lv&&lv.P&&lv.P.route&&lv.P.route.length&&lv.P.route.every(r=>T[r.t]))RES=lv;
     if(!U.libSel)U.libSel=TRACKS[0]?.id||null;render()}
-  catch(e){$('#zCb').innerHTML=`<div class="emptyhint">Can't reach the DJ Graph background process: ${esc(e.message)}</div>`;console.error(e);return}
+  catch(e){$('#zCb').innerHTML=`<div class="emptyhint">Can't reach the DJ Graph background process: ${esc(e.message)}<br><br>Details are in ~/Library/Logs/DJ Graph/backend.log</div>`;console.error(e);return}
   setInterval(poll,1500)}
 let lastSt='';
 async function poll(){let r;try{r=await API.status()}catch(e){return}STATUS=r.status;const k=JSON.stringify([r.status.phase,r.status.done,r.status.failed,r.status.scan_total,r.status.last_scan]);
