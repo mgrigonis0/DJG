@@ -33,8 +33,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-latest, name: DJ-Graph-alpha-macOS-AppleSilicon }   # M1 and newer
-          - { runner: macos-15-intel, name: DJ-Graph-alpha-macOS-Intel }
+          - { runner: macos-latest, name: DJ-Graph-alpha-macOS-AppleSilicon, wheels: macosx_12_0_arm64 }   # M1 and newer
+          - { runner: macos-15-intel, name: DJ-Graph-alpha-macOS-Intel, wheels: macosx_12_0_x86_64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -44,8 +44,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - uses: dtolnay/rust-toolchain@stable
+      # The runners have a newer macOS than the app supports (12 Monterey), so pip would pick packages built for the
+      # runner's version. Ask for packages that run on macOS 12 instead.
       - name: Python dependencies
-        run: pip install -r requirements.txt pyinstaller tinytag
+        run: |
+          pip install pyinstaller
+          pip install --only-binary=:all: --platform ${{ matrix.wheels }} --python-version 3.13 --implementation cp \
+            --target "$RUNNER_TEMP/site" -r requirements.txt tinytag
+          echo "PYTHONPATH=$RUNNER_TEMP/site" >> "$GITHUB_ENV"
       - name: Bundle the background process
         run: pyinstaller --noconfirm --log-level WARN --distpath app/backend/dist --workpath build/pyi app/backend/djg-backend.spec
       - name: Check the bundled background process starts
