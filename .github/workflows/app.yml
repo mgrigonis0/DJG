@@ -1,5 +1,5 @@
-# DJ Graph alpha app: tests on every change to the app, and the macOS (Apple Silicon) build.
-# The macOS build uses GitHub's macOS runners, which count 10x against a private repo's free Actions minutes, so it
+# DJ Graph alpha app: tests on every change to the app, and the macOS builds (Apple Silicon and Intel).
+# The macOS build uses GitHub's macOS runners, which count 10x against a private repo's free Actions minutes (free on a public repo), so it
 # runs only when the app, pipeline or this file change on a claude/* branch or main, or when started by hand
 # (Actions tab > "DJ Graph app" > Run workflow). The .dmg is attached to the run as an artifact.
 name: DJ Graph app
@@ -29,7 +29,13 @@ jobs:
 
   macos:
     needs: test
-    runs-on: macos-latest      # Apple Silicon
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, name: DJ-Graph-alpha-macOS-AppleSilicon }   # M1 and newer
+          - { runner: macos-15-intel, name: DJ-Graph-alpha-macOS-Intel }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +61,6 @@ jobs:
           npx tauri build --bundles app,dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: DJ-Graph-alpha-macOS
+          name: ${{ matrix.name }}
           path: app/src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
