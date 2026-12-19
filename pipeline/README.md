@@ -77,3 +77,13 @@ every input-independent value folded for a fixed 10 s window; outputs match onnx
 disagree about bar 1, then a Viterbi over beats lets bar 1 change phase after a stray half bar. Cost about 0.75 s per
 audio minute (~40% of analysis). Test: 8 tracks + 16 copies with 1 extra bar / 2 extra beats: bar lines right on both
 sides in 8/8 and 6/8 (others 62-68%); the old kick-phase guess was a beat off from Beat This in 5 of the 8 originals.
+
+Fix (19 Dec 2026, phrase marks a beat or two off): the bars were laid on librosa's beat grid, whose tempo is often a
+little off (it settles on round BPMs: 126.19 for a 126.0 track), so bars slid most of a beat against the music over a
+track; its beats also sat 20-100 ms off the network's (on the off-beat in one track), so the downbeat window missed
+the peaks and slices came out "unsure". `grid_fit` now sets tempo and phase from the network's own beats in the heard
+slices (search within +-0.6% of librosa's tempo); a slice is also "sure" on a clear relative lead; the Viterbi
+evidence is scaled so a heard downbeat counts 1. No extra slices. Check on 13 FMA tracks, originals and copies with 1
+or 2 beats inserted, scored as the share of the network's whole-track downbeat peaks that a bar line hits within 70 ms:
+originals 55% -> 73%, +1 beat 53% -> 70%, +2 beats 50% -> 71%; no track worse. Not fixed: two tracks where the
+network hears a different beat level than librosa (swung hip-hop, 84 vs 126 BPM) keep librosa's grid.

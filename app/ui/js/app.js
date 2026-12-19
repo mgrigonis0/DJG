@@ -95,7 +95,7 @@ function ebars(t,ph,h,seek,n){const b=t.bands;const cols=shrink(b?b.map(x=>[x[0]
 function wfOf(t){const d=det(t);if(!d||!d.waveform)return null;if(!d._wf){const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));d._wf={rate:d.waveform.rate,lo:dec(d.waveform.lo),mi:dec(d.waveform.mi),hi:dec(d.waveform.hi)}}return d._wf}
 /* the section of the chosen grid size (4/8/16/32 bars) that the cursor is in, as [start s, end s] */
 function zoomRange(t){const ps=secs(t);const i=secAt(t,P.pos);if(ps&&i>=0)return [ps[i].t0,ps[i].t1];const L=S.harm.grid*240/(t.bpm||120);const a=Math.floor(P.pos/L)*L;return [a,Math.min(durOf(t),a+L)]}
-function zbars(t,h){const [a,b]=zoomRange(t);const w=wfOf(t);const N=120;const cols=[];
+function zbars(t,h){const [a,b]=zoomRange(t);U.zr=[a,b];const w=wfOf(t);const N=120;const cols=[];
   if(w)for(let k=0;k<N;k++){const i0=Math.floor((a+(b-a)*k/N)*w.rate),i1=Math.max(i0+1,Math.floor((a+(b-a)*(k+1)/N)*w.rate));let l=0,m=0,hh=0,c=0;for(let i=i0;i<i1&&i<w.lo.length;i++){l+=w.lo[i];m+=w.mi[i];hh+=w.hi[i];c++}c=(c||1)*255;cols.push([l/c,m/c,hh/c])}
   const marks=phrases(t).map(bb=>barTime(t,bb)).filter(x=>x>a&&x<b).map(x=>`<i class="phz" style="left:${(x-a)/(b-a)*100}%"></i>`).join('');
   const bl=[];const d=det(t);if(d)d.bars.forEach(x=>{if(x>a&&x<b)bl.push(`<i class="zbl" style="left:${(x-a)/(b-a)*100}%"></i>`)});
@@ -334,12 +334,14 @@ function npToggle(){const t=pCur();if(!t)return;if(P.playing){npStop();savLive()
 let lvT=0;setInterval(()=>{if(!P.playing)return;const t=pCur();if(!t)return;P.pos=Math.min(durOf(t),NPA.currentTime||P.pos);if(++lvT%5===0)savLive();tickUI()},200);
 let seekEl=null;
 function seekTo(e){const r=seekEl.getBoundingClientRect();const t=pCur();if(!t)return;const f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
-  const [a,b]=seekEl.dataset.seek==='z'?zoomRange(t):[0,durOf(t)];P.pos=a+f*(b-a);if(P.playing){try{NPA.currentTime=P.pos}catch(_){}}tickUI()}
+  const [a,b]=seekEl.dataset.seek==='z'?(U.zr||zoomRange(t)):[0,durOf(t)];P.pos=a+f*(b-a);if(P.playing){try{NPA.currentTime=P.pos}catch(_){}}tickUI()}
 document.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-seek]');if(!el||!live())return;seekEl=el;el.setPointerCapture?.(e.pointerId);seekTo(e);e.preventDefault()});
 document.addEventListener('pointermove',e=>{if(seekEl)seekTo(e)});
 document.addEventListener('pointerup',()=>{if(seekEl){seekEl=null;savLive();if(U.npZoom)render()}});
 function tickUI(){const t=pCur();if(!t||U.tab!=='play')return;
-  if(U.npZoom){const [a,b]=zoomRange(t);if(P.pos<a||P.pos>b){render();return}document.querySelectorAll('.phz-z').forEach(x=>x.style.left=((P.pos-a)/(b-a)*100)+'%')}
+  /* zoomed: once the section the cursor is in is not the one on screen (U.zr, kept by zbars), draw it. This used to
+     test the cursor against zoomRange(), which is always the cursor's own section, so the view never moved on. */
+  if(U.npZoom){const z=zoomRange(t),[a,b]=U.zr||z;if(z[0]!==a||z[1]!==b){render();return}document.querySelectorAll('.phz-z').forEach(x=>x.style.left=((P.pos-a)/(b-a)*100)+'%')}
   document.querySelectorAll('.blk.now .ph:not(.phz-z)').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('.blk.now .tm').forEach(x=>x.innerHTML=timeHTML(t));
   const gn=$('#gnow');if(gn)gn.innerHTML=gridNow(t);const np=$('#nphr');if(np)np.textContent=phraseShort(t);
   const k=secAt(t,P.pos)+':'+S.harm.grid+':'+(P.pick||'');if(P.pick&&U.rsel==null&&k!==U.lastPh){U.lastPh=k;const m=$('#mesh');if(m)m.innerHTML=meshIn(t,T[P.pick])}}
