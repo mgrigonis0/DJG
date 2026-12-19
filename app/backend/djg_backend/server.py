@@ -125,15 +125,18 @@ class App:
 
     def pair(self, a, b):
         """Rounded Normal and Strict of every section of b (columns) over every section of a (rows), for each grid:
-        the share of their bar pairs that fit (barscore.py)."""
+        the share of their bar pairs that fit (barscore.py). `bass`: the bass clash meter's numbers (bassclash.py)."""
         import numpy as np
         from .harmony import barscore
         A, B = self._prepared(a), self._prepared(b)
         if A is None or B is None:
             return None
+        from .harmony import bassclash
+        bass = bassclash.pair_bass(A, B)
         out = {}
         for g, r in barscore.pair_sections(A, B).items():
-            out[str(g)] = None if r is None else dict(s=np.floor(r[0] + .5).astype(int).tolist(), st=np.floor(r[1] + .5).astype(int).tolist())
+            out[str(g)] = None if r is None else dict(s=np.floor(r[0] + .5).astype(int).tolist(), st=np.floor(r[1] + .5).astype(int).tolist(),
+                                                      bass=bass.get(g))
         return out
 
     def detail(self, track_id):

@@ -166,6 +166,7 @@ class Track:
         W = P['win']
         self.V = vecs(det['R'])
         self.n = len(self.V)
+        self.vmean = _th(self.V.mean(0)) if self.n else np.zeros(36)    # the whole track, for bassclash.py
         self.phrases = det.get('phrases') or {}
         cs = np.vstack([np.zeros((1, 36)), np.cumsum(self.V, 0)]) if self.n else np.zeros((1, 36))
         self.cs = cs

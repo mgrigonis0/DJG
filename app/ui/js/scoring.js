@@ -69,6 +69,28 @@
   }
   const fsig = fs => JSON.stringify(fs.map(f => [f.type, f.tag || '', f.w]).sort());
 
-  const api = { camRaw, camStrict, bpmScore, enScore, stars, near, tagLabel, makeScorer, fsig };
+  /* Bass clash meter (cue view). o: Now's bass under Next's notes, n: Next's bass under Now's notes, b: the two basses
+     together; each 40 (red) .. 90 (green) from the backend (harmony/bassclash.py), with the clashing note pair
+     [Now's note, Next's note] as pitch classes. The meter shows the worst of the three and what to do about it. */
+  const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const BASS_OK = 74;
+  function bassAdvice(o, n, b, op, np, bp) {
+    const v = Math.min(o, n, b);
+    const ok = p => p && p[0] >= 0 && p[1] >= 0;
+    let txt, notes = '';
+    if (o < BASS_OK && n < BASS_OK) txt = 'One bass at a time';
+    else if (o < BASS_OK) txt = 'Cut Now\'s bass early';
+    else if (n < BASS_OK) txt = 'Bring Next\'s bass in late';
+    else if (b < BASS_OK) txt = 'Swap the basses, don\'t cross';
+    else txt = 'Basses can cross';
+    if (v < BASS_OK) {
+      if (v === o) { if (ok(op)) notes = `${NN[op[0]]} bass vs ${NN[op[1]]}` }
+      else if (v === n) { if (ok(np)) notes = `${NN[np[1]]} bass vs ${NN[np[0]]}` }
+      else if (ok(bp)) notes = `${NN[bp[0]]} vs ${NN[bp[1]]} bass`;
+    }
+    return { v, txt, notes };
+  }
+
+  const api = { bassAdvice, camRaw, camStrict, bpmScore, enScore, stars, near, tagLabel, makeScorer, fsig };
   if (typeof module !== 'undefined') module.exports = api; else root.DJGScoring = api;
 })(this);
