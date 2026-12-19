@@ -69,6 +69,15 @@
   }
   const fsig = fs => JSON.stringify(fs.map(f => [f.type, f.tag || '', f.w]).sort());
 
-  const api = { camRaw, camStrict, bpmScore, enScore, stars, near, tagLabel, makeScorer, fsig };
+  /* Bass clash meter (cue view): Now playing's bass against Next's bass, 40 (red) .. 90 (green), from the backend
+     (harmony/bassclash.py), with the clashing pair [Now's bass note, Next's bass note] as pitch classes (-1: none).
+     The note names are shown only when it isn't green. */
+  const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const BASS_OK = 74;
+  function bassMeter(v, p) {
+    return { v, notes: v < BASS_OK && p && p[0] >= 0 && p[1] >= 0 ? `${NN[p[0]]} vs ${NN[p[1]]}` : '' };
+  }
+
+  const api = { bassMeter, camRaw, camStrict, bpmScore, enScore, stars, near, tagLabel, makeScorer, fsig };
   if (typeof module !== 'undefined') module.exports = api; else root.DJGScoring = api;
 })(this);

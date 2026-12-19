@@ -189,6 +189,14 @@ function meshIn(cur,inc){const b=secs(inc);if(!b)return '';const rv=U.rsel!=null
 /* reverse mode: the picked section of Next against every section of Now playing */
 function revRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b||!b[U.rsel])return null;const m=pairS(cur,inc);
   if(!m||m.s.length!==a.length)return null;return a.map((pa,i)=>({s:m.s[i][U.rsel],st:m.st[i][U.rsel]}))}
+/* bass clash meter: Now playing's bass against Next's bass (harmony/bassclash.py), for the section playing now against
+   the picked section of Next, or else Next as a whole. The strips assume a bass swap (Now playing scored without its
+   bass), so this is the one place that says whether the two basslines can run together. Small on purpose. */
+function bassMeter(cur,inc){const m=pairS(cur,inc),bm=m&&m.bass;if(!bm)return '';const i=Math.max(0,secAt(cur,P.pos)),b=secs(inc);
+  const pk=U.rsel!=null&&b&&U.rsel<b.length;const at=k=>pk?(bm[k][i]||[])[U.rsel]:((bm.w[k][i]||[])[0]);
+  const v=at('b');if(v==null)return '';const a=DJGScoring.bassMeter(v,at('bp'));
+  const tip=`Both basslines together: ${v} (40 red, 90 green), for the section playing now against ${pk?'the picked section of Next':'Next as a whole'}. The coloured sections assume you swap the basses.`;
+  return `<div class="bassm" title="${tip}"><span class="bl">Bass vs bass</span><span class="bmv" style="background:${meshCol(a.v)}">${a.v}</span>${a.notes?`<span class="bmn">${a.notes}</span>`:''}</div>`}
 function gridNow(t){const ps=secs(t);const ph=`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`;if(!ps)return ph;const i=secAt(t,P.pos);
   const pk=P.pick?T[P.pick]:null;const rv=U.rsel!=null&&pk?revRow(t,pk):null;
   return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:''}"></span>`}).join('')+ph}
@@ -207,7 +215,7 @@ function playHTML(){const t=pCur(),pk=P.pick?T[P.pick]:null;const pv=P.route.len
     <div class="ctl">${npBtn()}${zoomBtn()}<span class="sp"></span><span id="nphr">${phraseShort(t)}</span></div>
     <div class="rates"><span class="rp"><span class="rl">Track</span>${starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating of this track')}</span>${pv?`<span class="rp"><span class="rl mixl" title="${esc(pv.title)} → ${esc(t.title)}">Mix from ${esc(pv.title)}</span>${starsHTML(transOf(pv.id,t.id)||0,`data-act="rate" data-a="${pv.id}" data-b="${t.id}"`,'Your rating of the mix into this track')}</span>`:''}</div>`:''}</div>`;
   h+=`<div class="blk nxt"><div class="lb"><span>Next${U.rsel!=null&&pk&&secs(pk)&&secs(pk)[U.rsel]?` · bars ${secs(pk)[U.rsel].b0+1}–${secs(pk)[U.rsel].b1} picked`:''}</span><span class="sp"></span>${kf!=null?`<span class="kf" style="color:${scol(kf)}">${t.cam} → ${pk.cam} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
-    <div class="tt">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="mt">${meta(pk)}</div>`:''}${pk?ebars(pk,0,24,0,100):''}${t&&pk?`<div class="mesh nx ${U.rsel!=null?'rv':''}" id="mesh">${meshIn(t,pk)}</div>`:''}
+    <div class="tt">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="mt">${meta(pk)}</div>`:''}${pk?ebars(pk,0,24,0,100):''}${t&&pk?`<div class="mesh nx ${U.rsel!=null?'rv':''}" id="mesh">${meshIn(t,pk)}</div>`:''}${t&&pk?bassMeter(t,pk):''}
     <div class="act">${P.hist.length?`<button class="undo" data-act="undo" title="Put ${esc(pv?.title||'')} back as Now playing">${ICON.undo} Undo</button>`:''}<button class="pri mixin" ${pk?`data-act="mix" title="${esc(pk.title)}"`:'disabled'}>${t?'Mix in':'Start'}</button>${live()?`<button class="${ea?'armd':'ghost'} endb" data-act="endset" data-arm="endset">${ea?'End set?':'End set'}</button>`:''}</div></div>`;
   h+=`<div class="hset"><span>Grid</span><span class="seg">${[4,8,16,32].map(n=>`<button data-act="grid" data-v="${n}" aria-pressed="${S.harm.grid===n}">${n}</button>`).join('')}</span><span>bars</span><span class="sp"></span><span>Key</span><span class="seg">${['normal','strict'].map(m=>`<button data-act="hmode" data-v="${m}" aria-pressed="${S.harm.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</span></div>`;
   h+=`<div class="nxs">${scopeSel()}<input id="q" type="search" placeholder="Search" value="${esc(U.q)}" aria-label="Search your library"></div>`+filtersBlock();
@@ -253,7 +261,8 @@ function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key <selec
 /* ---------- the "?" layer ---------- */
 const HELP=[
   ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Stars: your rating of the track and of the mix into it.'],
-  ['.blk.nxt','Next','Its sections show how each sits over the section playing now: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
+  ['.blk.nxt','Next','Its sections show how each sits over the section playing now, with Now playing\'s bass cut as in a bass swap: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
+  ['.bassm','Bass vs bass','How Now playing\'s bass and Next\'s bass sound together, if you let them cross: green, they can run together for a while; red, swap them quickly. Clashing notes are shown when it isn\'t green. It follows the section playing now, against the section of Next you picked or else all of Next.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
   ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
   ['#scope','Look in','All tracks, or one folder with its subfolders. The list and the search only show tracks from here. Scroll down for more.'],

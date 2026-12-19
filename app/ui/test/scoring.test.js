@@ -86,3 +86,9 @@ test('ranking: best first, ties by title; plain lists by title', () => {
 test('preset signature ignores order and ids', () => {
   assert.equal(S.fsig([{ id: 1, type: 'key', w: 100 }, { id: 2, type: 'bpm', w: 50 }]), S.fsig([{ type: 'bpm', w: 50 }, { type: 'key', w: 100 }]));
 });
+
+test('bass clash meter: note names only when it is not green', () => {
+  assert.deepEqual(S.bassMeter(43, [7, 6]), { v: 43, notes: 'G vs F#' });
+  assert.deepEqual(S.bassMeter(88, [7, 6]), { v: 88, notes: '' });
+  assert.deepEqual(S.bassMeter(50, [-1, -1]), { v: 50, notes: '' });
+});
