@@ -28,6 +28,8 @@ header b{font-weight:600;flex:none}
 nav{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);flex:none}
 nav button{flex:1;border:0;background:none;color:var(--mute);min-height:26px}nav button[aria-selected=true]{background:var(--panel2);color:var(--hi)}
 main{flex:1;overflow:auto;position:relative}
+/* Play: the analysis blocks keep their height at the top and only the track list scrolls; if the window is too short for even a usable list, the whole screen scrolls as before */
+main.playv{display:flex;flex-direction:column}main.playv>*{flex:none}main.playv>#list{flex:1 1 0;min-height:180px;overflow-y:auto;overscroll-behavior:contain}
 .emptyhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
 
 /* now playing and next */

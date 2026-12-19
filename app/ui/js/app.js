@@ -284,9 +284,9 @@ addEventListener('resize',()=>{if(U.help)drawHelp()});
 function render(){if(U.drag){U.pend=true;return}queueMicrotask(()=>{if(U.help)drawHelp()});
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===U.tab));
   const pb=$('#pinB');if(!pb.firstChild)pb.innerHTML=ICON.pin;pb.classList.toggle('on',S.ontop);
-  const m=$('#main');const st=m.scrollTop;
+  const m=$('#main');const st=m.scrollTop,ls=$('#list')?.scrollTop||0;m.classList.toggle('playv',U.tab==='play');
   m.innerHTML=U.tab==='play'?playHTML():U.tab==='sets'?`<div class="pad">${setsHTML()}</div>`:`<div class="pad">${libHTML()}</div>`;
-  m.scrollTop=st;savLive();statusLine()}
+  m.scrollTop=st;const l=$('#list');if(l)l.scrollTop=ls;savLive();statusLine()}
 function statusLine(){const st=STATUS||{};const el=$('#anaSt');if(!el)return;const lt=libTracks(),n=lt.length,a=lt.filter(t=>t.analysed).length;
   el.textContent=st.phase==='scanning'?`Scanning ${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`Analysing ${st.done}/${st.total}`:st.phase==='harmony'&&st.harm_total?`Harmony ${Math.floor(100*st.harm_done/st.harm_total)}%`:!n?'No music':a<n?`${a}/${n} analysed`:`${n} tracks`;
   el.title=st.phase==='analysing'?`Analysing ${st.done} of ${st.total}, ${st.workers} at a time`:st.phase==='harmony'?'Working out how well every pair of tracks fits harmonically (once; new tracks add their own)':''}
@@ -351,7 +351,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))U.drag=true},true);
 document.addEventListener('pointerup',()=>{if(U.drag){U.drag=false;if(U.pend){U.pend=false;render()}}},true);
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='q'){U.q=t.value;U.sugN=0;$('#list').innerHTML=listHTML()}
+  if(t.id==='q'){U.q=t.value;U.sugN=0;const l=$('#list');l.innerHTML=listHTML();l.scrollTop=0}
   else if(t.id==='libQ'){U.libQ=t.value;const p=t.selectionStart;render();const n=$('#libQ');n.focus();n.setSelectionRange(p,p)}
   else if(t.dataset.w){const f=S.filters.find(f=>f.id===t.dataset.w);f.w=+t.value;t.nextElementSibling.value=f.w?FT[f.type].out(f):'off';t.parentElement.classList.toggle('off',!f.w);saveFilters();U.pend=true}
 });
@@ -359,7 +359,8 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{if(e.target.id==='scope'){setScope(e.target.value||null);render()}});
 function setScope(p){S.scope=p;U.sugN=0;API.call('set_setting',{key:'scope',value:p})}
 /* the Play list fills in as you scroll to its end */
-$('#main').addEventListener('scroll',()=>{const m=$('#main');if(U.tab==='play'&&m.scrollTop+m.clientHeight>m.scrollHeight-300&&$('#list .more'))moreRows()},{passive:true});
+/* the Play list scrolls on its own (the analysis above stays put); load more rows near its end. Scroll doesn't bubble, so listen in the capture phase: #list is rebuilt on every render */
+$('#main').addEventListener('scroll',e=>{const l=e.target;if(U.tab==='play'&&l.id==='list'&&l.scrollTop+l.clientHeight>l.scrollHeight-300&&$('#list .more'))moreRows()},{passive:true,capture:true});
 /* after a folder change: the whole library again */
 async function reload(){try{const st=await API.state();loadTracks(st,false)}catch(e){return}render()}
 
