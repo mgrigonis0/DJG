@@ -1,10 +1,10 @@
-"""Background work for the Harmony filter: the value (green bars, scorer.pair_bars) of every analysed track as the
+"""Background work for the Harmony filter: the value (longest green run in bars, barscore.pair_runs) of every analysed track as the
 incoming one, while every other analysed track plays, at all four grids, Normal and Strict. Worked out once after analysis and saved, so the app only
 looks them up. A new track adds its own pairs (about 1 ms each on an older Mac); a re-analysed one is redone."""
 import os
 import sqlite3
 
-SCORER_VERSION = 'score2.js v2 / green bars 1'
+SCORER_VERSION = 'bar by bar 1 (section key score, chord fit, 4 scales)'
 
 _conn = None
 _cache = {}        # track_id -> (run, Track), kept for the life of the worker
@@ -35,7 +35,7 @@ def _track(tid):
 
 def values(a_id, b_ids):
     """[8 numbers or None] for each incoming track: green bars at grids 4, 8, 16, 32, each Normal then Strict."""
-    from . import scorer
+    from . import scorer, barscore
     A = _track(a_id)
     out = []
     for b in b_ids:
@@ -43,7 +43,7 @@ def values(a_id, b_ids):
         if A is None or B is None:
             out.append(None)
             continue
-        h = scorer.pair_bars(A, B)
+        h = barscore.pair_runs(A, B)
         out.append([x for g in scorer.GRIDS for x in (h[g] if h[g] is not None else (None, None))])
     return out
 

@@ -12,7 +12,7 @@ import multiprocessing as mp
 from . import scanner
 
 # Bump a value when its algorithm changes: tracks are then re-analysed in the background, your layer is untouched.
-VERSIONS = {'key_pipeline': 'djg_fast 16 Dec 2026', 'energy': '3.1', 'app_postprocess': '2'}
+VERSIONS = {'key_pipeline': 'djg_fast 19 Dec 2026 (Beat This downbeats)', 'energy': '3.1', 'app_postprocess': '2'}
 
 
 def _sysctl(name):

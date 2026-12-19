@@ -87,21 +87,32 @@ def vecs(R):
     return v.reshape(len(v), 36) * w[:, None]
 
 
-_SC = [('major', [0, 2, 4, 5, 7, 9, 11]), ('natural minor', [0, 2, 3, 5, 7, 8, 10]), ('harmonic minor', [0, 2, 3, 5, 7, 8, 11]),
-       ('melodic minor', [0, 2, 3, 5, 7, 9, 11]), ('dorian', [0, 2, 3, 5, 7, 9, 10]), ('mixolydian', [0, 2, 4, 5, 7, 9, 10]),
-       ('lydian', [0, 2, 4, 6, 7, 9, 11]), ('phrygian', [0, 1, 3, 5, 7, 8, 10])]
+_SC_ALL = [('major', [0, 2, 4, 5, 7, 9, 11]), ('natural minor', [0, 2, 3, 5, 7, 8, 10]), ('harmonic minor', [0, 2, 3, 5, 7, 8, 11]),
+           ('melodic minor', [0, 2, 3, 5, 7, 9, 11]), ('dorian', [0, 2, 3, 5, 7, 9, 10]), ('mixolydian', [0, 2, 4, 5, 7, 9, 10]),
+           ('lydian', [0, 2, 4, 6, 7, 9, 11]), ('phrygian', [0, 1, 3, 5, 7, 8, 10])]
+# agreed 19 Dec 2026: only the purist scales count as a common scale (the 4 modes are dropped); score2.js used all 8
+SCALES = ('major', 'natural minor', 'harmonic minor', 'melodic minor')
 _PRI = {'major': .004, 'natural minor': .004, 'dorian': .002, 'mixolydian': .002}
-MASK = np.zeros((96, 12))
-PRV = np.zeros(96)
-ROOT = np.zeros(96, int)
-for _r in range(12):
-    for _si, (_n, _iv) in enumerate(_SC):
-        _i = _r * 8 + _si
-        for _x in _iv:
-            MASK[_i, (_r + _x) % 12] = 1
-        PRV[_i] = _PRI.get(_n, 0)
-        ROOT[_i] = _r
-OUT = 1 - MASK
+
+
+def use_scales(names):
+    """(re)build the scale tables: one row per root and scale, in score2.js's order (root-major)"""
+    global MASK, PRV, ROOT, OUT
+    sc = [(n, iv) for (n, iv) in _SC_ALL if n in names]
+    MASK = np.zeros((12 * len(sc), 12))
+    PRV = np.zeros(12 * len(sc))
+    ROOT = np.zeros(12 * len(sc), int)
+    for r in range(12):
+        for si, (n, iv) in enumerate(sc):
+            i = r * len(sc) + si
+            for x in iv:
+                MASK[i, (r + x) % 12] = 1
+            PRV[i] = _PRI.get(n, 0)
+            ROOT[i] = r
+    OUT = 1 - MASK
+
+
+use_scales(SCALES)
 
 
 def _scale_out(c):
@@ -186,6 +197,19 @@ class Track:
                 cofs.append(len(cols))
             self.cols[g] = (np.array(cols, np.int64), np.array(cofs, np.int64))
             self.sec[g] = self._sec(g, S, K, W)
+        # per bar (4 beats), for the bar-by-bar scores (barscore.py)
+        nbars = self.n // 4
+        Bv = _th(self.V[:nbars * 4].reshape(nbars, 4, 36).mean(1)) if nbars else np.zeros((0, 36))
+        self.Bv = np.ascontiguousarray(Bv)
+        self.Be = Bv.sum(1)
+        with np.errstate(divide='ignore', invalid='ignore'):        # each bar against itself, per unit energy
+            self.Bs = np.nan_to_num(np.einsum('iz,iz->i', Bv @ K[1], Bv) / self.Be ** 2) if nbars else np.zeros(0)
+        self.BK = np.ascontiguousarray(np.stack([Bv @ K[0], Bv @ K[1]])) if nbars else np.zeros((2, 0, 36))
+        self.secs_bars = {}
+        for g in grids:
+            ps = self.phrases.get(str(g))
+            if ps is not None:
+                self.secs_bars[g] = [(min(p['b0'], nbars), max(0, min(p['b1'], nbars) - min(p['b0'], nbars))) for p in ps]
         WB = np.vstack(WBl)
         self.eB = WB.sum(1)
         self.WB = np.ascontiguousarray(_th(WB))
@@ -220,7 +244,7 @@ class Track:
         sm = ch.sum(1)
         sm = np.where(sm == 0, 1, sm)
         f = np.array([_keyfit(p['chroma']) for p in ps]).reshape(len(S), 12)
-        PO = ca @ OUT.T                                    # energy outside each of the 96 scales
+        PO = ca @ OUT.T                                    # energy outside each scale
         Q2 = np.ascontiguousarray(PO - .001 * ca[:, ROOT] - PRV)
         n = np.array([n for (_, n) in S], np.int64)
         return dict(
@@ -299,11 +323,11 @@ def _normal(Msec, aeA, aeB, QA, QB, QAo, QBmin, POA, POB, oA, oB, fA, fB, chA, c
                 continue
             C = _relc(Msec, x, y, prop)
             te = min(1.0, min(aeA[x], aeB[y]) / e0)
-            # best common scale: the first of the 96 with the least energy outside (scales tried in order of A's part)
+            # best common scale: the first of the scales with the least energy outside (scales tried in order of A's part)
             bi = 0
             bv = 1e18
             mB = QBmin[y]
-            for t in range(96):
+            for t in range(QAo.shape[1]):
                 q = QAo[x, t]
                 qa = QA[x, q]
                 if qa + mB > bv:

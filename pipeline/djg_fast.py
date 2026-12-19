@@ -12,6 +12,7 @@ import fastviterbi; fastviterbi.install()
 import energy_core as E
 import fastpyin; fastpyin.install()
 import fastcqt; fastcqt.install()
+import beatthis
 
 SR = 22050; HOP = 512
 
@@ -50,10 +51,24 @@ def analyze_part(y, mag, yh, yp, path):
     vals = [np.mean(low[beats[k::4]]) for k in range(4)]
     k = int(np.argmax(vals))
     bt = np.where(np.abs(bt - gridb) < 0.06, bt, gridb)
-    first = bt[k]
-    while first - 4 * ibi > -1e-3: first -= 4 * ibi
-    bars = []; t = first
-    while t < dur: bars.append(t); t += 4 * ibi
+    # bar 1: the Beat This! downbeat network (beatthis.py), which can change phase mid-track after a stray half bar or
+    # odd beats; the low-band onset guess above only if the network heard no clear downbeat anywhere
+    ph = beatthis.downbeat_phases(y, bt)
+    segs = [(0, len(bt), k)]
+    if ph is not None:
+        cut = [0] + [i + 1 for i in np.where(np.diff(ph) != 0)[0]] + [len(bt)]
+        segs = [(a, b, int(ph[a])) for a, b in zip(cut, cut[1:])]
+    bars = []
+    for si, (a, b, p) in enumerate(segs):
+        j0 = a + (p - a) % 4                                # first downbeat of this stretch
+        if j0 >= len(bt):
+            continue
+        first = bt[j0]
+        if si == 0:
+            while first - 4 * ibi > -1e-3: first -= 4 * ibi
+        end = bt[b] - 0.06 if b < len(bt) else dur
+        t = first
+        while t < end: bars.append(t); t += 4 * ibi
     bars = np.array(bars)
     for i, b in enumerate(bars):
         j = np.argmin(np.abs(bt - b))

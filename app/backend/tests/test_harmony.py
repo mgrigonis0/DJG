@@ -7,10 +7,22 @@ from collections import defaultdict
 
 import numpy as np
 
+import pytest
+
 from djg_backend.harmony import scorer as H
 
 FIX = json.load(open(os.path.join(os.path.dirname(__file__), 'data', 'harmony_fixture.json')))
-TR = {k: H.Track(d) for k, d in FIX['det'].items()}
+TR = {}
+
+
+@pytest.fixture(autouse=True)
+def score2js_scales():
+    """score2.js used all 8 scales; the app now uses 4 (scorer.SCALES), so the identity check runs with all 8"""
+    H.use_scales([n for n, _ in H._SC_ALL])
+    if not TR:
+        TR.update({k: H.Track(d) for k, d in FIX['det'].items()})
+    yield
+    H.use_scales(H.SCALES)
 
 
 def test_every_section_pair_matches_score2js():

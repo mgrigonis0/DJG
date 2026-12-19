@@ -67,3 +67,13 @@ Memory: ~0.7-1.1 GB per worker for 3-6 min tracks, so 4 workers fit in 8 GB.
 14. **One inverse STFT fewer**: the inverse STFT is linear and the margin-1 masks add up to 1, so the percussive signal is
     the signal minus its harmonic part.
 Together about 4%: 1.88 -> 1.81 s of CPU per audio minute (51 tracks, 193 audio-min, 4 workers).
+
+## Downbeats (19 Dec 2026): Beat This! small0 in numpy
+
+`beatthis.py` finds bar 1 with the Beat This! downbeat network (CPJKU, MIT), run with numpy only (no ONNX/PyTorch
+runtime ships for Intel Macs on macOS 12). `models/beatthis_small0.json/.npz` is the official small0 ONNX export with
+every input-independent value folded for a fixed 10 s window; outputs match onnxruntime within 1e-4
+(`app/backend/tests/test_beatthis.py`). It listens to one 10 s slice per minute and bisects only where two slices
+disagree about bar 1, then a Viterbi over beats lets bar 1 change phase after a stray half bar. Cost about 0.75 s per
+audio minute (~40% of analysis). Test: 8 tracks + 16 copies with 1 extra bar / 2 extra beats: bar lines right on both
+sides in 8/8 and 6/8 (others 62-68%); the old kick-phase guess was a beat off from Beat This in 5 of the 8 originals.

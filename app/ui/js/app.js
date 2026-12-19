@@ -109,8 +109,9 @@ const SCORER=DJGScoring.makeScorer({trackRating:id=>S.trackRating[id],transRatin
 const FT=SCORER.FT;
 const FSHORT={key:'Key',bpm:'BPM',energy:'Energy',harm:'Harmony',arating:'Mix',trating:'Track'};
 const FLABEL={key:'Key',bpm:'BPM',energy:'Energy',harm:'Harmonic match',arating:'A→B rating',trating:'Track rating'};
-/* harmonic match, in bars: the longest stretch where the two tracks, playing together and moving forward section by
-   section, stay workable (green counts fully, nearly green partly, orange or red ends it; quiet sections are skipped),
+/* harmonic match, in bars: the longest run where the two tracks, playing together and moving forward bar by bar from any
+   drop point, stay green (right key and no chord clash; 70-80 counts partly, 80+ fully, below 70 ends it; quiet bars
+   are skipped; up to 64),
    at the chosen grid and key setting. Worked out in the background for every pair of tracks and saved, so here it is
    only looked up: one request per playing track. Until a pair is done the track counts as no match. */
 const HV={},hvWait={};const GI={4:0,8:1,16:2,32:3};
@@ -144,7 +145,9 @@ function rowHTML(t,x,info){const {fs,parts,score:sc}=score(x,t);const show=['key
   </div>`}
 function suggestions(){const x=ctx(),t=pCur(),pl=played();const q=U.q.trim().toLowerCase();
   if(q)return TRACKS.filter(tt=>ready(tt)&&!pl.has(tt.id)&&(tt.artist+' '+tt.title).toLowerCase().includes(q)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>(b.s??-1)-(a.s??-1)||a.tt.title.localeCompare(b.tt.title)).slice(0,40);
-  return TRACKS.filter(tt=>ready(tt)&&!pl.has(tt.id)&&!isMissing(tt.id)&&!(S.harm.noSame&&t&&tt.cam===t.cam)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>a.s==null||!t||a.s===b.s?a.tt.title.localeCompare(b.tt.title):b.s-a.s).slice(0,30)}
+  return TRACKS.filter(tt=>ready(tt)&&!pl.has(tt.id)&&!isMissing(tt.id)&&!(S.harm.noSame&&t&&tt.cam===t.cam)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>{if(a.s==null||!t)return a.tt.title.localeCompare(b.tt.title);
+    /* equal scores (e.g. every track past the Harmony minimum): more green bars first */
+    return (b.s-a.s)||((harmAvg(x.before[0],b.tt)??-1)-(harmAvg(x.before[0],a.tt)??-1))||a.tt.title.localeCompare(b.tt.title)}).slice(0,30)}
 
 /* ---------- per-section harmonic matching (harmonic-meshing/score2.js, unchanged) ---------- */
 const secs=t=>{const d=det(t);return d?d.phrases[String(S.harm.grid)]||null:null};
@@ -215,9 +218,9 @@ function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key <selec
 /* ---------- the "?" layer ---------- */
 const HELP=[
   ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Stars: your rating of the track and of the mix into it.'],
-  ['.blk.nxt','Next','Its sections show how each sits over the section playing now: green fits, red clashes. Click a section to see instead where it fits on Now playing; click it again to go back.'],
+  ['.blk.nxt','Next','Its sections show how each sits over the section playing now: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
-  ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars where the two tracks, played together, stay green (H on each row: their longest green stretch). Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
+  ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
   ['#list .nr','Suggestion','Score 0 to 100 from your filters. ▶ previews it.'],
   ['#pv','Preview','What you are previewing, separate from the set.','up'],
 ];

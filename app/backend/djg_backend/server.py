@@ -5,7 +5,7 @@ printed at start-up (the desktop shell passes both to the UI). Serves:
   GET  /api/detail?track=ID  one track's bulky analysis (bars, beats, phrases, per-beat notes) for harmonic matching
   GET  /api/tracks?since=REV the tracks whose analysis changed since REV (or full=true: reload /api/state)
   GET  /api/harmony?track=ID Harmony filter values of every other track while ID plays (worked out in the background)
-  GET  /api/pair?a=ID&b=ID   section-by-section harmonic scores of b coming in over a, all grids (the strips)
+  GET  /api/pair?a=ID&b=ID   section-by-section harmonic scores of b coming in over a, all grids (the strips): share of bar pairs that fit
   POST /api/<method>         one change (see METHODS)
   GET  /audio/ID             the track's audio, with range requests, for preview
   GET  /                     the UI files, when started with --ui (development without the desktop shell)
@@ -124,14 +124,15 @@ class App:
         return t
 
     def pair(self, a, b):
-        """Rounded Normal and Strict of every section of b (columns) over every section of a (rows), for each grid."""
+        """Rounded Normal and Strict of every section of b (columns) over every section of a (rows), for each grid:
+        the share of their bar pairs that fit (barscore.py)."""
         import numpy as np
-        from .harmony import scorer
+        from .harmony import barscore
         A, B = self._prepared(a), self._prepared(b)
         if A is None or B is None:
             return None
         out = {}
-        for g, r in scorer.pair_scores(A, B).items():
+        for g, r in barscore.pair_sections(A, B).items():
             out[str(g)] = None if r is None else dict(s=np.floor(r[0] + .5).astype(int).tolist(), st=np.floor(r[1] + .5).astype(int).tolist())
         return out
 
