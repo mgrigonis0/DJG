@@ -18,7 +18,8 @@ HERE = getattr(sys, '_MEIPASS', None) or os.path.dirname(os.path.abspath(__file_
 FR = 500                     # frames per slice (50 per second)
 BORDER = 6                   # frames at each slice edge that are not used
 EVERY = 3000                 # one slice every 60 s
-CONF = .15                   # a slice decides bar 1 only if its best phase beats the next by this much
+CONF = .15                   # a slice decides bar 1 if its best phase beats the next by this much (mean probability),
+REL = .35                    # or by this share of the best, when the network hears downbeats only faintly
 COST = 4.0                   # cost of changing bar-1 phase between beats (in summed downbeat probability)
 
 # ---- network -------------------------------------------------------------------------------------------------------
@@ -516,37 +517,107 @@ def phase_path(ev, cost, P=4):
     return out, int((np.diff(out) != 0).sum())
 
 
-def downbeat_phases(y, bt):
-    """y: 22050 Hz mono audio; bt: beat times (s). Returns the bar-1 phase of every beat (beat i starts a bar when
-    (i - phase[i]) % 4 == 0), or None if no slice heard a clear downbeat (then the caller keeps its own guess)."""
+def _peaks(x, have):
+    """frame positions (sub-frame, parabolic) of the beat-logit peaks above 0 in heard frames"""
+    i = np.where(have[1:-1] & (x[1:-1] > 0) & (x[1:-1] >= x[:-2]) & (x[1:-1] > x[2:]))[0] + 1
+    a, b, c = x[i - 1], x[i], x[i + 1]
+    den = a - 2 * b + c
+    return i + np.where(den < 0, .5 * (a - c) / np.where(den < 0, den, -1), 0)
+
+
+def grid_fit(bl, have, ibi0, span=.006):
+    """One constant-tempo beat grid (time of beat 0, seconds per beat) through the network's beat peaks in the heard
+    slices, or None. librosa's tempo is close but often off by 0.1-0.7% (it settles on round BPMs such as 126.19 for a
+    126.0 track), which over a track slides its beats a beat or more. Search tempos within +-0.6% of librosa's for the
+    one whose grid the network's peaks, from all heard slices together, line up with best (a weighted Rayleigh
+    periodogram); its phase puts the grid on the network's beats. Within that range the beat count across a 60 s gap
+    is unambiguous to about +-0.4%; the peaks inside each 10 s slice settle the rest."""
+    f = _peaks(bl, have)
+    if len(f) < 16:
+        return None
+    t = f / 50.
+    w = 1 / (1 + np.exp(-bl[np.round(f).astype(int)]))
+    cand = ibi0 * (1 + np.linspace(-span, span, 481))
+    Z = (w[None, :] * np.exp(2j * np.pi * t[None, :] / cand[:, None])).sum(1) / w.sum()
+    i = int(np.argmax(np.abs(Z)))
+    if np.abs(Z[i]) < .5:                              # the peaks do not sit on one grid near librosa's tempo
+        return None
+    ibi = float(cand[i])
+    a0 = float(np.angle(Z[i]) / (2 * np.pi) * ibi) % ibi   # beat 0 = the first beat at or after 0 s
+    return a0, ibi
+
+
+def downbeats(y, bt, ibi0=None):
+    """y: 22050 Hz mono audio; bt: beat times (s) from the librosa tracker, ibi0 its seconds per beat. Returns (phase, bt, grid):
+    phase = the bar-1 phase of every beat (beat i starts a bar when (i - phase[i]) % 4 == 0), or None if no slice heard
+    a clear downbeat (then the caller keeps its own guess); bt = the beat times used; grid = (time of beat 0, seconds
+    per beat) fitted to the network's beats, or None if the slices heard too few (then bt is librosa's, unchanged).
+
+    Fixes of 19 Dec 2026 (phrase marks a beat or two off):
+    - librosa's tempo is often a little off (Hella: 126.19 BPM for a 126.0 track) and its tracker locks to it, so its
+      beats, and the bars laid every 4 beats at that tempo, slide against the music: most of a beat over 4 minutes.
+      Its beats also sit 20-100 ms off the network's, so the downbeat window missed the peaks and slices came out
+      "unsure". The network's own beats in the heard slices now set the tempo and the grid (grid_fit).
+    - a slice counted as sure only if its best phase beat the next by .15 in absolute probability. Where small0 hears
+      downbeats only faintly (.2-.5) slices that clearly disagreed were "unsure", no bisection ran, and the Viterbi
+      (cost 4 in summed probability) kept one phase for the whole track. A clear relative lead now counts too, and
+      the evidence is scaled so a typical heard downbeat counts 1."""
+    bt = np.asarray(bt, float).copy()
     n = len(y) // 441 + 1
     d = np.full(n, -50., np.float32)
+    bl = np.full(n, -50., np.float32)
     have = np.zeros(n, bool)
-    bf = np.clip(np.round(np.asarray(bt) * 50).astype(int), 0, n - 1)
+    span = {}
 
     def listen(st):
         st = int(max(-BORDER, min(st, n - FR + BORDER)))
-        _, od = network(spect_slice(y, st))
+        ob, od = network(spect_slice(y, st))
         a = max(0, st) + (BORDER if st > 0 else 0)
         b = min(n, st + FR) - (BORDER if st + FR < n else 0)
         d[a:b] = od[a - st:b - st]
+        bl[a:b] = ob[a - st:b - st]
         have[a:b] = True
+        return a, b
+
+    def bfr():
+        return np.clip(np.round(bt * 50).astype(int), 0, n - 1)
+
+    def ev_of(bf):
+        return 1 / (1 + np.exp(-np.array([d[max(0, f - 2):f + 3].max() for f in bf])))
+
+    def phase_of(st):
+        a, b = span[st]
+        bf = bfr()
         idx = np.where((bf >= a) & (bf < b))[0]
         if len(idx) < 8:
             return None
-        p = 1 / (1 + np.exp(-np.array([d[max(0, bf[i] - 2):bf[i] + 3].max() for i in idx])))
+        p = ev_of(bf[idx])
         sc = np.array([p[(idx - k) % 4 == 0].mean() if ((idx - k) % 4 == 0).any() else 0 for k in range(4)])
         o = np.sort(sc)
-        return int(np.argmax(sc)) if o[-1] - o[-2] > CONF else None
+        return int(np.argmax(sc)) if o[-1] - o[-2] > max(.05, min(CONF, REL * o[-1])) else None
 
     starts = sorted(set(list(range(0, max(1, n - FR), EVERY)) + [max(0, n - FR)]))
-    ph = {st: listen(st) for st in starts}
+    for st in starts:
+        span[st] = listen(st)
+
+    # the beat grid from the network's own beats (see grid_fit); librosa's only if the slices heard too few
+    if ibi0 is None and len(bt) > 1:
+        ibi0 = float(np.polyfit(np.arange(len(bt)), bt, 1)[0])
+    g = grid_fit(bl, have, ibi0) if ibi0 else None
+    if g is not None:
+        a0, ibi = g
+        k0 = int(np.ceil(-a0 / ibi - 1e-6))
+        k1 = int(np.floor((len(y) / 22050 - a0) / ibi))
+        bt = a0 + ibi * np.arange(k0, k1 + 1)
+
+    ph = {st: phase_of(st) for st in starts}
 
     def bisect(a, b):
         if b - a <= FR:
             return
         m = (a + b) // 2
-        ph[m] = listen(m)
+        span[m] = listen(m)
+        ph[m] = phase_of(m)
         if ph[m] is None:
             bisect(a, m)
             bisect(m, b)
@@ -558,7 +629,7 @@ def downbeat_phases(y, bt):
 
     ks = [k for k in sorted(ph) if ph[k] is not None]
     if not ks:
-        return None
+        return None, bt, g
     for a, b in zip(ks, ks[1:]):
         if ph[a] != ph[b]:
             bisect(a, b)
@@ -569,7 +640,15 @@ def downbeat_phases(y, bt):
             while st < b:
                 listen(st)
                 st += FR - 2 * BORDER
-    ev = np.array([d[max(0, f - 2):f + 3].max() if have[f] else -50. for f in bf])
-    p = 1 / (1 + np.exp(-ev))
+    bf = bfr()
+    p = ev_of(bf)
     p[~have[bf]] = 0
-    return phase_path(p, COST)[0]
+    heard = p[have[bf]]
+    ref = np.percentile(heard, 90) if len(heard) else 1.
+    p = np.minimum(p / max(ref, .05), 1.5)             # a typical heard downbeat counts 1 against COST
+    return phase_path(p, COST)[0], bt, g
+
+
+def downbeat_phases(y, bt):
+    """bar-1 phase per beat of the returned grid only (see downbeats)"""
+    return downbeats(y, bt)[0]

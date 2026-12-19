@@ -56,7 +56,13 @@ def analyze_part(y, mag, yh, yp, path):
     bt = np.where(np.abs(bt - gridb) < 0.06, bt, gridb)
     # bar 1: the Beat This! downbeat network (beatthis.py), which can change phase mid-track after a stray half bar or
     # odd beats; the low-band onset guess above only if the network heard no clear downbeat anywhere
-    ph = beatthis.downbeat_phases(y, bt)
+    # The beats and tempo come from the network's beats too when its slices heard enough of them (19 Dec 2026):
+    # librosa's tempo is often slightly off (126.19 for 126.0) and its beats then slide most of a beat over a track.
+    ph, bt, g = beatthis.downbeats(y, bt, ibi)
+    if g is not None:
+        ibi = g[1]; bpm = 60 / ibi
+        fb = np.clip(librosa.time_to_frames(bt, sr=SR, hop_length=HOP), 0, len(low) - 1)
+        k = int(np.argmax([np.mean(low[fb[j::4]]) for j in range(4)]))
     segs = [(0, len(bt), k)]
     if ph is not None:
         cut = [0] + [i + 1 for i in np.where(np.diff(ph) != 0)[0]] + [len(bt)]

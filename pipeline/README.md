@@ -104,3 +104,12 @@ What is left is not worth more without changing results: BLAS matrix products in
 Measured but not applied, because it changes results slightly: float32 FFT windows, ~4.5% faster;
 on 51 tracks key, BPM, energy, bars and phrase boundaries were unchanged, 22 of 23,716 beat note
 values moved (max 5 of 100), phrase chroma changed in the 3rd decimal.
+Fix (19 Dec 2026, phrase marks a beat or two off): the bars were laid on librosa's beat grid, whose tempo is often a
+little off (it settles on round BPMs: 126.19 for a 126.0 track), so bars slid most of a beat against the music over a
+track; its beats also sat 20-100 ms off the network's (on the off-beat in one track), so the downbeat window missed
+the peaks and slices came out "unsure". `grid_fit` now sets tempo and phase from the network's own beats in the heard
+slices (search within +-0.6% of librosa's tempo); a slice is also "sure" on a clear relative lead; the Viterbi
+evidence is scaled so a heard downbeat counts 1. No extra slices. Check on 13 FMA tracks, originals and copies with 1
+or 2 beats inserted, scored as the share of the network's whole-track downbeat peaks that a bar line hits within 70 ms:
+originals 55% -> 73%, +1 beat 53% -> 70%, +2 beats 50% -> 71%; no track worse. Not fixed: two tracks where the
+network hears a different beat level than librosa (swung hip-hop, 84 vs 126 BPM) keep librosa's grid.
