@@ -28,6 +28,8 @@ header b{font-weight:600;flex:none}
 nav{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);flex:none}
 nav button{flex:1;border:0;background:none;color:var(--mute);min-height:26px}nav button[aria-selected=true]{background:var(--panel2);color:var(--hi)}
 main{flex:1;overflow:auto;position:relative}
+/* Play: the analysis blocks keep their height at the top and only the track list scrolls; if the window is too short for even a usable list, the whole screen scrolls as before */
+main.playv{display:flex;flex-direction:column}main.playv>*{flex:none}main.playv>#list{flex:1 1 0;min-height:180px;overflow-y:auto;overscroll-behavior:contain}
 .emptyhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
 
 /* now playing and next */
@@ -38,7 +40,7 @@ main{flex:1;overflow:auto;position:relative}
 .tm{flex:none}.tm b{font-size:18px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums}.tm small{font-size:12px;color:var(--mute);margin-left:6px;font-variant-numeric:tabular-nums}
 .ctl{display:flex;align-items:center;gap:8px}#nphr{font-size:12px;color:var(--mute);white-space:nowrap;flex:none;width:92px;text-align:right}
 .npb{min-height:26px;height:26px;width:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.npb .ic{width:12px;height:12px}.npb.on{background:var(--sel);color:#111;border-color:var(--sel)}
-.rates{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.rl{font-size:12px;color:var(--mute);margin-right:2px}.rates{column-gap:14px;row-gap:0}.rp{display:inline-flex;align-items:center;gap:4px;max-width:100%;white-space:nowrap}.rp .stars{flex:none}.rl.mixl{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* rating rows: one per line, stars pinned to the right edge so both rows line up; the label takes the rest and ellipsizes only if it truly can't fit */.rates{display:flex;flex-direction:column;gap:0}.rp{display:flex;align-items:center;gap:8px;width:100%;min-width:0}.rl{flex:1 1 auto;min-width:0;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rp .stars{flex:none;margin-left:auto}
 .stars{display:inline-flex}.stars button{border:0;background:none;min-height:24px;min-width:20px;padding:0 1px;font-size:17px;line-height:1;color:#444}.stars button.on{color:var(--star)}
 .kf{font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .act{display:flex;gap:8px;margin-top:2px}
@@ -107,7 +109,7 @@ main{flex:1;overflow:auto;position:relative}
 .lr .lm{grid-area:m;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lr>.stars,.lr>button{grid-area:s}
 .lr.miss .t{opacity:.55}.lr{cursor:pointer}.lr:hover{background:#1f1f1f}.lr.open{background:#232a36}.edf{color:var(--star)}
 .edf2{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0 4px;cursor:default}.edf2 label{font-size:12px;color:var(--mute);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.edf2 select{min-height:28px;background:#262626;border:1px solid var(--line);border-radius:4px;color:var(--ink);padding:0 6px;font:inherit}.edf2 input{width:70px;min-height:28px}.edf2 .row{width:100%}.edf2 .row button{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.edf2 .dd{min-width:64px}.edf2 input{width:70px;min-height:28px}.edf2 .row{width:100%}.edf2 .row button{min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 /* preview bar, toast, "?" layer */
 footer{flex:none;height:34px;border-top:1px solid var(--line);background:#121212;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;color:var(--mute);white-space:nowrap}
@@ -125,5 +127,15 @@ footer>span{overflow:hidden;text-overflow:ellipsis}.pvn{flex:0 1 auto}.pvn b{col
 .li.fo.sel{background:#262c36;outline:1px solid var(--sel);outline-offset:-1px}.li.fo .tw{cursor:pointer}
 .li.fo.out{cursor:default}.li.fo.out .nm{color:var(--mute);text-decoration:line-through}
 .nxs{display:flex;gap:6px}.nxs input{flex:1;min-width:0}
-#scope{flex:0 1 40%;min-width:0;min-height:28px;background:#262626;border:1px solid var(--line);border-radius:4px;padding:0 6px}
+#scope{flex:0 1 40%;min-width:0}
 #list .more{width:calc(100% - 24px);margin:6px 12px 10px}.lend{text-align:center}
+
+/* themed drop-down (replaces native <select>): same field look as the search box, dark list below */
+.dd{position:relative;display:inline-flex;min-width:0}
+.dd .ddb{display:flex;align-items:center;gap:6px;width:100%;min-width:0;min-height:30px;padding:3px 6px 3px 8px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:var(--ink);text-align:left;cursor:pointer}
+.dd .ddb:hover{border-color:#444}.dd.open .ddb,.dd .ddb:focus-visible{border-color:var(--sel);outline:none}
+.dd .ddt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd .ddb svg{flex:none;width:14px;height:14px;color:var(--mute)}.dd.open .ddb svg{transform:rotate(180deg)}
+.dd .ddl{position:absolute;left:0;top:calc(100% + 2px);z-index:40;min-width:100%;max-width:min(360px,90vw);max-height:300px;overflow-y:auto;background:#222;border:1px solid #3a3a3a;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.5);padding:3px 0}
+.dd .ddo{display:block;width:100%;min-height:28px;border:0;border-radius:0;background:none;color:var(--ink);text-align:left;padding:3px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.dd .ddo:hover,.dd .ddo:focus-visible{background:#2c2c2c;outline:none}.dd .ddo[aria-selected="true"]{color:var(--sel)}

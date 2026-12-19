@@ -78,7 +78,7 @@ let fTimer=0;const saveFilters=()=>{clearTimeout(fTimer);fTimer=setTimeout(()=>A
 const saveHarm=()=>API.call('set_setting',{key:'harm',value:S.harm});
 
 /* ---------- UI state ---------- */
-const U={tab:'play',fOpen:false,q:'',libQ:'',open:{},armed:null,npZoom:false,help:false,fo:{},libDir:null,sugN:0};
+const U={tab:'play',fOpen:false,q:'',libQ:'',open:{},armed:null,npZoom:false,help:false,fo:{},libDir:null,sugN:0,dd:null,ddv:{}};
 const PAGE=60;
 /* P: the set being played. route = track ids in play order, pick = the chosen next track, pos = cursor in seconds */
 const P={set:null,route:[],pick:null,pos:0,playing:false,hist:[]};
@@ -213,7 +213,7 @@ function playHTML(){const t=pCur(),pk=P.pick?T[P.pick]:null;const pv=P.route.len
   h+=`<div class="blk now"><div class="lb"><span>Now playing${P.route.length>1?` · ${P.route.length-1} before`:''}</span><span class="sp"></span><span class="tm">${t?timeHTML(t):''}</span></div>
     <div class="tt">${t?esc(t.title):'<span class="mute">Pick a first track below</span>'}</div>${t?`<div class="mt">${meta(t)}</div>${npWave(t,30)}${U.npZoom?'':`<div class="mesh gridn ${U.rsel!=null&&P.pick?'rv':''}" id="gnow" data-seek="1">${gridNow(t)}</div>`}
     <div class="ctl">${npBtn()}${zoomBtn()}<span class="sp"></span><span id="nphr">${phraseShort(t)}</span></div>
-    <div class="rates"><span class="rp"><span class="rl">Track</span>${starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating of this track')}</span>${pv?`<span class="rp"><span class="rl mixl" title="${esc(pv.title)} → ${esc(t.title)}">Mix from ${esc(pv.title)}</span>${starsHTML(transOf(pv.id,t.id)||0,`data-act="rate" data-a="${pv.id}" data-b="${t.id}"`,'Your rating of the mix into this track')}</span>`:''}</div>`:''}</div>`;
+    <div class="rates"><span class="rp"><span class="rl">Track</span>${starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating of this track')}</span>${pv?`<span class="rp"><span class="rl mixl" title="Mix from ${esc(pv.title)} → ${esc(t.title)}">Mix from ${esc(pv.title)}</span>${starsHTML(transOf(pv.id,t.id)||0,`data-act="rate" data-a="${pv.id}" data-b="${t.id}"`,'Your rating of the mix into this track')}</span>`:''}</div>`:''}</div>`;
   h+=`<div class="blk nxt"><div class="lb"><span>Next${U.rsel!=null&&pk&&secs(pk)&&secs(pk)[U.rsel]?` · bars ${secs(pk)[U.rsel].b0+1}–${secs(pk)[U.rsel].b1} picked`:''}</span><span class="sp"></span>${kf!=null?`<span class="kf" style="color:${scol(kf)}">${t.cam} → ${pk.cam} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
     <div class="tt">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="mt">${meta(pk)}</div>`:''}${pk?ebars(pk,0,24,0,100):''}${t&&pk?`<div class="mesh nx ${U.rsel!=null?'rv':''}" id="mesh">${meshIn(t,pk)}</div>`:''}${t&&pk?bassMeter(t,pk):''}
     <div class="act">${P.hist.length?`<button class="undo" data-act="undo" title="Put ${esc(pv?.title||'')} back as Now playing">${ICON.undo} Undo</button>`:''}<button class="pri mixin" ${pk?`data-act="mix" title="${esc(pk.title)}"`:'disabled'}>${t?'Mix in':'Start'}</button>${live()?`<button class="${ea?'armd':'ghost'} endb" data-act="endset" data-arm="endset">${ea?'End set?':'End set'}</button>`:''}</div></div>`;
@@ -221,9 +221,16 @@ function playHTML(){const t=pCur(),pk=P.pick?T[P.pick]:null;const pv=P.route.len
   h+=`<div class="nxs">${scopeSel()}<input id="q" type="search" placeholder="Search" value="${esc(U.q)}" aria-label="Search your library"></div>`+filtersBlock();
   h+=`<div id="list">${listHTML()}</div>`;
   return h}
+/* a themed drop-down in place of the native <select> (which draws in the system's light style on macOS).
+   opts: [{v,l,d}] value, label, indent depth. Open state lives in U.dd so it survives re-renders; the chosen value is in data-v. */
+function ddHTML(id,cur,opts,aria,title){const sel=opts.find(o=>o.v===cur)||opts[0];const open=U.dd===id;
+  return `<span class="dd${open?' open':''}" id="${id}" data-v="${esc(sel.v)}"><button type="button" class="ddb" data-act="dd" data-dd="${id}" aria-haspopup="listbox" aria-expanded="${open}" aria-label="${esc(aria)}" title="${esc(title||aria)}"><span class="ddt">${esc(sel.l)}</span>${ICON.chevD}</button>`+
+    (open?`<div class="ddl" role="listbox" aria-label="${esc(aria)}">${opts.map(o=>`<button type="button" role="option" class="ddo" data-act="ddpick" data-dd="${id}" data-v="${esc(o.v)}" aria-selected="${o.v===sel.v}" style="padding-left:${10+(o.d||0)*14}px" title="${esc(o.l)}">${esc(o.l)}</button>`).join('')}</div>`:'')+'</span>'}
+function ddPick(id,v){if(id==='scope')setScope(v||null);else U.ddv[id]=v}
+function ddFocus(id,sel){queueMicrotask(()=>{const r=$('#'+id);if(!r)return;const b=sel?r.querySelector('.ddo[aria-selected="true"]')||r.querySelector('.ddo'):r.querySelector('.ddb');if(b){b.focus();if(sel)b.scrollIntoView({block:'nearest'})}})}
 /* which part of the library the list and the search look in: all tracks, or a folder (with its subfolders) */
-function scopeSel(){const tr=tree();const opt=(n,d)=>`<option value="${esc(n.path)}" ${S.scope===n.path?'selected':''}>${'\u00a0\u00a0'.repeat(d)}${esc(n.name)} (${n.ids.size})</option>`+n.kids.map(k=>opt(k,d+1)).join('');
-  return `<select id="scope" aria-label="Look in" title="Look in all tracks or one folder"><option value="">All tracks (${libTracks().length})</option>${tr.roots.map(r=>opt(r,0)).join('')}</select>`}
+function scopeSel(){const tr=tree();const o=[{v:'',l:`All tracks (${libTracks().length})`,d:0}];const add=(n,d)=>{o.push({v:n.path,l:`${n.name} (${n.ids.size})`,d});n.kids.forEach(k=>add(k,d+1))};tr.roots.forEach(r=>add(r,0));
+  return ddHTML('scope',S.scope||'',o,'Look in','Look in all tracks or one folder')}
 /* the list, a page at a time: more come in as you scroll down */
 function listHTML(){const x=ctx();const rows=suggestions();const n=U.sugN||PAGE;
   if(!rows.length)return `<div class="pad small mute">${U.q?'No match.':!libTracks().length?'No music yet. Add a folder in Library.':scopeNode()?'Nothing ready in this folder yet.':'Waiting for analysis.'}</div>`;
@@ -256,7 +263,7 @@ function libHTML(){const q=U.libQ.trim().toLowerCase();const tr=tree();const dn=
   ${rows.length>(U.libN||200)?`<button class="ghost" data-act="more" style="width:100%">Show more</button>`:''}</div>`}
 
 /* correcting the analysis: your values are used everywhere; the analysed ones are kept */
-function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key <select id="edCam">${Object.keys(CAMK).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).map(k=>`<option ${k===t.cam?'selected':''}>${k}</option>`).join('')}</select></label><label>BPM <input id="edBpm" type="number" step="0.1" value="${t.bpm}"></label><label>Energy <input id="edEn" type="number" step="0.1" min="0" max="10" value="${t.energy.toFixed(1)}"></label>
+function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key ${ddHTML('edCam',U.ddv.edCam??t.cam,Object.keys(CAMK).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).map(k=>({v:k,l:k})),'Key')}</label><label>BPM <input id="edBpm" type="number" step="0.1" value="${t.bpm}"></label><label>Energy <input id="edEn" type="number" step="0.1" min="0" max="10" value="${t.energy.toFixed(1)}"></label>
   ${t.edited&&o?`<span class="small mute">Analysed: ${o.cam} · ${o.bpm} · E ${o.energy.toFixed(1)}</span>`:''}<div class="row"><button class="pri" data-act="editsave" data-id="${t.id}">Save</button>${t.edited?`<button class="ghost" data-act="editreset" data-id="${t.id}">Use analysed</button>`:''}<span class="sp"></span><button class="ghost" data-act="libopen" data-id="${t.id}">Cancel</button></div></div>`}
 /* ---------- the "?" layer ---------- */
 const HELP=[
@@ -284,9 +291,9 @@ addEventListener('resize',()=>{if(U.help)drawHelp()});
 function render(){if(U.drag){U.pend=true;return}queueMicrotask(()=>{if(U.help)drawHelp()});
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===U.tab));
   const pb=$('#pinB');if(!pb.firstChild)pb.innerHTML=ICON.pin;pb.classList.toggle('on',S.ontop);
-  const m=$('#main');const st=m.scrollTop;
+  const m=$('#main');const st=m.scrollTop,ls=$('#list')?.scrollTop||0;m.classList.toggle('playv',U.tab==='play');
   m.innerHTML=U.tab==='play'?playHTML():U.tab==='sets'?`<div class="pad">${setsHTML()}</div>`:`<div class="pad">${libHTML()}</div>`;
-  m.scrollTop=st;savLive();statusLine()}
+  m.scrollTop=st;const l=$('#list');if(l)l.scrollTop=ls;savLive();statusLine()}
 function statusLine(){const st=STATUS||{};const el=$('#anaSt');if(!el)return;const lt=libTracks(),n=lt.length,a=lt.filter(t=>t.analysed).length;
   el.textContent=st.phase==='scanning'?`Scanning ${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`Analysing ${st.done}/${st.total}`:st.phase==='harmony'&&st.harm_total?`Harmony ${Math.floor(100*st.harm_done/st.harm_total)}%`:!n?'No music':a<n?`${a}/${n} analysed`:`${n} tracks`;
   el.title=st.phase==='analysing'?`Analysing ${st.done} of ${st.total}, ${st.workers} at a time`:st.phase==='harmony'?'Working out how well every pair of tracks fits harmonically (once; new tracks add their own)':''}
@@ -300,6 +307,7 @@ function endSet(){npStop();P.set=null;P.route=[];P.pick=null;P.pos=0;P.hist=[];A
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
+  if(U.dd&&!e.target.closest('#'+U.dd)){U.dd=null;if(!e.target.closest('[data-act]')){render();return}}
   const el=e.target.closest('[data-act]');if(!el)return;const d=el.dataset,a=d.act;
   if(d.arm){if(U.armed!==d.arm){U.armed=d.arm;clearTimeout(U.armT);U.armT=setTimeout(()=>{U.armed=null;render()},3000);render();e.stopPropagation();return}U.armed=null}
   else if(U.armed){U.armed=null}
@@ -315,11 +323,13 @@ document.addEventListener('click',e=>{
     case 'rescan':API.call('rescan',{});toast('Scanning your folders.');return;
     case 'relink':pickFile().then(p=>{if(p)API.call('relink',{track:d.id,path:p}).then(r=>{if(r!==undefined){toast('Relinked.');poll()}})});return;
     case 'more':U.libN=(U.libN||200)+200;break;
-    case 'libopen':if(e.target.closest('.edf2')&&!e.target.closest('button'))return;U.libOpen=U.libOpen===d.id?null:d.id;break;
-    case 'editsave':{const t=T[d.id];const cam=$('#edCam').value,bpm=+$('#edBpm').value,en=+$('#edEn').value;if(!(bpm>40&&bpm<250)||!(en>=0&&en<=10)){toast('BPM 40–250, energy 0–10.');return}
+    case 'libopen':if(e.target.closest('.edf2')&&!e.target.closest('button'))return;U.libOpen=U.libOpen===d.id?null:d.id;delete U.ddv.edCam;break;
+    case 'dd':{const o=U.dd!==d.dd;U.dd=o?d.dd:null;render();ddFocus(d.dd,o);return}
+    case 'ddpick':U.dd=null;ddPick(d.dd,d.v);render();ddFocus(d.dd,false);return;
+    case 'editsave':{const t=T[d.id];const cam=$('#edCam').dataset.v,bpm=+$('#edBpm').value,en=+$('#edEn').value;if(!(bpm>40&&bpm<250)||!(en>=0&&en<=10)){toast('BPM 40–250, energy 0–10.');return}
       if(!t._orig)t._orig={cam:t.cam,key:t.key,bpm:t.bpm,energy:t.energy};Object.assign(t,{cam,key:CAMK[cam],bpm,energy:en});const o=t._orig;t.edited=cam!==o.cam||bpm!==o.bpm||en!==o.energy;t.edit=t.edited?{camelot:cam!==o.cam?cam:null,bpm:bpm!==o.bpm?bpm:null,energy:en!==o.energy?en:null}:null;
-      API.call('set_track_edit',{track:t.id,camelot:cam!==o.cam?cam:null,bpm:bpm!==o.bpm?bpm:null,energy:en!==o.energy?en:null});U.libOpen=null;toast('Saved. Your values are used everywhere.');break}
-    case 'editreset':{const t=T[d.id];if(t._orig)Object.assign(t,t._orig);t.edited=false;t.edit=null;API.call('set_track_edit',{track:t.id});U.libOpen=null;break}
+      API.call('set_track_edit',{track:t.id,camelot:cam!==o.cam?cam:null,bpm:bpm!==o.bpm?bpm:null,energy:en!==o.energy?en:null});U.libOpen=null;delete U.ddv.edCam;toast('Saved. Your values are used everywhere.');break}
+    case 'editreset':{const t=T[d.id];if(t._orig)Object.assign(t,t._orig);t.edited=false;t.edit=null;API.call('set_track_edit',{track:t.id});U.libOpen=null;delete U.ddv.edCam;break}
     case 'rate':{const r=+d.r;if(d.t){const id=d.t;S.trackRating[id]=S.trackRating[id]===r?undefined:r;API.call('set_track_rating',{track:id,rating:S.trackRating[id]??null})}
       else{const k=tk(d.a,d.b);const v=S.trans[k]===r?null:r;if(v)S.trans[k]=v;else delete S.trans[k];API.call('set_transition_rating',{a:d.a,b:d.b,rating:v})}break}
     case 'ftog':U.fOpen=!U.fOpen;break;
@@ -347,19 +357,27 @@ document.addEventListener('click',e=>{
   render();
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.nr,.li')){e.preventDefault();e.target.click()}});
+/* drop-down keys: arrows open it and move through the options, Escape or Tab closes it */
+document.addEventListener('keydown',e=>{const r=e.target.closest&&e.target.closest('.dd');if(!r)return;const id=r.id,k=e.key;
+  if(!U.dd&&(k==='ArrowDown'||k==='ArrowUp')&&e.target.matches('.ddb')){e.preventDefault();U.dd=id;render();ddFocus(id,true);return}
+  if(U.dd!==id)return;
+  if(k==='Escape'){e.preventDefault();U.dd=null;render();ddFocus(id,false)}
+  else if(k==='Tab'){U.dd=null;render()}
+  else if(k==='ArrowDown'||k==='ArrowUp'||k==='Home'||k==='End'){e.preventDefault();const os=[...r.querySelectorAll('.ddo')];let i=os.indexOf(document.activeElement);
+    i=k==='Home'?0:k==='End'?os.length-1:Math.max(0,Math.min(os.length-1,i+(k==='ArrowDown'?1:-1)));os[i]?.focus();os[i]?.scrollIntoView({block:'nearest'})}});
 /* no redraw while a slider is held, so the slider can't be pulled out from under the mouse */
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))U.drag=true},true);
 document.addEventListener('pointerup',()=>{if(U.drag){U.drag=false;if(U.pend){U.pend=false;render()}}},true);
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='q'){U.q=t.value;U.sugN=0;$('#list').innerHTML=listHTML()}
+  if(t.id==='q'){U.q=t.value;U.sugN=0;const l=$('#list');l.innerHTML=listHTML();l.scrollTop=0}
   else if(t.id==='libQ'){U.libQ=t.value;const p=t.selectionStart;render();const n=$('#libQ');n.focus();n.setSelectionRange(p,p)}
   else if(t.dataset.w){const f=S.filters.find(f=>f.id===t.dataset.w);f.w=+t.value;t.nextElementSibling.value=f.w?FT[f.type].out(f):'off';t.parentElement.classList.toggle('off',!f.w);saveFilters();U.pend=true}
 });
 
-document.addEventListener('change',e=>{if(e.target.id==='scope'){setScope(e.target.value||null);render()}});
 function setScope(p){S.scope=p;U.sugN=0;API.call('set_setting',{key:'scope',value:p})}
 /* the Play list fills in as you scroll to its end */
-$('#main').addEventListener('scroll',()=>{const m=$('#main');if(U.tab==='play'&&m.scrollTop+m.clientHeight>m.scrollHeight-300&&$('#list .more'))moreRows()},{passive:true});
+/* the Play list scrolls on its own (the analysis above stays put); load more rows near its end. Scroll doesn't bubble, so listen in the capture phase: #list is rebuilt on every render */
+$('#main').addEventListener('scroll',e=>{const l=e.target;if(U.tab==='play'&&l.id==='list'&&l.scrollTop+l.clientHeight>l.scrollHeight-300&&$('#list .more'))moreRows()},{passive:true,capture:true});
 /* after a folder change: the whole library again */
 async function reload(){try{const st=await API.state();loadTracks(st,false)}catch(e){return}render()}
 
