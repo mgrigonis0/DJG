@@ -23,21 +23,43 @@ def _sysctl(name):
 
 
 def default_workers():
-    """Physical cores, and at most (RAM in GB) / 2 (about 0.7-1.1 GB per worker, pipeline/README.md)."""
+    """One worker per core, more on a Mac with spare memory.
+    Physical cores, or every hardware thread (Intel Hyper-Threading: two per core) when there are at least 3 GB of RAM
+    per thread: a second worker on a core adds throughput as long as nothing swaps, and the largest tracks need up to
+    about 2 GB per worker (a 10-minute track; 0.9 GB for a 4-minute one). Never more than (RAM in GB) / 2."""
     cores = _sysctl('hw.physicalcpu') or max(1, (os.cpu_count() or 2) // 2)
+    threads = _sysctl('hw.logicalcpu') or os.cpu_count() or cores
     mem = _sysctl('hw.memsize')
     if mem is None:
         try:
             mem = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
         except (ValueError, OSError, AttributeError):
             mem = 8 << 30
-    return max(1, min(cores, int(mem / (1 << 30) // 2)))
+    gb = mem / (1 << 30)
+    n = threads if threads > cores and gb / threads >= 3 else cores
+    return max(1, min(n, int(gb // 2)))
+
+
+THREAD_VARS = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS',
+               'NUMEXPR_NUM_THREADS', 'NUMBA_NUM_THREADS')
+
+
+def worker_env(cache_dir):
+    """Settings for a worker process, before it imports numpy: one maths thread per worker (the workers already fill
+    the cores; extra threads per worker only compete), and a lower priority so the Mac stays responsive (the UI, or
+    other music software) while analysis uses whatever CPU is left."""
+    for v in THREAD_VARS:
+        os.environ.setdefault(v, '1')
+    if cache_dir:
+        os.environ['NUMBA_CACHE_DIR'] = cache_dir
+    try:
+        os.nice(5)
+    except (AttributeError, OSError):
+        pass
 
 
 def _worker_init(cache_dir):
-    os.environ.setdefault('OMP_NUM_THREADS', '1')
-    if cache_dir:
-        os.environ['NUMBA_CACHE_DIR'] = cache_dir
+    worker_env(cache_dir)
 
 
 def _analyse(path):
