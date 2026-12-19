@@ -1,4 +1,4 @@
-# Energy level (1–10) — DJ Graph
+# Energy level (1–10) — SHP-Harmo
 
 - `energy.py` — **the product algorithm**. librosa (ISC) + numpy/scipy (BSD) only. Gives a 1–10 track number, quietest/peak values, and an energy curve every 0.5 s.
   Run: `python energy.py meta.json <audio_dir> energy_results.json`

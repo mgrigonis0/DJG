@@ -568,7 +568,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "dj-graph"
+name = "shp-harmo"
 version = "0.1.0"
 dependencies = [
  "serde",

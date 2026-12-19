@@ -1,6 +1,6 @@
-# DJ Graph alpha app (macOS)
+# SHP-Harmo alpha app (macOS)
 
-The first runnable DJ Graph: the agreed alpha mockup (`alpha-mockup/index.html` in the project files, 17 Dec 2026)
+The first runnable SHP-Harmo: the agreed alpha mockup (`alpha-mockup/index.html` in the project files, 17 Dec 2026)
 turned into a desktop app on your real music, with the analysis pipeline from [`pipeline/`](../pipeline/) running in the
 background. Design and data decisions are in [`docs/spec/app-design.md`](../docs/spec/app-design.md) and
 [`docs/spec/data-model.md`](../docs/spec/data-model.md).
@@ -8,22 +8,25 @@ background. Design and data decisions are in [`docs/spec/app-design.md`](../docs
 ## Installing the alpha
 
 1. Get the `.dmg`, either:
-   - from the latest run of the **DJ Graph app** workflow (repo > Actions > DJ Graph app > the run > Artifacts >
-     `DJ-Graph-alpha-macOS`; a zip with the `.dmg` inside; Apple Silicon only), once GitHub Actions can run on the
+   - from the latest run of the **SHP-Harmo app** workflow (repo > Actions > SHP-Harmo app > the run > Artifacts >
+     `SHP-Harmo-alpha-macOS`; a zip with the `.dmg` inside; Apple Silicon only), once GitHub Actions can run on the
      account, or
    - by building it on your Mac: `bash app/build-mac.sh` from the repo folder (needs Python 3.13, Node and Rust; the
      script says how to install them with Homebrew). The finished `.dmg` opens in Finder.
-2. Open the `.dmg` and drag **DJ Graph** to Applications.
+2. Open the `.dmg` and drag **SHP-Harmo** to Applications.
 3. The app isn't signed with an Apple developer certificate, so macOS blocks the first start:
-   - macOS 14 and earlier: right-click (or Control-click) DJ Graph in Applications > **Open** > **Open**.
+   - macOS 14 and earlier: right-click (or Control-click) SHP-Harmo in Applications > **Open** > **Open**.
    - macOS 15 and later: open it once, then System Settings > Privacy & Security > scroll down > **Open Anyway**.
-   - If macOS says the app "is damaged", run this once in Terminal: `xattr -dr com.apple.quarantine "/Applications/DJ Graph.app"`
+   - If macOS says the app "is damaged", run this once in Terminal: `xattr -dr com.apple.quarantine "/Applications/SHP-Harmo.app"`
 4. In the app, press **+** next to **Folders** and choose your music folder. It is scanned, then analysed in the
    background (about 1 to 2.6 hours per 1,000 tracks on a 2015 MacBook Pro); the header shows progress. Tracks appear
    at once and get their key, BPM and energy as they finish.
 
-Your data lives in `~/Library/Application Support/DJ Graph/`: `library.db` (your ratings, tags, notes, crates,
+Your data lives in `~/Library/Application Support/SHP-Harmo/`: `library.db` (your ratings, tags, notes, crates,
 presets, graphs; back this one up) and `analysis.db` (rebuildable from the audio).
+
+The app was called DJ Graph until 19 Dec 2026. On its first start, SHP-Harmo moves `~/Library/Application Support/DJ Graph/`
+to the new folder, so your library carries over. The old **DJ Graph** app in Applications can then be deleted.
 
 ## How it is built
 

@@ -1,4 +1,4 @@
-/* DJ Graph, harmonic mixing: one narrow column (header, tabs, the tab's content scrolling, preview bar). */
+/* SHP-Harmo, harmonic mixing: one narrow column (header, tabs, the tab's content scrolling, preview bar). */
 :root{color-scheme:dark;--star:#d7ba7d;--phr:rgba(201,181,140,.55);--bg:#161616;--panel:#1d1d1d;--panel2:#252525;--line:#2f2f2f;--line2:#444;--ink:#e4e4e4;--mute:#8c8c8c;--hi:#fff;--sel:#86aee0;--warn:#c25d58}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}

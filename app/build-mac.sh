@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds DJ Graph.app and the .dmg on this Mac (what the GitHub workflow does).
+# Builds SHP-Harmo.app and the .dmg on this Mac (what the GitHub workflow does).
 # Needs: Python 3.13, Node 22+, Rust. With Homebrew it installs the missing ones:
 #   brew install python@3.13 node rustup && rustup-init -y
 # Run from anywhere:  bash app/build-mac.sh      (first run ~15-20 min, later runs faster)

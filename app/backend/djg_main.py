@@ -1,4 +1,4 @@
-"""DJ Graph background process (the "sidecar"): storage, library scan, analysis and the local API for the UI.
+"""SHP-Harmo background process (the "sidecar"): storage, library scan, analysis and the local API for the UI.
 
 Started by the desktop shell. Prints one JSON line {"port": ..., "token": ...} on stdout once it is listening, and
 exits when its stdin closes (the shell quit).
@@ -17,8 +17,18 @@ import threading
 
 def default_data_dir():
     if sys.platform == 'darwin':
-        return os.path.expanduser('~/Library/Application Support/DJ Graph')
-    return os.path.join(os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share')), 'dj-graph')
+        base = os.path.expanduser('~/Library/Application Support')
+        new, old = os.path.join(base, 'SHP-Harmo'), os.path.join(base, 'DJ Graph')
+    else:
+        base = os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share'))
+        new, old = os.path.join(base, 'shp-harmo'), os.path.join(base, 'dj-graph')
+    # the app was called DJ Graph until 19 Dec 2026: move its library over once, so nothing is lost
+    if not os.path.exists(new) and os.path.isdir(old):
+        try:
+            os.rename(old, new)
+        except OSError:
+            return old
+    return new
 
 
 def setup_paths():

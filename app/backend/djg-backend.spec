@@ -1,4 +1,4 @@
-# PyInstaller recipe for the DJ Graph background process. Build from the repo root:
+# PyInstaller recipe for the SHP-Harmo background process. Build from the repo root:
 #   pyinstaller --noconfirm --distpath app/backend/dist --workpath build/pyi app/backend/djg-backend.spec
 # Output: app/backend/dist/djg-backend/ (a folder, so the app starts fast), bundled into the .app by Tauri.
 import os
