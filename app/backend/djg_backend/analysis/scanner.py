@@ -58,10 +58,11 @@ def read_tags(path):
     return (artist or '').strip(), title.strip(), duration
 
 
-def walk(folder):
+def walk(folder, skip=()):
     # sorted, so a scan always meets files in the same order (the first copy of a duplicate gives the track its tags)
+    skip = set(skip)
     for root, dirs, files in os.walk(folder):
-        dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
+        dirs[:] = sorted(d for d in dirs if not d.startswith('.') and os.path.join(root, d) not in skip)
         for f in sorted(files):
             if f.startswith('.'):
                 continue
@@ -76,12 +77,13 @@ def under(path, folders):
 def scan(lib, progress=None):
     """Brings the library in line with the folders on disk. Returns counts."""
     folders = [f['path'] for f in lib.list_folders()]
+    skip = excluded(lib)
     seen = set()
     added = moved = 0
     paths = []
     for folder in folders:
         if os.path.isdir(folder):
-            paths.extend(walk(folder))
+            paths.extend(walk(folder, skip))
     for i, p in enumerate(paths):
         if progress:
             progress(i, len(paths), p)
@@ -149,3 +151,68 @@ def relink(lib, track_id, new_path):
         if not f['present']:
             lib.remove_file(f['path'])
     lib.set_file(track_id, new_path, st.st_size, st.st_mtime, True)
+
+
+# ----- managing folders: linked folders (roots) and subfolders you left out
+def norm(path):
+    return os.path.abspath(os.path.expanduser(path)).rstrip(os.sep) or os.sep
+
+
+def excluded(lib):
+    return list(lib.get_setting('excluded') or [])
+
+
+def _detach(lib, path, keep_roots=()):
+    """Your library stops using the files under `path` (nothing on disk is touched). A track whose files were all
+    there leaves the library but keeps your ratings and edits: adding the folder back brings it back as it was."""
+    n = 0
+    for t in lib.list_tracks():
+        for f in t['files']:
+            if under(f['path'], [path]) and not under(f['path'], keep_roots):
+                lib.remove_file(f['path'])
+                n += 1
+    return n
+
+
+def add_folder(lib, path):
+    """Links a folder. Inside a linked folder: includes it again if you had left it out, else says it's already in.
+    A folder that holds linked folders takes their place."""
+    path = norm(path)
+    roots = lib.list_folders()
+    inside = next((r for r in roots if r['path'] != path and under(path, [r['path']])), None)
+    ex = excluded(lib)
+    if inside:
+        back = [e for e in ex if under(e, [path]) or under(path, [e])]
+        if not back:
+            raise ValueError(f'Already in your library (inside {os.path.basename(inside["path"]) or inside["path"]})')
+        lib.set_setting('excluded', [e for e in ex if e not in back])
+        return dict(inside, included=True)
+    with batch(lib):
+        for r in roots:
+            if r['path'] != path and under(r['path'], [path]):
+                lib.remove_folder(r['id'])
+        return lib.add_folder(path)
+
+
+def remove_folder(lib, path):
+    """A linked folder: unlinked. A subfolder of one: left out of the library until you include it again."""
+    path = norm(path)
+    roots = lib.list_folders()
+    root = next((r for r in roots if r['path'] == path), None)
+    ex = excluded(lib)
+    with batch(lib):
+        if root:
+            lib.remove_folder(root['id'])
+            lib.set_setting('excluded', [e for e in ex if not under(e, [path])])
+            others = [r['path'] for r in roots if r['id'] != root['id']]
+            return dict(removed='folder', files=_detach(lib, path, others))
+        if not any(under(path, [r['path']]) for r in roots):
+            raise ValueError('Not in your library: ' + path)
+        lib.set_setting('excluded', sorted(set(ex) | {path}))
+        return dict(removed='subfolder', files=_detach(lib, path))
+
+
+def include(lib, path):
+    """Takes a subfolder you left out back into the library."""
+    path = norm(path)
+    lib.set_setting('excluded', [e for e in excluded(lib) if e != path])
