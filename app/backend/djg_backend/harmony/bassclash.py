@@ -1,17 +1,11 @@
-"""Bass clash meter for the cue view (Martynas, 19 Dec 2026): how the low end of two tracks gets on while you mix.
+"""Bass clash meter for the cue view (agreed with Martynas, 19 Dec 2026): the two basslines together.
 
-The section strips leave out bass against bass, because they assume you swap the basses with EQ. When you cross them,
-or before and after the swap, three things can still clash, and each one tells you what to do:
-- `o`: Now playing's bass under Next's notes (mids and highs). Red: take Now's bass out early.
-- `n`: Next's bass under Now playing's notes. Red: bring Next's bass in late, once Now's notes are out.
-- `b`: the two basslines together. Red: swap them, don't let them cross.
-
-Each is scored like score2.js's Normal score: roughness at the real key relation against the other 11 transpositions
-(+1 smoothest possible .. -1 roughest), on the same 40-90 scale as the strips, blended toward the safe 90 when one side
-has hardly any steady notes in that range. Every note sits at the same pitch height, as in the strips, so a clash is
-music theory (G under G#), not low-end mud.
-
-Found on Cap (F# minor, bass on G) into invercargirl (F# minor, leads on G#): `o` red (G bass vs G#), `n` green."""
+The section strips score the playing track with its bass cut against the whole incoming track (a bass swap), so they
+never hear the two basses at once. When you cross them for a while, this is what clashes: the playing track's bass
+against the incoming track's bass, scored like score2.js's Normal score (roughness at the real key relation against the
+other 11 transpositions, +1 smoothest .. -1 roughest) on the same 40-90 scale as the strips, blended toward the safe 90
+when either side has hardly any steady bass. Every note sits at the same pitch height, as in the strips, so a clash is
+music theory (a G bass against an F# bass), not low-end mud."""
 import numpy as np
 
 from . import scorer as S
@@ -48,7 +42,6 @@ def kernels():
 
 
 BASS = np.r_[np.ones(12), np.zeros(24)]
-NOTES = 1 - BASS
 
 
 def _score(U, V, Ksum, K0):
@@ -71,19 +64,15 @@ def _score(U, V, Ksum, K0):
     return s, xa, yb
 
 
-def _parts(U, V, Ksum, K0):
-    """the three clashes; ints for JSON"""
-    out = {}
-    for name, ua, vb in (('o', BASS, NOTES), ('n', NOTES, BASS), ('b', BASS, BASS)):
-        s, xa, yb = _score(U * ua, V * vb, Ksum, K0)
-        out[name] = np.floor(s + .5).astype(int).tolist()
-        out[name + 'p'] = np.stack([xa, yb], -1).tolist()
-    return out
+def _both(U, V, Ksum, K0):
+    """bass against bass; ints for JSON"""
+    s, xa, yb = _score(U * BASS, V * BASS, Ksum, K0)
+    return dict(b=np.floor(s + .5).astype(int).tolist(), bp=np.stack([xa, yb], -1).tolist())
 
 
 def pair_bass(A, B, grids=S.GRIDS):
-    """{grid: {'o','n','b': [[score]] rows A's sections, cols B's; 'op','np','bp': [[[A note, B note]]];
-    'w': the same three for each of A's sections against B as a whole}} (None for a missing grid)"""
+    """{grid: {'b': [[score]] rows A's sections, cols B's; 'bp': [[[A's bass note, B's bass note]]] (-1: none);
+    'w': the same for each of A's sections against B as a whole}} (None for a missing grid)"""
     Ksum, K0 = kernels()
     out = {}
     for g in grids:
@@ -92,7 +81,7 @@ def pair_bass(A, B, grids=S.GRIDS):
             out[g] = None
             continue
         U, V = sa['aT'].T, sb['aT'].T
-        r = _parts(U, V, Ksum, K0)
-        r['w'] = _parts(U, B.vmean[None, :], Ksum, K0)
+        r = _both(U, V, Ksum, K0)
+        r['w'] = _both(U, B.vmean[None, :], Ksum, K0)
         out[g] = r
     return out

@@ -156,6 +156,26 @@ def _th(x):
     return np.where(x < 1e-4, 0, x)
 
 
+def without_bass(det):
+    """The track as heard with its low end cut (agreed 19 Dec 2026: the playing track is scored without its bass, against
+    the whole incoming track, as in a bass swap). Bass register zeroed, each section's notes (chroma) recomputed the way
+    postprocess.merge() does, from mids and highs only."""
+    R = np.asarray(det['R'], float).reshape(-1, 3, 12).copy()
+    R[:, 0, :] = 0
+    ph = {}
+    for L, ps in (det.get('phrases') or {}).items():
+        out = []
+        for p in ps:
+            q = dict(p)
+            seg = R[p['b0'] * 4:p['b1'] * 4]
+            if len(seg):
+                c = np.clip(seg - np.median(seg, 2, keepdims=True), 0, None).sum((0, 1))
+                q['chroma'] = [round(x, 3) for x in c / (c.max() + 1e-9)]
+            out.append(q)
+        ph[L] = out
+    return dict(det, R=R.tolist(), phrases=ph)
+
+
 class Track:
     """Everything about one track that the scores need, made once from its analysis detail (R and phrases)."""
 

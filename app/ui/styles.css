@@ -120,4 +120,4 @@ footer>span{overflow:hidden;text-overflow:ellipsis}.pvn{flex:0 1 auto}.pvn b{col
 
 .bassm{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;white-space:nowrap;min-width:0;color:var(--ink)}
 .bassm .bl{flex:none;color:var(--mute)}.bassm .bmv{flex:none;min-width:22px;padding:0 4px;border-radius:3px;line-height:16px;text-align:center;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
-.bassm .bmt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.bassm .bmn{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.bassm .bmn{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}

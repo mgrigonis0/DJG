@@ -87,12 +87,8 @@ test('preset signature ignores order and ids', () => {
   assert.equal(S.fsig([{ id: 1, type: 'key', w: 100 }, { id: 2, type: 'bpm', w: 50 }]), S.fsig([{ type: 'bpm', w: 50 }, { type: 'key', w: 100 }]));
 });
 
-test('bass clash meter: worst of three, and what to do', () => {
-  const p = [7, 8];                                              // G vs G#
-  assert.deepEqual(S.bassAdvice(27, 88, 80, p, [6, 1], p), { v: 27, txt: "Cut Now's bass early", notes: 'G bass vs G#' });
-  assert.deepEqual(S.bassAdvice(90, 50, 90, p, [6, 1], p), { v: 50, txt: "Bring Next's bass in late", notes: 'C# bass vs F#' });
-  assert.equal(S.bassAdvice(90, 88, 60, p, p, [7, 9]).txt, "Swap the basses, don't cross");
-  assert.equal(S.bassAdvice(50, 55, 90, p, p, p).txt, 'One bass at a time');
-  assert.deepEqual(S.bassAdvice(90, 88, 80, p, p, p), { v: 80, txt: 'Basses can cross', notes: '' });
-  assert.equal(S.bassAdvice(40, 90, 90, [-1, -1], p, p).notes, '');   // no clashing pair found: no note names
+test('bass clash meter: note names only when it is not green', () => {
+  assert.deepEqual(S.bassMeter(43, [7, 6]), { v: 43, notes: 'G vs F#' });
+  assert.deepEqual(S.bassMeter(88, [7, 6]), { v: 88, notes: '' });
+  assert.deepEqual(S.bassMeter(50, [-1, -1]), { v: 50, notes: '' });
 });

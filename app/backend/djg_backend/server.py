@@ -30,7 +30,7 @@ class App:
         self.full_rev = 0           # the last change that needs a full reload (scan, your edits)
         self.track_rev = {}         # track id -> rev of its last new analysis
         self._lock = threading.Lock()
-        self._tracks = {}           # prepared tracks for the strips (a few, most recent)
+        self._tracks = {}           # prepared tracks for the strips, by (id, bass cut) (a few, most recent)
         runner.on_change(self._runner_change)
         threading.Thread(target=self._warm, daemon=True).start()
 
@@ -106,35 +106,36 @@ class App:
             self.runner.harm_first = track_id
         return dict(values=vals, complete=complete)
 
-    def _prepared(self, tid):
+    def _prepared(self, tid, nobass=False):
         from .harmony import scorer
         run = self.ana._latest(tid, 'id')
         if not run:
             return None
         with self._lock:
-            c = self._tracks.get(tid)
+            c = self._tracks.get((tid, nobass))
             if c and c[0] == run['id']:
                 return c[1]
         det = self.ana.get_detail(tid)
-        t = scorer.Track(det)
+        t = scorer.Track(scorer.without_bass(det) if nobass else det)
         with self._lock:
-            self._tracks[tid] = (run['id'], t)
-            while len(self._tracks) > 12:
+            self._tracks[(tid, nobass)] = (run['id'], t)
+            while len(self._tracks) > 16:
                 self._tracks.pop(next(iter(self._tracks)))
         return t
 
     def pair(self, a, b):
-        """Rounded Normal and Strict of every section of b (columns) over every section of a (rows), for each grid:
+        """Rounded Normal and Strict of every section of b (columns) over every section of a (rows, a with its bass cut, as
+        in a bass swap; agreed 19 Dec 2026), for each grid:
         the share of their bar pairs that fit (barscore.py). `bass`: the bass clash meter's numbers (bassclash.py)."""
         import numpy as np
         from .harmony import barscore
-        A, B = self._prepared(a), self._prepared(b)
+        An, A, B = self._prepared(a, nobass=True), self._prepared(a), self._prepared(b)
         if A is None or B is None:
             return None
         from .harmony import bassclash
-        bass = bassclash.pair_bass(A, B)
+        bass = bassclash.pair_bass(A, B)                 # needs a's bass
         out = {}
-        for g, r in barscore.pair_sections(A, B).items():
+        for g, r in barscore.pair_sections(An, B).items():
             out[str(g)] = None if r is None else dict(s=np.floor(r[0] + .5).astype(int).tolist(), st=np.floor(r[1] + .5).astype(int).tolist(),
                                                       bass=bass.get(g))
         return out

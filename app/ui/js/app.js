@@ -104,7 +104,7 @@ const npWave=(t,h)=>U.npZoom?zbars(t,h):ebars(t,1,h,1,100);
 const zoomBtn=()=>`<button class="npb ${U.npZoom?'on':''}" data-act="npzoom" aria-label="${U.npZoom?'Show whole track':'Zoom to this section'}" title="${U.npZoom?'Show whole track':'Zoom to this '+S.harm.grid+'-bar section'}">${U.npZoom?ICON.zoomOut:ICON.zoomIn}</button>`;
 
 /* ---------- suggestions ---------- */
-const {camRaw,bassAdvice}=DJGScoring;
+const {camRaw}=DJGScoring;
 const SCORER=DJGScoring.makeScorer({trackRating:id=>S.trackRating[id],transRating:(a,b)=>transOf(a,b),tagOn:()=>undefined,tagById:()=>undefined});
 const FT=SCORER.FT;
 const FSHORT={key:'Key',bpm:'BPM',energy:'Energy',harm:'Harmony',arating:'Mix',trating:'Track'};
@@ -170,14 +170,14 @@ function meshIn(cur,inc){const b=secs(inc);if(!b)return '';const rv=U.rsel!=null
 /* reverse mode: the picked section of Next against every section of Now playing */
 function revRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b||!b[U.rsel])return null;const m=pairS(cur,inc);
   if(!m||m.s.length!==a.length)return null;return a.map((pa,i)=>({s:m.s[i][U.rsel],st:m.st[i][U.rsel]}))}
-/* bass clash meter: the section playing now against the picked section of Next, or else against Next as a whole
-   (harmony/bassclash.py). Small on purpose: one coloured number for the worst low-end clash, and what to do about it. */
+/* bass clash meter: Now playing's bass against Next's bass (harmony/bassclash.py), for the section playing now against
+   the picked section of Next, or else Next as a whole. The strips assume a bass swap (Now playing scored without its
+   bass), so this is the one place that says whether the two basslines can run together. Small on purpose. */
 function bassMeter(cur,inc){const m=pairS(cur,inc),bm=m&&m.bass;if(!bm)return '';const i=Math.max(0,secAt(cur,P.pos)),b=secs(inc);
   const pk=U.rsel!=null&&b&&U.rsel<b.length;const at=k=>pk?(bm[k][i]||[])[U.rsel]:((bm.w[k][i]||[])[0]);
-  const o=at('o'),n=at('n'),bb=at('b');if(o==null||n==null||bb==null)return '';
-  const a=bassAdvice(o,n,bb,at('op'),at('np'),at('bp'));
-  const tip=`Low end, ${pk?'picked section of Next':'Next as a whole'} against the section playing now (40 red, 90 green). Now's bass under Next's notes: ${o}. Next's bass under Now's notes: ${n}. Both basses together: ${bb}.`;
-  return `<div class="bassm" title="${tip}"><span class="bl">Bass</span><span class="bmv" style="background:${meshCol(a.v)}">${a.v}</span><span class="bmt">${a.txt}</span>${a.notes?`<span class="bmn">${a.notes}</span>`:''}</div>`}
+  const v=at('b');if(v==null)return '';const a=DJGScoring.bassMeter(v,at('bp'));
+  const tip=`Both basslines together: ${v} (40 red, 90 green), for the section playing now against ${pk?'the picked section of Next':'Next as a whole'}. The coloured sections assume you swap the basses.`;
+  return `<div class="bassm" title="${tip}"><span class="bl">Bass vs bass</span><span class="bmv" style="background:${meshCol(a.v)}">${a.v}</span>${a.notes?`<span class="bmn">${a.notes}</span>`:''}</div>`}
 function gridNow(t){const ps=secs(t);const ph=`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`;if(!ps)return ph;const i=secAt(t,P.pos);
   const pk=P.pick?T[P.pick]:null;const rv=U.rsel!=null&&pk?revRow(t,pk):null;
   return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:''}"></span>`}).join('')+ph}
@@ -226,8 +226,8 @@ function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key <selec
 /* ---------- the "?" layer ---------- */
 const HELP=[
   ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Stars: your rating of the track and of the mix into it.'],
-  ['.blk.nxt','Next','Its sections show how each sits over the section playing now: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
-  ['.bassm','Bass clash','How the two low ends get on, for the section playing now against Next (or the section of Next you picked). The number is the worst of three: Now\'s bass under Next\'s notes, Next\'s bass under Now\'s notes, and both basses together. The text says what to do: cut Now\'s bass early, bring Next\'s in late, swap rather than cross, or cross freely. Hover for all three.'],
+  ['.blk.nxt','Next','Its sections show how each sits over the section playing now, with Now playing\'s bass cut as in a bass swap: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
+  ['.bassm','Bass vs bass','How Now playing\'s bass and Next\'s bass sound together, if you let them cross: green, they can run together for a while; red, swap them quickly. Clashing notes are shown when it isn\'t green. It follows the section playing now, against the section of Next you picked or else all of Next.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
   ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
   ['#list .nr','Suggestion','Score 0 to 100 from your filters. ▶ previews it.'],

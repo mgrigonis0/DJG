@@ -6,7 +6,9 @@ Every bar of track A is scored against every bar of track B (what you hear where
   bar against itself can look like the wrong key;
 - chord fit: roughness between the two bars' notes beyond what each bar has on its own (so a track over itself is
   perfect), which the key score cannot see (two different chords of the same key). Anchored on chords: C major over C major = 95, C over Am (together Am7) = 70 (green starts here),
-  C over Db = 5. Bass against bass is not counted (assumes basses are swapped with EQ);
+  C over Db = 5. Bass against bass is not counted (assumes basses are swapped with EQ), and the app passes the
+  playing track in with its bass cut (scorer.without_bass, agreed 19 Dec 2026), so the strips hear a bass swap; the cue
+  view's bass meter (bassclash.py) covers the two basses together;
 - colour tiers: green needs both; if the chords clash, the bar can be yellow at most: the clash pulls it down to between
   70 and 55 by how bad it is, never lower on its own. Only a wrong key makes it red.
 

@@ -1,12 +1,13 @@
-"""Bass clash meter (harmony/bassclash.py) on made-up tracks: each beat is 3 registers (bass, mid, high) x 12 notes."""
+"""Bass clash meter (harmony/bassclash.py) and the playing track without its bass (scorer.without_bass), on made-up
+tracks: each beat is 3 registers (bass, mid, high) x 12 notes."""
 import numpy as np
 
-from djg_backend.harmony import scorer as H, bassclash as BC
+from djg_backend.harmony import scorer as H, bassclash as BC, barscore
 
 NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 
-def track(bass, mid, high, bars=16):
+def det(bass, mid, high, bars=16):
     beats = []
     for _ in range(bars * 4):
         R = np.zeros((3, 12))
@@ -15,35 +16,45 @@ def track(bass, mid, high, bars=16):
                 R[reg, NN.index(n)] = 10
         beats.append(R.tolist())
     ch = np.array(beats).sum((0, 1))
-    return H.Track(dict(R=beats, phrases={'16': [dict(b0=0, b1=bars, chroma=(ch / ch.max()).tolist())]}), grids=(16,))
+    return dict(R=beats, phrases={'16': [dict(b0=0, b1=bars, chroma=(ch / ch.max()).tolist())]})
 
 
-def cell(r, k):
-    return r[k][0][0], r[k + 'p'][0][0]
+def track(*a, nobass=False):
+    d = det(*a)
+    return H.Track(H.without_bass(d) if nobass else d, grids=(16,))
 
 
-def test_bass_on_flat_2nd_under_leads_on_g_sharp():
-    """Cap-like: F# minor with the bass on G; invercargirl-like: F# minor, bass on F#, leads C# and G#"""
-    cap = track(['G'], ['F#', 'C#'], ['C#'])
-    inv = track(['F#'], ['C#'], ['G#', 'C#'])
-    r = BC.pair_bass(cap, inv, grids=(16,))[16]
-    o, op = cell(r, 'o')
-    n, _ = cell(r, 'n')
-    assert o < 57 and n >= 74                            # Now's bass is the problem, Next's is fine
-    assert [NN[x] for x in op] == ['G', 'G#']
-    b, bp = cell(r, 'b')
-    assert b < 74 and [NN[x] for x in bp] == ['G', 'F#']  # G and F# basses a semitone apart: don't cross
-    assert r['w']['o'][0][0] == o                         # one section = the whole track
+def both(a, b):
+    r = BC.pair_bass(a, b, grids=(16,))[16]
+    return r['b'][0][0], [NN[x] for x in r['bp'][0][0]], r
 
 
-def test_same_track_basses_can_cross():
+def test_basses_a_semitone_apart_clash():
+    v, notes, r = both(track(['G'], ['F#', 'C#'], ['C#']), track(['F#'], ['C#'], ['G#', 'C#']))
+    assert v < 57 and notes == ['G', 'F#']
+    assert r['w']['b'][0][0] == v                          # one section = the whole track
+
+
+def test_same_bass_can_cross():
     t = track(['A'], ['A', 'C#', 'E'], ['E'])
-    r = BC.pair_bass(t, t, grids=(16,))[16]
-    assert min(r['o'][0][0], r['n'][0][0], r['b'][0][0]) >= 74
+    assert both(t, t)[0] >= 74
 
 
 def test_no_bass_is_safe():
-    a = track([], ['C', 'E', 'G'], [])
-    b = track(['C#'], ['C#', 'F'], ['G#'])
-    r = BC.pair_bass(a, b, grids=(16,))[16]
-    assert r['o'][0][0] == H.P['safe'] and r['b'][0][0] == H.P['safe']
+    assert both(track([], ['C', 'E', 'G'], []), track(['C#'], ['C#', 'F'], ['G#']))[0] == H.P['safe']
+
+
+def test_without_bass_drops_the_bass_and_its_notes():
+    d = H.without_bass(det(['G'], ['F#', 'C#'], ['C#']))
+    R = np.array(d['R'])
+    assert not R[:, 0].any() and R[:, 1:].any()
+    ch = d['phrases']['16'][0]['chroma']
+    assert ch[NN.index('G')] == 0 and ch[NN.index('C#')] == 1
+
+
+def test_strip_hears_the_playing_bass_only_when_it_is_kept():
+    """Cap-like playing track (bass on G) over invercargirl-like leads on G#: red with the bass, better once it is cut"""
+    nxt = track(['F#'], ['C#', 'F#', 'A'], ['G#', 'C#'])
+    full = barscore.pair_sections(track(['G'], ['F#', 'C#'], ['C#']), nxt, grids=(16,))[16][0][0, 0]
+    cut = barscore.pair_sections(track(['G'], ['F#', 'C#'], ['C#'], nobass=True), nxt, grids=(16,))[16][0][0, 0]
+    assert cut > full

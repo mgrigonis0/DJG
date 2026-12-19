@@ -27,11 +27,12 @@ def test_every_pair_saved_and_redone_after_reanalysis(tmp_path):
     ana.save_analysis(ids[2], V, {}, [], FIX['det'][ids[2]])
     assert run_all(ana) == 4                          # only the new track's pairs, both ways
     T = {t: scorer.Track(FIX['det'][t]) for t in ids}
+    TN = {t: scorer.Track(scorer.without_bass(FIX['det'][t])) for t in ids}     # the playing track, bass cut
     for a in ids:
         row, complete = ana.harm_row(a)
         assert complete and set(row) == set(ids) - {a}
         for b, v in row.items():
-            h = barscore.pair_runs(T[a], T[b])
+            h = barscore.pair_runs(TN[a], T[b])
             want = [None if x is None else round(x * 100) / 100 for g in scorer.GRIDS for x in h[g]]
             assert v == want, (a, b, v, want)
     ana.save_analysis(ids[0], V, {}, [], FIX['det'][ids[0]])      # re-analysed: its pairs are dropped and redone
