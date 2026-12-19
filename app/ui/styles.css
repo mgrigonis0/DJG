@@ -38,7 +38,7 @@ main{flex:1;overflow:auto;position:relative}
 .tm{flex:none}.tm b{font-size:18px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums}.tm small{font-size:12px;color:var(--mute);margin-left:6px;font-variant-numeric:tabular-nums}
 .ctl{display:flex;align-items:center;gap:8px}#nphr{font-size:12px;color:var(--mute);white-space:nowrap;flex:none;width:92px;text-align:right}
 .npb{min-height:26px;height:26px;width:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.npb .ic{width:12px;height:12px}.npb.on{background:var(--sel);color:#111;border-color:var(--sel)}
-.rates{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.rl{font-size:12px;color:var(--mute);margin-right:2px}.rates{column-gap:14px;row-gap:0}.rp{display:inline-flex;align-items:center;gap:4px;max-width:100%;white-space:nowrap}.rp .stars{flex:none}.rl.mixl{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* rating rows: one per line, stars pinned to the right edge so both rows line up; the label takes the rest and ellipsizes only if it truly can't fit */.rates{display:flex;flex-direction:column;gap:0}.rp{display:flex;align-items:center;gap:8px;width:100%;min-width:0}.rl{flex:1 1 auto;min-width:0;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rp .stars{flex:none;margin-left:auto}
 .stars{display:inline-flex}.stars button{border:0;background:none;min-height:24px;min-width:20px;padding:0 1px;font-size:17px;line-height:1;color:#444}.stars button.on{color:var(--star)}
 .kf{font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .act{display:flex;gap:8px;margin-top:2px}
