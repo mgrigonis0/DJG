@@ -61,23 +61,33 @@ def _fit(dx, d_same, d_am, d_bad):
     return max(0.0, 5.0 + 65.0 * (d_bad - dx) / (d_bad - d_am))
 
 
-@njit(cache=True)
-def _pairs(BKA, BeA, BsA, BvB, BeB, BsB, e0, prop, d_same, d_am, d_bad):
-    """grid-independent parts of every bar pair: key relation c, note-richness te, chord fit"""
+@njit(cache=True, error_model='numpy')
+def _pairs(BKA, BeA, BsA, BvBT, BeB, BsB, e0, prop, d_same, d_am, d_bad):
+    """grid-independent parts of every bar pair: key relation c, note-richness te, chord fit.
+    BvBT is B's bar notes transposed (36, nb). Each pair's two sums still run over z = 0..35 in order (identical
+    values); doing 8 of B's bars at a time lets the loop vectorise. error_model='numpy' only drops numba's
+    divide-by-zero check: every division here is guarded."""
     na = BeA.shape[0]
     nb = BeB.shape[0]
     C = np.zeros((na, nb))
     TE = np.zeros((na, nb))
     F = np.zeros((na, nb))
+    M = np.empty(nb)
+    R0 = np.empty(nb)
     for i in range(na):
         for j in range(nb):
-            m = 0.0
-            r0 = 0.0
-            for z in range(36):
-                w = BvB[j, z]
-                m += BKA[0, i, z] * w
-                r0 += BKA[1, i, z] * w
-            m /= 12
+            M[j] = 0.0
+            R0[j] = 0.0
+        for z in range(36):
+            a = BKA[0, i, z]
+            b = BKA[1, i, z]
+            for j in range(nb):
+                w = BvBT[z, j]
+                M[j] += a * w
+                R0[j] += b * w
+        for j in range(nb):
+            m = M[j] / 12
+            r0 = R0[j]
             c = prop * (m - r0) / (m if m != 0 else 1.0)
             C[i, j] = min(1.0, max(-1.0, c))
             te = min(1.0, min(BeA[i], BeB[j]) / e0)
@@ -188,6 +198,46 @@ def _runs(V, TE, cap):
     return min(bestN, cap), min(bestS, cap)
 
 
+@njit(cache=True, error_model='numpy')
+def _final_runs(F, TE, ks, sa, sb, safe, cap):
+    """_final followed by _runs, without storing the bar scores, reading the bar pairs row by row (contiguous memory)
+    with one running state per diagonal. Each diagonal still sees its bar pairs in the same order, with the same
+    expressions, and the best runs are maxima, so the results are identical to _runs(_final(...))."""
+    na, nb = F.shape
+    nd = na + nb - 1
+    curN = np.zeros(nd)
+    hasN = np.zeros(nd, np.bool_)
+    curS = np.zeros(nd)
+    bestN = 0.0
+    bestS = 0.0
+    for i in range(na):
+        base = na - 1 - i                    # diagonal of (i, j) is base + j
+        si = sa[i]
+        for j in range(nb):
+            if TE[i, j] < 1.0:
+                continue
+            d = base + j
+            key = ks[si, sb[j]] if si >= 0 and sb[j] >= 0 else safe
+            f = F[i, j]
+            v = key if f >= 70.0 else min(key, 55.0 + 15.0 * f / 70.0)
+            if v < GREEN:
+                curN[d] = 0.0
+                hasN[d] = False
+            else:
+                curN[d] += min(1.0, (v - GREEN) / (FULL - GREEN))
+                if v >= FULL:
+                    hasN[d] = True
+                if hasN[d] and curN[d] > bestN:
+                    bestN = curN[d]
+            if v < FULL:
+                curS[d] = 0.0
+            else:
+                curS[d] += 1.0
+                if curS[d] > bestS:
+                    bestS = curS[d]
+    return min(bestN, cap), min(bestS, cap)
+
+
 def _secbars(T, g):
     """first bar and bar count of each section at grid g, clipped to the bars the track has"""
     ps = T.secs_bars.get(g)
@@ -205,10 +255,23 @@ def _secmap(nbars, a0, an):
     return m
 
 
+def _per_track(T):
+    """things barscore needs from one track, made once per track: its bar notes transposed, and per grid the first bar
+    and bar count of each section and the section of every bar"""
+    c = T.__dict__.get('_barscore')
+    if c is None:
+        c = dict(BvT=np.ascontiguousarray(np.asarray(T.Bv, np.float64).T), sec={})
+        for g in S.GRIDS:
+            sb = _secbars(T, g)
+            c['sec'][g] = None if sb is None else (sb, _secmap(len(T.Be), *sb))
+        T._barscore = c
+    return c
+
+
 def bar_matrix(A, B):
     """grid-independent bar-pair parts (C, TE, F)"""
     d = anchors()
-    return _pairs(A.BK, A.Be, A.Bs, B.Bv, B.Be, B.Bs, S.P['e0'], S.P['prop'], d[0], d[1], d[2])
+    return _pairs(A.BK, A.Be, A.Bs, _per_track(B)['BvT'], B.Be, B.Bs, S.P['e0'], S.P['prop'], d[0], d[1], d[2])
 
 
 def _grid_final(A, B, g, parts):
@@ -217,7 +280,7 @@ def _grid_final(A, B, g, parts):
     if r is None or sa is None or sb is None:
         return None
     C, TE, F = parts
-    V = _final(F, np.ascontiguousarray(r[2]), _secmap(len(A.Be), *sa), _secmap(len(B.Be), *sb), S.P['safe'])
+    V = _final(F, np.ascontiguousarray(r[2]), _per_track(A)['sec'][g][1], _per_track(B)['sec'][g][1], S.P['safe'])
     return V, TE, sa, sb
 
 
@@ -238,8 +301,12 @@ def pair_sections(A, B, grids=S.GRIDS):
 def pair_runs(A, B, grids=S.GRIDS):
     """{grid: (Normal bars, Strict bars)} for the Harmony filter"""
     parts = bar_matrix(A, B)
+    ca, cb = _per_track(A)['sec'], _per_track(B)['sec']
     out = {}
     for g in grids:
-        r = _grid_final(A, B, g, parts)
-        out[g] = None if r is None else _runs(r[0], r[1], CAP)
+        r = S._grid(A, B, g)
+        if r is None or ca[g] is None or cb[g] is None:
+            out[g] = None
+            continue
+        out[g] = _final_runs(parts[2], parts[1], np.ascontiguousarray(r[2]), ca[g][1], cb[g][1], S.P['safe'], CAP)
     return out

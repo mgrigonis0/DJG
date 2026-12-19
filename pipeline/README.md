@@ -77,3 +77,39 @@ every input-independent value folded for a fixed 10 s window; outputs match onnx
 disagree about bar 1, then a Viterbi over beats lets bar 1 change phase after a stray half bar. Cost about 0.75 s per
 audio minute (~40% of analysis). Test: 8 tracks + 16 copies with 1 extra bar / 2 extra beats: bar lines right on both
 sides in 8/8 and 6/8 (others 62-68%); the old kick-phase guess was a beat off from Beat This in 5 of the 8 originals.
+
+## Fourth pass (19 Dec 2026): speed-up to the limit, outputs identical on all 51 test tracks
+Every stage was profiled and rewritten where it helped; every change gives bit-identical output
+(full raw records, beats, energy, waveform and app records compared on all 51 FMA tracks).
+- Downbeat network (beatthis.py): fused element-wise chains (GELU, norm, rotary, bias+residual) as
+  numba kernels, in-place buffer reuse with correct reference counts, in-place softmax with a
+  vectorised exp, convolution as one matrix product. 0.70 s to 0.21 s per slice (logits within
+  2e-5 of onnxruntime, as before).
+- pYIN: difference function on contiguous rows (2.5x), piptrack in numba.
+- CQT: filter bank cached per settings (0.29 to 0.19 s per CQT).
+- Tempogram autocorrelation along the contiguous axis (fastac.py, ~30% faster).
+- istft with in-place normalisation and a cached window (fastistft.py, 2x).
+- HPSS masks with error_model='numpy' (3x); median filters at 64 lanes (2x on AVX2 and AVX-512).
+- One mel spectrogram shared by onset envelope and mel features.
+- Harmony pair filter (barscore.py): vectorised bar-pair sums, per-track section maps, fused
+  score + run scan: 1.5 to 0.68 ms per pair, identical on 110 pairs.
+- Workers: one BLAS/OpenMP/vecLib/numba thread each, nice 5, Hyper-Threads used when RAM allows
+  3 GB per worker (never more than RAM_GB/2 workers).
+
+Speed, single core, seconds per audio-minute: 2.04 to 1.37 (-33%).
+51 tracks with 4 workers: 3.26 to 2.19 s per audio-minute. Peak memory for a 3.6-min track 1.6 to 0.9 GB.
+
+What is left is not worth more without changing results: BLAS matrix products in the network
+(near peak), FFTs inside librosa, the pYIN Viterbi (already diagonal-banded and vectorised).
+Measured but not applied, because it changes results slightly: float32 FFT windows, ~4.5% faster;
+on 51 tracks key, BPM, energy, bars and phrase boundaries were unchanged, 22 of 23,716 beat note
+values moved (max 5 of 100), phrase chroma changed in the 3rd decimal.
+Fix (19 Dec 2026, phrase marks a beat or two off): the bars were laid on librosa's beat grid, whose tempo is often a
+little off (it settles on round BPMs: 126.19 for a 126.0 track), so bars slid most of a beat against the music over a
+track; its beats also sat 20-100 ms off the network's (on the off-beat in one track), so the downbeat window missed
+the peaks and slices came out "unsure". `grid_fit` now sets tempo and phase from the network's own beats in the heard
+slices (search within +-0.6% of librosa's tempo); a slice is also "sure" on a clear relative lead; the Viterbi
+evidence is scaled so a heard downbeat counts 1. No extra slices. Check on 13 FMA tracks, originals and copies with 1
+or 2 beats inserted, scored as the share of the network's whole-track downbeat peaks that a bar line hits within 70 ms:
+originals 55% -> 73%, +1 beat 53% -> 70%, +2 beats 50% -> 71%; no track worse. Not fixed: two tracks where the
+network hears a different beat level than librosa (swung hip-hop, 84 vs 126 BPM) keep librosa's grid.

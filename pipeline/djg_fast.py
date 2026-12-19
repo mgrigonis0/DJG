@@ -12,6 +12,8 @@ import fastviterbi; fastviterbi.install()
 import energy_core as E
 import fastpyin; fastpyin.install()
 import fastcqt; fastcqt.install()
+import fastac; fastac.install()
+import fastistft; fastistft.install()
 import beatthis
 
 SR = 22050; HOP = 512
@@ -33,7 +35,8 @@ def analyze_part(y, mag, yh, yp, path):
     """analyze.py for one track (raw.json record) + yh margin-1 / yp."""
     dur = len(y) / SR
     P2 = mag ** 2
-    oenv = librosa.onset.onset_strength(S=librosa.power_to_db(librosa.feature.melspectrogram(S=P2, sr=SR)), sr=SR, hop_length=HOP)
+    melP2 = librosa.feature.melspectrogram(S=P2, sr=SR)                # used twice below (onsets, MFCCs)
+    oenv = librosa.onset.onset_strength(S=librosa.power_to_db(melP2), sr=SR, hop_length=HOP)
     tempo, beats = librosa.beat.beat_track(onset_envelope=oenv, sr=SR, hop_length=HOP, start_bpm=120, tightness=200)
     bt = librosa.frames_to_time(beats, sr=SR, hop_length=HOP)
     p0 = np.median(np.diff(bt))
@@ -53,7 +56,13 @@ def analyze_part(y, mag, yh, yp, path):
     bt = np.where(np.abs(bt - gridb) < 0.06, bt, gridb)
     # bar 1: the Beat This! downbeat network (beatthis.py), which can change phase mid-track after a stray half bar or
     # odd beats; the low-band onset guess above only if the network heard no clear downbeat anywhere
-    ph = beatthis.downbeat_phases(y, bt)
+    # The beats and tempo come from the network's beats too when its slices heard enough of them (19 Dec 2026):
+    # librosa's tempo is often slightly off (126.19 for 126.0) and its beats then slide most of a beat over a track.
+    ph, bt, g = beatthis.downbeats(y, bt, ibi)
+    if g is not None:
+        ibi = g[1]; bpm = 60 / ibi
+        fb = np.clip(librosa.time_to_frames(bt, sr=SR, hop_length=HOP), 0, len(low) - 1)
+        k = int(np.argmax([np.mean(low[fb[j::4]]) for j in range(4)]))
     segs = [(0, len(bt), k)]
     if ph is not None:
         cut = [0] + [i + 1 for i in np.where(np.diff(ph) != 0)[0]] + [len(bt)]
@@ -76,7 +85,7 @@ def analyze_part(y, mag, yh, yp, path):
     C = librosa.feature.chroma_cqt(y=yh, sr=SR, hop_length=HOP, fmin=librosa.note_to_hz('C1'), n_octaves=7, bins_per_octave=36)
     rms = librosa.feature.rms(y=y, hop_length=HOP)[0]
     ft = librosa.frames_to_time(np.arange(C.shape[1]), sr=SR, hop_length=HOP)
-    MF = librosa.feature.mfcc(S=librosa.power_to_db(librosa.feature.melspectrogram(S=P2, sr=SR)), sr=SR, n_mfcc=13)
+    MF = librosa.feature.mfcc(S=librosa.power_to_db(melP2), sr=SR, n_mfcc=13); del melP2
     Sm = P2; fr = librosa.fft_frequencies(sr=SR)
     bands = np.vstack([np.log(Sm[(fr >= lo) & (fr < hi)].sum(0) + 1e-6) for lo, hi in [(20, 150), (150, 600), (600, 3000), (3000, 11025)]])
     TF = np.vstack([MF, bands])

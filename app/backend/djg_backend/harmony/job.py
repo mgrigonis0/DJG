@@ -11,9 +11,8 @@ _cache = {}        # track_id -> (run, Track), kept for the life of the worker
 
 
 def worker_init(cache_dir, ana_path):
-    os.environ.setdefault('OMP_NUM_THREADS', '1')
-    if cache_dir:
-        os.environ['NUMBA_CACHE_DIR'] = cache_dir
+    from ..analysis.runner import worker_env
+    worker_env(cache_dir)
     global _conn
     _conn = sqlite3.connect(f'file:{ana_path}?mode=ro', uri=True, check_same_thread=False)
 
