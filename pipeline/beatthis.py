@@ -28,42 +28,68 @@ _EB = np.array([-1.45660718464996e-05, -2.13374055278905e-04, -1.68282697438203e
                 -1.42647390514189e-02], np.float32)
 
 
-@njit(cache=True, fastmath=True)
-def _erf(x):
-    """float32 erf (Eigen's rational approximation, max error 5e-7)"""
-    y = x.ravel()
-    out = np.empty_like(y)
+@njit(cache=True, fastmath=True, error_model='numpy')
+def _erf_flat(y, out):
+    """float32 erf (Eigen's rational approximation, max error 5e-7). error_model='numpy' drops numba's divide-by-zero
+    check, which otherwise stops the loop from running 8 values at a time (4x faster)."""
     for i in range(y.size):
         v = min(max(y[i], np.float32(-4.)), np.float32(4.))
         x2 = v * v
-        p = _EA[0]
+        p = np.float32(_EA[0])
         for k in range(1, 7):
             p = p * x2 + _EA[k]
-        q = _EB[0]
+        q = np.float32(_EB[0])
         for k in range(1, 5):
             q = q * x2 + _EB[k]
         out[i] = v * p / q
+
+
+def _erf(x):
+    out = np.empty(x.size, np.float32)          # a separate output array: in place, the loop is not vectorised
+    _erf_flat(x.reshape(-1), out)
     return out.reshape(x.shape)
 
 
-@njit(cache=True, fastmath=True)
-def _softmax(x):
-    y = x.reshape(-1, x.shape[-1])
+@njit(cache=True, fastmath=True, error_model='numpy', inline='always')
+def _expf(x):
+    """float32 exp for x <= 0 (Cephes expf polynomial, about 1 ulp), written so the loop runs 8 values at a time;
+    numba calls the C library's expf one value at a time, which made softmax the slowest step of the network"""
+    x = max(x, np.float32(-87.0))
+    fx = np.floor(x * np.float32(1.44269504088896341) + np.float32(0.5))
+    r = x - fx * np.float32(0.693359375) - fx * np.float32(-2.12194440e-4)
+    p = np.float32(1.9875691500E-4)
+    p = p * r + np.float32(1.3981999507E-3)
+    p = p * r + np.float32(8.3334519073E-3)
+    p = p * r + np.float32(4.1665795894E-2)
+    p = p * r + np.float32(1.6666665459E-1)
+    p = p * r + np.float32(5.0000001201E-1)
+    t = p * (r * r) + r + np.float32(1.0)
+    return t * np.int32((np.int32(fx) + np.int32(127)) * np.int32(8388608)).view(np.float32)
+
+
+@njit(cache=True, fastmath=True, error_model='numpy')
+def _softmax_rows(y):
+    """softmax over each row, in place"""
     n, m = y.shape
-    out = np.empty_like(y)
     for i in range(n):
-        mx = y[i, 0]
+        row = y[i]
+        mx = row[0]
         for j in range(1, m):
-            mx = max(mx, y[i, j])
+            mx = max(mx, row[j])
         s = np.float32(0.)
         for j in range(m):
-            e = np.exp(y[i, j] - mx)
-            out[i, j] = e
-            s += e
+            v = _expf(row[j] - mx)
+            row[j] = v
+            s += v
         inv = np.float32(1.) / s
         for j in range(m):
-            out[i, j] *= inv
-    return out.reshape(x.shape)
+            row[j] *= inv
+
+
+def _softmax(x, inplace=False):
+    y = x if inplace else x.copy()
+    _softmax_rows(y.reshape(-1, y.shape[-1]))
+    return y
 
 
 _DT = {1: np.float32, 6: np.int32, 7: np.int64, 9: np.bool_, 11: np.float64}
@@ -111,7 +137,7 @@ def _op(op, A, I):
         return [np.squeeze(I[0], axis=tuple(int(v) for v in np.atleast_1d(I[1]))) if len(I) > 1 and I[1] is not None
                 else np.squeeze(I[0])]
     if op == 'Concat': return [np.concatenate(I, axis=A['axis'])]
-    if op == 'Cast': return [I[0].astype(_DT[A['to']])]
+    if op == 'Cast': return [I[0].astype(_DT[A['to']], copy=False)]
     if op == 'Slice':
         x = I[0]
         st, en = I[1], I[2]
@@ -164,16 +190,68 @@ def _model():
     return _M
 
 
+_ELT = {'Add': np.add, 'Mul': np.multiply, 'Div': np.divide}
+_P = None
+
+
+def _plan():
+    """The model's graph as a list of steps over numbered slots, with the slots each step is the last reader of, so
+    intermediate arrays are freed as soon as they are used up and can be overwritten in place (less memory traffic)."""
+    global _P
+    if _P is None:
+        g, C = _model()
+        names = {}
+
+        def slot(n):
+            return names.setdefault(n, len(names))
+        consts = {slot(k): v for k, v in C.items()}
+        inp = slot(g['input'])
+        steps = [(op, A, [slot(i) if i else None for i in ins], [slot(o) for o in outs]) for op, A, ins, outs in g['plan']]
+        outs = [slot(o) for o in g['outputs']]
+        last = {}
+        for k, (_, _, ins, _) in enumerate(steps):
+            for s in ins:
+                if s is not None and s not in consts:
+                    last[s] = k
+        free = [[] for _ in steps]
+        for s, k in last.items():
+            if s not in outs:
+                free[k].append(s)
+        _P = (len(names), consts, inp, steps, free, outs)
+    return _P
+
+
+def _sole(a, refs):
+    """a is a float32 array that owns its memory and nothing else (no view, no other slot) refers to it"""
+    return a.dtype == np.float32 and a.flags.owndata and a.flags.c_contiguous and sys.getrefcount(a) <= refs
+
+
 def network(spect):
     """spect: (500, 128) float32 log-mel frames -> (beat, downbeat) logits, 500 each"""
-    g, C = _model()
-    V = dict(C)
-    V[g['input']] = spect[None].astype(np.float32)
-    for op, A, ins, outs in g['plan']:
-        r = _op(op, A, [V[i] if i else None for i in ins])
-        for k, v in zip(outs, r):
-            V[k] = v
-    return V[g['outputs'][0]][0], V[g['outputs'][1]][0]
+    n, consts, inp, steps, free, outs = _plan()
+    V = [None] * n
+    for s, v in consts.items():
+        V[s] = v
+    V[inp] = spect[None].astype(np.float32)
+    for k, (op, A, ins, o) in enumerate(steps):
+        I = [V[i] if i is not None else None for i in ins]
+        dead = free[k]
+        for s in dead:
+            V[s] = None
+        if op in _ELT and ins[0] in dead and ins[1] != ins[0] and _sole(I[0], 3) \
+                and np.broadcast_shapes(I[0].shape, I[1].shape) == I[0].shape and np.result_type(I[0], I[1]) == np.float32:
+            r = [_ELT[op](I[0], I[1], out=I[0])]                   # same arithmetic, written over a used-up input
+        elif op == 'Softmax':
+            x = I[0]
+            assert A.get('axis', -1) in (-1, x.ndim - 1)
+            ip = ins[0] in dead and _sole(x, 3)
+            r = [_softmax(x if ip else np.ascontiguousarray(x, np.float32), ip)]
+        else:
+            r = _op(op, A, I)
+        del I
+        for s, v in zip(o, r):
+            V[s] = v
+    return V[outs[0]][0], V[outs[1]][0]
 
 
 # ---- input features (Beat This's frontend: 22050 Hz mono, n_fft 1024, hop 441, periodic Hann, 128 Slaney-scale mel bands without area normalisation, log1p(1000x)) --
