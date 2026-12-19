@@ -82,7 +82,7 @@ class App:
             tags=self.lib.list_tags(), assignments=self.lib.list_tag_assignments(),
             transitions=self.lib.list_transitions(), notes=self.lib.list_notes(), crates=self.lib.list_crates(),
             presets=self.lib.list_presets(), graphs=graphs,
-            settings={k: self.lib.get_setting(k) for k in ('filters', 'harm', 'live', 'ontop')},
+            settings={k: self.lib.get_setting(k) for k in ('filters', 'harm', 'live', 'ontop', 'scope', 'excluded')},
             status=self.runner.status())
 
     def tracks_since(self, since):
@@ -153,9 +153,21 @@ class App:
         path = os.path.abspath(os.path.expanduser(path))
         if not os.path.isdir(path):
             raise ValueError('Not a folder: ' + path)
-        f = self.lib.add_folder(path)
+        f = scanner.add_folder(self.lib, path)
+        self.bump()
         self.runner.request_scan()
         return f
+
+    def m_remove_folder(self, path):
+        r = scanner.remove_folder(self.lib, path)
+        self.bump()
+        self.runner.request_scan()
+        return r
+
+    def m_include_folder(self, path):
+        scanner.include(self.lib, path)
+        self.bump()
+        self.runner.request_scan()
 
     def m_rescan(self):
         self.runner.request_scan()
@@ -210,7 +222,7 @@ class App:
         self.lib.delete_preset(id)
 
     def m_set_setting(self, key, value):
-        if key not in ('filters', 'harm', 'live', 'ontop'):
+        if key not in ('filters', 'harm', 'live', 'ontop', 'scope'):
             raise ValueError('unknown setting')
         self.lib.set_setting(key, value)
 
