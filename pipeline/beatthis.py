@@ -44,6 +44,20 @@ def _erf_flat(y, out):
         out[i] = v * p / q
 
 
+@njit(cache=True, fastmath=True, error_model='numpy')
+def _erf1(v):
+    """one value of _erf_flat (same code and flags)"""
+    v = min(max(v, np.float32(-4.)), np.float32(4.))
+    x2 = v * v
+    p = np.float32(_EA[0])
+    for k in range(1, 7):
+        p = p * x2 + _EA[k]
+    q = np.float32(_EB[0])
+    for k in range(1, 5):
+        q = q * x2 + _EB[k]
+    return v * p / q
+
+
 def _erf(x):
     out = np.empty(x.size, np.float32)          # a separate output array: in place, the loop is not vectorised
     _erf_flat(x.reshape(-1), out)
@@ -106,7 +120,10 @@ def _conv(x, w, b, strides, pads):
     for i in range(kh):
         for j in range(kw):
             cols[:, :, i, j] = x[:, :, i:i + sh * Ho:sh, j:j + sw * Wo:sw]
-    y = np.einsum('nckluv,ockl->nouv', cols, w, optimize=True)
+    if N == 1:      # one matrix product (same values as the einsum, 20% faster)
+        y = (w.reshape(O, -1) @ cols.reshape(C * kh * kw, Ho * Wo)).reshape(1, O, Ho, Wo)
+    else:
+        y = np.einsum('nckluv,ockl->nouv', cols, w, optimize=True)
     if b is not None:
         y = y + b[None, :, None, None]
     return y.astype(np.float32)
@@ -190,6 +207,162 @@ def _model():
     return _M
 
 
+# ---- fused element-wise chains -------------------------------------------------------------------------------------
+# Runs of element-wise steps whose in-between results are used only by the next step are done in one pass over memory,
+# in float32, with the same operations in the same order as the separate steps (no fast-math), so the values match.
+# Shapes and layouts are checked at run time; anything unexpected runs the original steps.
+@njit(cache=True, error_model='numpy')
+def _k_gelu(x, c, one, h, out):
+    # Div(x, c) -> Erf -> Add(., one) -> Mul(x, .) -> Mul(., h)
+    for i in range(x.size):
+        v = x[i]
+        out[i] = (v * (_erf1(v / c) + one)) * h
+
+
+@njit(cache=True, error_model='numpy')
+def _k_norm(x, d, s, g, out):
+    # Div(x, Expand(d)) -> Mul(., s) -> Mul(., g): x (rows, n), d (rows,), g (n,)
+    r, n = x.shape
+    for i in range(r):
+        di = d[i]
+        for j in range(n):
+            out[i, j] = ((x[i, j] / di) * s) * g[j]
+
+
+@njit(cache=True, error_model='numpy')
+def _k_rot(x, cs, s, y, out):
+    # Mul(x, cs) -> Mul(., s) -> Add(., y): x, y, out (rows, n), cs (n,)
+    r, n = x.shape
+    for i in range(r):
+        for j in range(n):
+            out[i, j] = ((x[i, j] * cs[j]) * s) + y[i, j]
+
+
+@njit(cache=True, error_model='numpy')
+def _k_badd(b, x, y, out):
+    # Add(b, x) -> Add(., y): b (n,), x, y, out (rows, n)
+    r, n = x.shape
+    for i in range(r):
+        for j in range(n):
+            out[i, j] = (b[j] + x[i, j]) + y[i, j]
+
+
+def _f32c(a):
+    return a.dtype == np.float32 and a.flags.c_contiguous
+
+
+def _run_fused(kind, I):
+    """I: the chain's outside inputs. Returns the result, or None to fall back to the separate steps."""
+    if kind == 'gelu':
+        x, c, one, h = I
+        if not _f32c(x) or c.size != 1 or one.size != 1 or h.size != 1:
+            return None
+        out = np.empty_like(x)
+        _k_gelu(x.reshape(-1), np.float32(c), np.float32(one), np.float32(h), out.reshape(-1))
+        return out
+    if kind == 'norm':
+        x, d, shp, s, g = I
+        x = np.ascontiguousarray(x)                 # a transposed view here: one copy still beats three passes
+        if (not _f32c(x) or tuple(int(v) for v in shp) != x.shape or d.shape != x.shape[:-1] + (1,) or s.size != 1
+                or g.shape != (x.shape[-1],) or d.dtype != np.float32 or g.dtype != np.float32):
+            return None
+        out = np.empty_like(x)
+        _k_norm(x.reshape(-1, x.shape[-1]), np.ascontiguousarray(d).reshape(-1), np.float32(s), g,
+                out.reshape(-1, x.shape[-1]))
+        return out
+    if kind == 'rot':
+        x, cs, s, y = I
+        x = np.ascontiguousarray(x)
+        y = np.ascontiguousarray(y)
+        if (not _f32c(x) or not _f32c(y) or x.shape != y.shape or cs.dtype != np.float32 or s.size != 1
+                or cs.ndim > x.ndim or x.shape[x.ndim - cs.ndim:] != cs.shape):
+            return None
+        out = np.empty_like(x)
+        n = cs.size
+        _k_rot(x.reshape(-1, n), np.ascontiguousarray(cs).reshape(-1), np.float32(s), y.reshape(-1, n), out.reshape(-1, n))
+        return out
+    if kind == 'badd':
+        b, x, y = I
+        if not _f32c(x) or not _f32c(y) or x.shape != y.shape or b.dtype != np.float32 or b.ndim != 1 or b.shape[0] != x.shape[-1]:
+            return None
+        out = np.empty_like(x)
+        n = b.shape[0]
+        _k_badd(b, x.reshape(-1, n), y.reshape(-1, n), out.reshape(-1, n))
+        return out
+    return None
+
+
+def _fuse(steps, consts, nuses):
+    """Find the chains above in the step list. Returns {index of a chain's last step: (kind, outside inputs, chain steps)}."""
+    by_out = {}
+    for k, (op, A, ins, o) in enumerate(steps):
+        for s in o:
+            by_out[s] = k
+
+    def single(s):
+        return nuses.get(s, 0) == 1
+
+    def other(ins, s):
+        return ins[1] if ins[0] == s else ins[0]
+
+    def scalar(s):
+        return s in consts and consts[s].size == 1
+
+    found = {}
+    used = set()
+    users = {}
+    for k, (op, A, ins, o) in enumerate(steps):
+        for s in ins:
+            if s is not None:
+                users.setdefault(s, []).append(k)
+
+    def nxt(k):
+        o = steps[k][3][0]
+        u = users.get(o, [])
+        return u[0] if len(u) == 1 and single(o) else None
+
+    for k, (op, A, ins, o) in enumerate(steps):
+        if k in used:
+            continue
+        try:
+            if op == 'Div' and scalar(ins[1]):                                            # GELU
+                k1 = nxt(k); k2 = nxt(k1); k3 = nxt(k2); k4 = nxt(k3)
+                st = [steps[j] for j in (k1, k2, k3, k4)]
+                x = ins[0]
+                if ([t[0] for t in st] == ['Erf', 'Add', 'Mul', 'Mul'] and scalar(other(st[1][2], st[0][3][0]))
+                        and other(st[2][2], st[1][3][0]) == x and scalar(other(st[3][2], st[2][3][0]))):
+                    found[k4] = ('gelu', [x, ins[1], other(st[1][2], st[0][3][0]), other(st[3][2], st[2][3][0])],
+                                 [k, k1, k2, k3, k4])
+                    used.update([k, k1, k2, k3, k4])
+                    continue
+            if op == 'Expand':                                                            # norm after the L2 norm
+                k1 = nxt(k); k2 = nxt(k1); k3 = nxt(k2)
+                st = [steps[j] for j in (k1, k2, k3)]
+                if ([t[0] for t in st] == ['Div', 'Mul', 'Mul'] and st[0][2][1] == o[0] and ins[1] in consts
+                        and scalar(other(st[1][2], st[0][3][0])) and other(st[2][2], st[1][3][0]) in consts):
+                    found[k3] = ('norm', [st[0][2][0], ins[0], ins[1], other(st[1][2], st[0][3][0]),
+                                          other(st[2][2], st[1][3][0])], [k, k1, k2, k3])
+                    used.update([k, k1, k2, k3])
+                    continue
+            if op == 'Mul' and ins[1] in consts and ins[0] not in consts and not scalar(ins[1]):   # rotary half
+                k1 = nxt(k); k2 = nxt(k1)
+                st = [steps[j] for j in (k1, k2)]
+                if ([t[0] for t in st] == ['Mul', 'Add'] and scalar(other(st[0][2], o[0]))
+                        and other(st[1][2], st[0][3][0]) not in consts):
+                    found[k2] = ('rot', [ins[0], ins[1], other(st[0][2], o[0]), other(st[1][2], st[0][3][0])], [k, k1, k2])
+                    used.update([k, k1, k2])
+                    continue
+            if op == 'Add' and ins[0] in consts and ins[1] not in consts and consts[ins[0]].ndim == 1:   # bias + residual
+                k1 = nxt(k)
+                if steps[k1][0] == 'Add' and other(steps[k1][2], o[0]) not in consts:
+                    found[k1] = ('badd', [ins[0], ins[1], other(steps[k1][2], o[0])], [k, k1])
+                    used.update([k, k1])
+                    continue
+        except (TypeError, IndexError):
+            pass
+    return found
+
+
 _ELT = {'Add': np.add, 'Mul': np.multiply, 'Div': np.divide}
 _P = None
 
@@ -208,6 +381,25 @@ def _plan():
         inp = slot(g['input'])
         steps = [(op, A, [slot(i) if i else None for i in ins], [slot(o) for o in outs]) for op, A, ins, outs in g['plan']]
         outs = [slot(o) for o in g['outputs']]
+        nuses = {}
+        for _, _, ins, _ in steps:
+            for s in ins:
+                if s is not None:
+                    nuses[s] = nuses.get(s, 0) + 1
+        for s in outs:
+            nuses[s] = nuses.get(s, 0) + 1
+        found = _fuse(steps, consts, nuses)
+        skip = {j for f in found.values() for j in f[2][:-1]}
+        new = []
+        for k, st in enumerate(steps):
+            if k in skip:
+                continue
+            if k in found:
+                kind, ext, chain = found[k]
+                new.append(('Fused', dict(kind=kind, steps=[steps[j] for j in chain]), ext, st[3]))
+            else:
+                new.append(st)
+        steps = new
         last = {}
         for k, (_, _, ins, _) in enumerate(steps):
             for s in ins:
@@ -238,19 +430,29 @@ def network(spect):
         dead = free[k]
         for s in dead:
             V[s] = None
-        if op in _ELT and ins[0] in dead and ins[1] != ins[0] and _sole(I[0], 3) \
+        if op == 'Fused':
+            r = _run_fused(A['kind'], I)
+            if r is None:                                           # unexpected shapes: run the chain's own steps
+                W = dict(zip(ins, I))
+                for op2, A2, ins2, o2 in A['steps']:
+                    for s2, v2 in zip(o2, _op(op2, A2, [W[i] if i is not None else None for i in ins2])):
+                        W[s2] = v2
+                r = W[o[0]]
+            r = [r]
+        elif op in _ELT and ins[0] in dead and ins[1] != ins[0] and _sole(I[0], 3) \
                 and np.broadcast_shapes(I[0].shape, I[1].shape) == I[0].shape and np.result_type(I[0], I[1]) == np.float32:
             r = [_ELT[op](I[0], I[1], out=I[0])]                   # same arithmetic, written over a used-up input
         elif op == 'Softmax':
             x = I[0]
             assert A.get('axis', -1) in (-1, x.ndim - 1)
-            ip = ins[0] in dead and _sole(x, 3)
+            ip = ins[0] in dead and _sole(x, 4)                   # refs: I, x, the argument, getrefcount's own
             r = [_softmax(x if ip else np.ascontiguousarray(x, np.float32), ip)]
         else:
             r = _op(op, A, I)
         del I
         for s, v in zip(o, r):
             V[s] = v
+        r = v = None            # so the next step sees its inputs' true reference counts (in-place reuse)
     return V[outs[0]][0], V[outs[1]][0]
 
 
