@@ -1,4 +1,4 @@
-/* DJ Graph, harmonic mixing (small window). Branch harmonic-mixing, 18 Dec 2026: only on-the-fly play with harmonic
+/* SHP-Harmo, harmonic mixing (small window). Branch harmonic-mixing, 18 Dec 2026: only on-the-fly play with harmonic
    matching. Kept from the alpha: library scan and analysis, search, key / BPM / energy matching, your star ratings for
    tracks and for transitions, per-section harmonic matching, the now-playing waveform. Removed: graphs, tags, notes,
    playlists, filter presets, compact mode. A set is recorded as a plain list of what you played, kept until you delete it.
@@ -351,7 +351,7 @@ async function boot(){
   try{const st=await API.state();loadState(st);
     const lv=st.settings.live;const r=lv&&lv.P;if(r&&Array.isArray(r.route)&&r.route.length&&r.route.every(id=>T[id]))RES=r;
     winOnTop(S.ontop);render()}
-  catch(e){$('#main').innerHTML=`<div class="emptyhint">Can't reach the background process: ${esc(e.message)}<br><br>Details are in ~/Library/Logs/DJ Graph/backend.log</div>`;console.error(e);return}
+  catch(e){$('#main').innerHTML=`<div class="emptyhint">Can't reach the background process: ${esc(e.message)}<br><br>Details are in ~/Library/Logs/SHP-Harmo/backend.log</div>`;console.error(e);return}
   setInterval(poll,1500)}
 let lastSt='';
 async function poll(){let r;try{r=await API.status()}catch(e){return}STATUS=r.status;const k=JSON.stringify([r.status.phase,r.status.done,r.status.failed,r.status.scan_total,r.status.last_scan]);

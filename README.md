@@ -1,4 +1,4 @@
-# DJ Graph
+# SHP-Harmo
 
 Audio analysis for DJ mixing: **key / harmonic compatibility** between tracks and a **1-10 energy rating** with an
 energy curve per track. This repo holds the code, benchmarks, small results and research notes as they stood on

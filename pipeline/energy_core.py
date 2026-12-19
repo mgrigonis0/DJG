@@ -1,5 +1,5 @@
 """
-DJ Graph - energy level (1-10) and energy curve.
+SHP-Harmo - energy level (1-10) and energy curve.
 
 Our own algorithm. Depends only on numpy, scipy (BSD) and librosa (ISC).
 No Essentia code or models are used here.

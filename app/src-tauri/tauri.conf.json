@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "DJ Graph",
+  "productName": "SHP-Harmo",
   "version": "0.1.0",
   "identifier": "app.djgraph.alpha",
   "build": {
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "DJ Graph",
+        "title": "SHP-Harmo",
         "width": 440,
         "height": 820,
         "minWidth": 440,
