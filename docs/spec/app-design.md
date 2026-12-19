@@ -1,4 +1,4 @@
-# DJ Graph: app design spec
+# SHP-Harmo: app design spec
 
 **Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026 (22:35).
 

@@ -1,4 +1,4 @@
-// DJ Graph desktop shell: opens the window with the UI and starts the background process (the Python "sidecar"
+// SHP-Harmo desktop shell: opens the window with the UI and starts the background process (the Python "sidecar"
 // in app/backend: storage, library scan, analysis, local API). The sidecar prints {"port","token"} once it listens;
 // the UI asks for them with the `backend_info` command. The sidecar exits when the app quits (its stdin closes).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -50,9 +50,9 @@ fn main() {
         .setup(|app| {
             let info = Arc::new(Mutex::new(BackendInfo::default()));
             let mut cmd = backend_command(app.handle());
-            // the background process's messages and errors go to ~/Library/Logs/DJ Graph/backend.log
+            // the background process's messages and errors go to ~/Library/Logs/SHP-Harmo/backend.log
             let log = app.path().home_dir().ok().and_then(|h| {
-                let dir = h.join("Library").join("Logs").join("DJ Graph");
+                let dir = h.join("Library").join("Logs").join("SHP-Harmo");
                 std::fs::create_dir_all(&dir).ok()?;
                 std::fs::File::create(dir.join("backend.log")).ok()
             });
@@ -89,7 +89,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![backend_info])
         .build(tauri::generate_context!())
-        .expect("error while building DJ Graph")
+        .expect("error while building SHP-Harmo")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 if let Some(mut c) = app.state::<Backend>().child.lock().unwrap().take() {

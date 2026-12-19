@@ -1,4 +1,4 @@
-/* DJ Graph, harmonic mixing (small window). Branch harmonic-mixing, 18 Dec 2026: only on-the-fly play with harmonic
+/* SHP-Harmo, harmonic mixing (small window). Branch harmonic-mixing, 18 Dec 2026: only on-the-fly play with harmonic
    matching. Kept from the alpha: library scan and analysis, search, key / BPM / energy matching, your star ratings for
    tracks and for transitions, per-section harmonic matching, the now-playing waveform. Removed: graphs, tags, notes,
    playlists, filter presets, compact mode. A set is recorded as a plain list of what you played, kept until you delete it.
@@ -28,7 +28,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
    A→B: the stars you gave the transition from what is playing. Track: the stars you gave the track. */
 const FILTERS=['key','bpm','energy','harm','arating','trating'];
 const FDEF={key:100,bpm:100,energy:70,harm:0,arating:0,trating:0};
-let S={trackRating:{},trans:{},edit:{},filters:[],harm:{grid:16,mode:'normal'},sets:[],ontop:true};
+let S={trackRating:{},trans:{},edit:{},filters:[],harm:{grid:16,mode:'normal'},sets:[],ontop:true,scope:null,excluded:[]};
 let FOLDERS=[],STATUS={};
 /* _orig: the analysed values, kept for "Use analysed"; your corrections apply on top */
 function prepTrack(t){t._orig={cam:t.cam,key:t.key,bpm:t.bpm,energy:t.energy};const e=t.edit;if(e){if(e.camelot){t.cam=e.camelot;t.key=CAMK[e.camelot]}if(e.bpm!=null)t.bpm=e.bpm;if(e.energy!=null)t.energy=e.energy;t.edited=true}}
@@ -36,7 +36,7 @@ let REV=0;
 function loadTracks(st,initial){
   TRACKS=st.tracks;T=Object.fromEntries(TRACKS.map(t=>[t.id,t]));TRACKS.forEach(prepTrack);REV=st.rev;
   if(initial)S.trackRating=Object.fromEntries(TRACKS.filter(t=>t.rating).map(t=>[t.id,t.rating]));
-  FOLDERS=st.folders;STATUS=st.status;
+  FOLDERS=st.folders;STATUS=st.status;S.excluded=st.settings.excluded||[];
 }
 /* during analysis only the tracks that just finished come in (not the whole library each time) */
 function mergeTracks(list){list.forEach(t=>{prepTrack(t);const i=TRACKS.findIndex(x=>x.id===t.id);if(i>=0)TRACKS[i]=t;else TRACKS.push(t);T[t.id]=t;
@@ -48,10 +48,27 @@ function loadState(st){
   S.filters=FILTERS.map(type=>{const f=saved.find(x=>x.type===type);let w=f?f.w:FDEF[type];if(type==='harm')w=Math.round(w/25)*25;return {id:type,type,w}});
   S.harm=st.settings.harm||{grid:16,mode:'normal'};
   S.ontop=st.settings.ontop!==false;
+  S.scope=st.settings.scope||null;
   /* a set is stored as a list of tracks in play order */
   S.sets=st.graphs.filter(g=>g.kind==='set').map(g=>({id:g.id,at:(g.meta&&g.meta.at)||g.created_at,tracks:g.nodes.map(n=>n.track)})).sort((a,b)=>b.at.localeCompare(a.at));
 }
 const isMissing=id=>!!T[id]?.missing;
+/* a track is in the library while it has a file in it; one whose folder you removed keeps your ratings (sets still name it) */
+const inLib=t=>!!(t&&t.files&&t.files.length);
+const libTracks=()=>TRACKS.filter(inLib);
+/* folders: the linked ones and every subfolder under them that holds music, each with the tracks in it (all depths) */
+const baseName=p=>p.split('/').filter(Boolean).pop()||p;
+let TREE=null,TREEK='';
+function tree(){const k=REV+':'+TRACKS.length+':'+FOLDERS.map(f=>f.path).join('|');if(TREE&&TREEK===k)return TREE;
+  const N={};const roots=FOLDERS.map(f=>N[f.path]={path:f.path,name:baseName(f.path),root:true,kids:[],ids:new Set()});
+  TRACKS.forEach(t=>(t.files||[]).forEach(p=>{const r=roots.find(r=>p.startsWith(r.path.replace(/\/$/,'')+'/'));if(!r)return;r.ids.add(t.id);
+    const parts=p.slice(r.path.replace(/\/$/,'').length+1).split('/');parts.pop();let cur=r,acc=r.path.replace(/\/$/,'');
+    for(const seg of parts){acc+='/'+seg;let n=N[acc];if(!n){n=N[acc]={path:acc,name:seg,kids:[],ids:new Set()};cur.kids.push(n)}n.ids.add(t.id);cur=n}}));
+  const srt=n=>{n.kids.sort((a,b)=>a.name.localeCompare(b.name));n.kids.forEach(srt)};roots.forEach(srt);
+  TREE={roots,N};TREEK=k;return TREE}
+/* the Play list's folder: all tracks, or one folder with its subfolders */
+const scopeNode=()=>S.scope?tree().N[S.scope]||null:null;
+const inScope=t=>{const n=scopeNode();return !n||n.ids.has(t.id)};
 const ready=t=>!!t&&t.cam!=null&&t.bpm!=null&&t.energy!=null;
 /* "?" next to the BPM when the beat grid and the energy model disagree on the tempo (not after a correction) */
 const bpmQ=t=>{if(!t||t.bpm_energy==null||t.edit&&t.edit.bpm!=null)return '';const a=t.bpm,b=t.bpm_energy;return Math.abs(a-b)/a>0.03?`<span class="bq" title="Two tempo readings disagree: beat grid ${a}, energy ${b}">?</span>`:''};
@@ -61,7 +78,8 @@ let fTimer=0;const saveFilters=()=>{clearTimeout(fTimer);fTimer=setTimeout(()=>A
 const saveHarm=()=>API.call('set_setting',{key:'harm',value:S.harm});
 
 /* ---------- UI state ---------- */
-const U={tab:'play',fOpen:false,q:'',libQ:'',open:{},armed:null,npZoom:false,help:false};
+const U={tab:'play',fOpen:false,q:'',libQ:'',open:{},armed:null,npZoom:false,help:false,fo:{},libDir:null,sugN:0};
+const PAGE=60;
 /* P: the set being played. route = track ids in play order, pick = the chosen next track, pos = cursor in seconds */
 const P={set:null,route:[],pick:null,pos:0,playing:false,hist:[]};
 const live=()=>P.route.length>0;
@@ -69,7 +87,7 @@ const pCur=()=>P.route.length?T[P.route[P.route.length-1]]:null;
 const played=()=>new Set(P.route);
 
 /* ---------- shared bits ---------- */
-const minus=(act,label,extra='')=>{const id=act+'|'+extra;const on=U.armed===id;return `<button class="del ${on?'armed':''}" data-act="${act}" data-arm="${esc(id)}" ${extra} aria-label="${esc(label)}" title="${esc(label)}">${on?'Delete?':ICON.minus}</button>`};
+const minus=(act,label,extra='',ask='Delete?')=>{const id=act+'|'+extra;const on=U.armed===id;return `<button class="del ${on?'armed':''}" data-act="${act}" data-arm="${esc(id)}" ${extra} aria-label="${esc(label)}" title="${esc(label)}">${on?ask:ICON.minus}</button>`};
 function starsHTML(val,attr,label){let h=`<span class="stars" role="group" aria-label="${esc(label)}">`;for(let i=1;i<=5;i++)h+=`<button ${attr} data-r="${i}" class="${val>=i?'on':''}" aria-label="${i} of 5">★</button>`;return h+'</span>'}
 const durOf=t=>t.dur||300;
 const curveOf=t=>t.curve||[];
@@ -143,11 +161,12 @@ function rowHTML(t,x,info){const {fs,parts,score:sc}=score(x,t);const show=['key
     <button class="pv" data-act="preview" data-id="${t.id}" aria-label="Preview" title="Preview">${ICON.play}</button>
     ${tr||info||miss?`<div class="ex">${tr?`<span class="lkb" style="color:var(--star)">A→B ★${tr}</span>`:''}${miss?'<span class="mute">File missing</span>':info?`<span class="mute">${info}</span>`:''}</div>`:''}
   </div>`}
+/* every ready track in the chosen folder (or the whole library), best first; the list shows them a page at a time */
 function suggestions(){const x=ctx(),t=pCur(),pl=played();const q=U.q.trim().toLowerCase();
-  if(q)return TRACKS.filter(tt=>ready(tt)&&!pl.has(tt.id)&&(tt.artist+' '+tt.title).toLowerCase().includes(q)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>(b.s??-1)-(a.s??-1)||a.tt.title.localeCompare(b.tt.title)).slice(0,40);
-  return TRACKS.filter(tt=>ready(tt)&&!pl.has(tt.id)&&!isMissing(tt.id)&&!(S.harm.noSame&&t&&tt.cam===t.cam)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>{if(a.s==null||!t)return a.tt.title.localeCompare(b.tt.title);
+  if(q)return TRACKS.filter(tt=>ready(tt)&&inLib(tt)&&inScope(tt)&&!pl.has(tt.id)&&(tt.artist+' '+tt.title).toLowerCase().includes(q)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>(b.s??-1)-(a.s??-1)||a.tt.title.localeCompare(b.tt.title));
+  return TRACKS.filter(tt=>ready(tt)&&inLib(tt)&&inScope(tt)&&!pl.has(tt.id)&&!isMissing(tt.id)&&!(S.harm.noSame&&t&&tt.cam===t.cam)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>{if(a.s==null||!t)return a.tt.title.localeCompare(b.tt.title);
     /* equal scores (e.g. every track past the Harmony minimum): more green bars first */
-    return (b.s-a.s)||((harmAvg(x.before[0],b.tt)??-1)-(harmAvg(x.before[0],a.tt)??-1))||a.tt.title.localeCompare(b.tt.title)}).slice(0,30)}
+    return (b.s-a.s)||((harmAvg(x.before[0],b.tt)??-1)-(harmAvg(x.before[0],a.tt)??-1))||a.tt.title.localeCompare(b.tt.title)})}
 
 /* ---------- per-section harmonic matching (harmonic-meshing/score2.js, unchanged) ---------- */
 const secs=t=>{const d=det(t);return d?d.phrases[String(S.harm.grid)]||null:null};
@@ -199,10 +218,17 @@ function playHTML(){const t=pCur(),pk=P.pick?T[P.pick]:null;const pv=P.route.len
     <div class="tt">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="mt">${meta(pk)}</div>`:''}${pk?ebars(pk,0,24,0,100):''}${t&&pk?`<div class="mesh nx ${U.rsel!=null?'rv':''}" id="mesh">${meshIn(t,pk)}</div>`:''}${t&&pk?bassMeter(t,pk):''}
     <div class="act">${P.hist.length?`<button class="undo" data-act="undo" title="Put ${esc(pv?.title||'')} back as Now playing">${ICON.undo} Undo</button>`:''}<button class="pri mixin" ${pk?`data-act="mix" title="${esc(pk.title)}"`:'disabled'}>${t?'Mix in':'Start'}</button>${live()?`<button class="${ea?'armd':'ghost'} endb" data-act="endset" data-arm="endset">${ea?'End set?':'End set'}</button>`:''}</div></div>`;
   h+=`<div class="hset"><span>Grid</span><span class="seg">${[4,8,16,32].map(n=>`<button data-act="grid" data-v="${n}" aria-pressed="${S.harm.grid===n}">${n}</button>`).join('')}</span><span>bars</span><span class="sp"></span><span>Key</span><span class="seg">${['normal','strict'].map(m=>`<button data-act="hmode" data-v="${m}" aria-pressed="${S.harm.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</span></div>`;
-  h+=`<div class="nxs"><input id="q" type="search" placeholder="Search" value="${esc(U.q)}" aria-label="Search your library"></div>`+filtersBlock();
-  const x=ctx();const rows=suggestions();
-  h+=`<div id="list">${rows.length?rows.map(({tt})=>rowHTML(tt,x,'')).join(''):`<div class="pad small mute">${U.q?'No match.':TRACKS.length?'Waiting for analysis.':'No music yet. Add a folder in Library.'}</div>`}</div>`;
+  h+=`<div class="nxs">${scopeSel()}<input id="q" type="search" placeholder="Search" value="${esc(U.q)}" aria-label="Search your library"></div>`+filtersBlock();
+  h+=`<div id="list">${listHTML()}</div>`;
   return h}
+/* which part of the library the list and the search look in: all tracks, or a folder (with its subfolders) */
+function scopeSel(){const tr=tree();const opt=(n,d)=>`<option value="${esc(n.path)}" ${S.scope===n.path?'selected':''}>${'\u00a0\u00a0'.repeat(d)}${esc(n.name)} (${n.ids.size})</option>`+n.kids.map(k=>opt(k,d+1)).join('');
+  return `<select id="scope" aria-label="Look in" title="Look in all tracks or one folder"><option value="">All tracks (${libTracks().length})</option>${tr.roots.map(r=>opt(r,0)).join('')}</select>`}
+/* the list, a page at a time: more come in as you scroll down */
+function listHTML(){const x=ctx();const rows=suggestions();const n=U.sugN||PAGE;
+  if(!rows.length)return `<div class="pad small mute">${U.q?'No match.':!libTracks().length?'No music yet. Add a folder in Library.':scopeNode()?'Nothing ready in this folder yet.':'Waiting for analysis.'}</div>`;
+  return rows.slice(0,n).map(({tt})=>rowHTML(tt,x,'')).join('')+(rows.length>n?`<button class="ghost more" data-act="sugmore">Show more · ${rows.length-n} left</button>`:`<div class="pad small mute lend">${rows.length} track${rows.length===1?'':'s'}</div>`)}
+function moreRows(){U.sugN=(U.sugN||PAGE)+PAGE*2;const l=$('#list');if(l)l.innerHTML=listHTML()}
 
 /* ---------- Sets ---------- */
 function setsHTML(){if(!S.sets.length)return '<div class="pad mute">No sets yet. A set is recorded as you play.</div>';
@@ -211,11 +237,20 @@ function setsHTML(){if(!S.sets.length)return '<div class="pad mute">No sets yet.
       (open?`<ol class="setl">${s.tracks.map((id,i)=>{const t=T[id];return `<li><span class="n">${i+1}</span>${t?`<span class="t">${esc(t.title)}</span> <span class="a">${esc(t.artist)}</span>`:'<span class="mute">Removed track</span>'}</li>`}).join('')}</ol>`:'')}).join('')}
 
 /* ---------- Library ---------- */
-function libHTML(){const q=U.libQ.trim().toLowerCase();
-  const rows=TRACKS.filter(t=>!q||(t.artist+' '+t.title).toLowerCase().includes(q)).sort((a,b)=>(a.artist+a.title).localeCompare(b.artist+b.title));
+/* a folder row: open it to see its subfolders, click it to list only its tracks, − removes it (a linked folder) or
+   leaves it out (a subfolder; Include brings it back). Files on disk are never touched. */
+function folderRows(n,d){const has=n.kids.length,open=U.fo[n.path],sel=U.libDir===n.path;const pa=`data-p="${esc(n.path)}"`;
+  const ex=n.root?S.excluded.filter(e=>e.startsWith(n.path.replace(/\/$/,'')+'/')):[];
+  let h=`<div class="li fo ${sel?'sel':''}" style="padding-left:${6+d*16}px" data-act="libdir" ${pa} title="${esc(n.path)}"><span class="tw" ${has||ex.length?`data-act="fopen" ${pa}`:''}>${has||ex.length?(open?ICON.chevD:ICON.chevR):''}</span><span class="nm">${esc(n.name)}</span><span class="ct">${n.ids.size}</span>${
+    n.root?minus('fdel','Remove this folder from the library (the files stay on disk)',pa,'Remove?'):minus('fout','Leave this folder out of the library (the files stay on disk)',pa,'Leave out?')}</div>`;
+  if(open){n.kids.forEach(k=>h+=folderRows(k,d+1));
+    ex.forEach(e=>h+=`<div class="li fo out" style="padding-left:${6+(d+1)*16}px" title="${esc(e)}"><span class="tw"></span><span class="nm">${esc(e.slice(n.path.replace(/\/$/,'').length+1))}</span><span class="ct">left out</span><button class="ghost small" data-act="fin" ${`data-p="${esc(e)}"`}>Include</button></div>`)}
+  return h}
+function libHTML(){const q=U.libQ.trim().toLowerCase();const tr=tree();const dn=U.libDir?tr.N[U.libDir]:null;if(!dn)U.libDir=null;
+  const rows=TRACKS.filter(t=>inLib(t)&&(!dn||dn.ids.has(t.id))&&(!q||(t.artist+' '+t.title).toLowerCase().includes(q))).sort((a,b)=>(a.artist+a.title).localeCompare(b.artist+b.title));
   return `<div class="sh"><span>Folders</span><span class="sp"></span><button class="ghost small" data-act="rescan" title="Look for new, moved or removed files">Rescan</button><button class="add" data-act="addfolder" aria-label="Add a music folder" title="Add a music folder">${ICON.plus}</button></div>
-  ${FOLDERS.map(f=>`<div class="li"><span class="nm" title="${esc(f.path)}">${esc(f.path.split('/').filter(Boolean).pop()||f.path)}</span></div>`).join('')||'<div class="small mute">Add the folder your music is in.</div>'}
-  <div class="sh"><span>Tracks</span><span class="sp"></span><span class="ct">${TRACKS.length}</span></div><input id="libQ" type="search" placeholder="Search" value="${esc(U.libQ)}" aria-label="Search tracks" style="width:100%">
+  ${tr.roots.map(r=>folderRows(r,0)).join('')||'<div class="small mute">Add the folder your music is in.</div>'}
+  <div class="sh"><span>Tracks${dn?` in ${esc(dn.name)}`:''}</span>${dn?`<button class="ghost small" data-act="libdir" data-p="${esc(dn.path)}" title="Show all tracks">All</button>`:''}<span class="sp"></span><span class="ct">${rows.length}</span></div><input id="libQ" type="search" placeholder="Search" value="${esc(U.libQ)}" aria-label="Search tracks" style="width:100%">
   <div class="lib">${rows.slice(0,U.libN||200).map(t=>`<div class="lr ${isMissing(t.id)?'miss':''} ${U.libOpen===t.id?'open':''}" data-act="libopen" data-id="${t.id}"><div class="ln"><span class="t">${esc(t.title)}</span><span class="a">${esc(t.artist)}</span></div>
     <span class="lm">${ready(t)?`${t.cam} · ${t.bpm}${bpmQ(t)} · E ${t.energy.toFixed(1)}${t.edited?' · <span class="edf">edited</span>':''}`:t.failed?'failed':'waiting'}</span>${isMissing(t.id)?`<button class="small" data-act="relink" data-id="${t.id}">Relink</button>`:starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating')}</div>${U.libOpen===t.id&&ready(t)?editForm(t):''}`).join('')}
   ${rows.length>(U.libN||200)?`<button class="ghost" data-act="more" style="width:100%">Show more</button>`:''}</div>`}
@@ -230,6 +265,7 @@ const HELP=[
   ['.bassm','Bass vs bass','How Now playing\'s bass and Next\'s bass sound together, if you let them cross: green, they can run together for a while; red, swap them quickly. Clashing notes are shown when it isn\'t green. It follows the section playing now, against the section of Next you picked or else all of Next.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
   ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
+  ['#scope','Look in','All tracks, or one folder with its subfolders. The list and the search only show tracks from here. Scroll down for more.'],
   ['#list .nr','Suggestion','Score 0 to 100 from your filters. ▶ previews it.'],
   ['#pv','Preview','What you are previewing, separate from the set.','up'],
 ];
@@ -251,7 +287,7 @@ function render(){if(U.drag){U.pend=true;return}queueMicrotask(()=>{if(U.help)dr
   const m=$('#main');const st=m.scrollTop;
   m.innerHTML=U.tab==='play'?playHTML():U.tab==='sets'?`<div class="pad">${setsHTML()}</div>`:`<div class="pad">${libHTML()}</div>`;
   m.scrollTop=st;savLive();statusLine()}
-function statusLine(){const st=STATUS||{};const el=$('#anaSt');if(!el)return;const n=TRACKS.length,a=TRACKS.filter(t=>t.analysed).length;
+function statusLine(){const st=STATUS||{};const el=$('#anaSt');if(!el)return;const lt=libTracks(),n=lt.length,a=lt.filter(t=>t.analysed).length;
   el.textContent=st.phase==='scanning'?`Scanning ${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`Analysing ${st.done}/${st.total}`:st.phase==='harmony'&&st.harm_total?`Harmony ${Math.floor(100*st.harm_done/st.harm_total)}%`:!n?'No music':a<n?`${a}/${n} analysed`:`${n} tracks`;
   el.title=st.phase==='analysing'?`Analysing ${st.done} of ${st.total}, ${st.workers} at a time`:st.phase==='harmony'?'Working out how well every pair of tracks fits harmonically (once; new tracks add their own)':''}
 
@@ -269,7 +305,13 @@ document.addEventListener('click',e=>{
   else if(U.armed){U.armed=null}
   switch(a){
     case 'tab':U.tab=d.tab;break;
-    case 'addfolder':pickFolder().then(p=>{if(p)API.call('add_folder',{path:p}).then(r=>{if(r){FOLDERS.push(r);toast('Added. Scanning and analysing in the background.');render()}})});return;
+    case 'addfolder':pickFolder().then(p=>{if(p)API.call('add_folder',{path:p}).then(r=>{if(r){toast(r.included?'Included again. Scanning in the background.':'Added. Scanning and analysing in the background.');reload()}})});return;
+    case 'fdel':API.call('remove_folder',{path:d.p}).then(r=>{if(r){if(S.scope&&(S.scope+'/').startsWith(d.p.replace(/\/$/,'')+'/'))setScope(null);toast(`Removed ${baseName(d.p)}. ${r.files} file${r.files===1?'':'s'} left the library; nothing was deleted from disk.`);reload()}});return;
+    case 'fout':API.call('remove_folder',{path:d.p}).then(r=>{if(r){if(S.scope&&(S.scope+'/').startsWith(d.p+'/'))setScope(null);toast(`Left out ${baseName(d.p)}. Include it again under its folder.`);reload()}});return;
+    case 'fin':API.call('include_folder',{path:d.p}).then(r=>{if(r!==undefined){toast('Included again. Scanning in the background.');reload()}});return;
+    case 'fopen':e.stopPropagation();U.fo[d.p]=!U.fo[d.p];break;
+    case 'libdir':U.libDir=U.libDir===d.p?null:d.p;U.libN=0;break;
+    case 'sugmore':moreRows();return;
     case 'rescan':API.call('rescan',{});toast('Scanning your folders.');return;
     case 'relink':pickFile().then(p=>{if(p)API.call('relink',{track:d.id,path:p}).then(r=>{if(r!==undefined){toast('Relinked.');poll()}})});return;
     case 'more':U.libN=(U.libN||200)+200;break;
@@ -287,7 +329,7 @@ document.addEventListener('click',e=>{
     case 'pick':P.pick=P.pick===d.id?null:d.id;U.rsel=null;break;
     case 'rsec':U.rsel=U.rsel===+d.i?null:+d.i;U.lastPh=null;break;
     case 'missing':toast('That file is missing. Relink it in Library.');return;
-    case 'mix':{if(!P.pick)return;if(!P.set){const s={id:nid('S'),at:now(),tracks:[]};S.sets.unshift(s);P.set=s.id}
+    case 'mix':{if(!P.pick)return;U.sugN=0;if(!P.set){const s={id:nid('S'),at:now(),tracks:[]};S.sets.unshift(s);P.set=s.id}
       if(P.route.length)P.hist.push({pick:P.pick,pos:P.pos});P.route.push(P.pick);P.pick=null;U.rsel=null;P.pos=0;npStop();syncSet();U.q='';break}
     case 'undo':{const h=P.hist.pop();if(!h)return;npStop();const last=P.route.pop();P.pick=h.pick;P.pos=h.pos;syncSet();toast('Undid the mix. '+T[last].title+' is Next again.');break}
     case 'endset':{const n=P.route.length;endSet();toast(n?'Set ended. It is kept under Sets.':'Set ended.');break}
@@ -309,10 +351,17 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))U.drag=true},true);
 document.addEventListener('pointerup',()=>{if(U.drag){U.drag=false;if(U.pend){U.pend=false;render()}}},true);
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.id==='q'){U.q=t.value;const x=ctx();const rows=suggestions();$('#list').innerHTML=rows.map(({tt})=>rowHTML(tt,x,'')).join('')||'<div class="pad small mute">No match.</div>'}
+  if(t.id==='q'){U.q=t.value;U.sugN=0;$('#list').innerHTML=listHTML()}
   else if(t.id==='libQ'){U.libQ=t.value;const p=t.selectionStart;render();const n=$('#libQ');n.focus();n.setSelectionRange(p,p)}
   else if(t.dataset.w){const f=S.filters.find(f=>f.id===t.dataset.w);f.w=+t.value;t.nextElementSibling.value=f.w?FT[f.type].out(f):'off';t.parentElement.classList.toggle('off',!f.w);saveFilters();U.pend=true}
 });
+
+document.addEventListener('change',e=>{if(e.target.id==='scope'){setScope(e.target.value||null);render()}});
+function setScope(p){S.scope=p;U.sugN=0;API.call('set_setting',{key:'scope',value:p})}
+/* the Play list fills in as you scroll to its end */
+$('#main').addEventListener('scroll',()=>{const m=$('#main');if(U.tab==='play'&&m.scrollTop+m.clientHeight>m.scrollHeight-300&&$('#list .more'))moreRows()},{passive:true});
+/* after a folder change: the whole library again */
+async function reload(){try{const st=await API.state();loadTracks(st,false)}catch(e){return}render()}
 
 /* preview plays the track's audio (served by the backend) */
 let pvT=null,pvRaf=0;const AUD=new Audio();AUD.preload='auto';
@@ -360,7 +409,7 @@ async function boot(){
   try{const st=await API.state();loadState(st);
     const lv=st.settings.live;const r=lv&&lv.P;if(r&&Array.isArray(r.route)&&r.route.length&&r.route.every(id=>T[id]))RES=r;
     winOnTop(S.ontop);render()}
-  catch(e){$('#main').innerHTML=`<div class="emptyhint">Can't reach the background process: ${esc(e.message)}<br><br>Details are in ~/Library/Logs/DJ Graph/backend.log</div>`;console.error(e);return}
+  catch(e){$('#main').innerHTML=`<div class="emptyhint">Can't reach the background process: ${esc(e.message)}<br><br>Details are in ~/Library/Logs/SHP-Harmo/backend.log</div>`;console.error(e);return}
   setInterval(poll,1500)}
 let lastSt='';
 async function poll(){let r;try{r=await API.status()}catch(e){return}STATUS=r.status;const k=JSON.stringify([r.status.phase,r.status.done,r.status.failed,r.status.scan_total,r.status.last_scan]);

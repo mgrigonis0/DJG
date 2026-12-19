@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the DJ Graph window may do: the app's own commands, the open-file/folder dialog, and staying on top of other windows.",
+  "description": "What the SHP-Harmo window may do: the app's own commands, the open-file/folder dialog, and staying on top of other windows.",
   "windows": [
     "main"
   ],

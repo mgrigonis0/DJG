@@ -1,4 +1,4 @@
-"""DJ Graph: key-pipeline (analyze -> beats -> beats_final -> beats_stable) + energy v3.1 for one track,
+"""SHP-Harmo: key-pipeline (analyze -> beats -> beats_final -> beats_stable) + energy v3.1 for one track,
 decoding once and computing the harmonic/percussive split once. Outputs match the original scripts.
 Usage: python djg_fast.py OUTDIR WORKERS track1.mp3 track2.mp3 ...
 Writes OUTDIR/raw.json, OUTDIR/beats_stable.json (inputs for score.py / merge_stable.py) and OUTDIR/energy.json."""

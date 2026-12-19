@@ -1,8 +1,8 @@
-# DJ Graph alpha app: tests on every change to the app, and the macOS builds (Apple Silicon and Intel).
+# SHP-Harmo alpha app: tests on every change to the app, and the macOS builds (Apple Silicon and Intel).
 # The macOS build uses GitHub's macOS runners, which count 10x against a private repo's free Actions minutes (free on a public repo), so it
 # runs only when the app, pipeline or this file change on a claude/* branch or main, or when started by hand
-# (Actions tab > "DJ Graph app" > Run workflow). The .dmg is attached to the run as an artifact.
-name: DJ Graph app
+# (Actions tab > "SHP-Harmo app" > Run workflow). The .dmg is attached to the run as an artifact.
+name: SHP-Harmo app
 
 on:
   workflow_dispatch:
@@ -34,8 +34,8 @@ jobs:
       matrix:
         include:
           # Apple Silicon build switched off for now (only the Intel Mac is needed). To bring it back:
-          # - { runner: macos-latest, name: DJ-Graph-alpha-macOS-AppleSilicon, wheels: macosx_12_0_arm64 }   # M1 and newer
-          - { runner: macos-15-intel, name: DJ-Graph-alpha-macOS-Intel, wheels: macosx_12_0_x86_64 }
+          # - { runner: macos-latest, name: SHP-Harmo-alpha-macOS-AppleSilicon, wheels: macosx_12_0_arm64 }   # M1 and newer
+          - { runner: macos-15-intel, name: SHP-Harmo-alpha-macOS-Intel, wheels: macosx_12_0_x86_64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:

@@ -1,4 +1,4 @@
-# DJ Graph: data model proposal
+# SHP-Harmo: data model proposal
 
 **Status:** proposal for Martynas to review, 16 Dec 2026. Nothing here is built yet.
 Updated the same day (20:58 to 22:35) with his answers on tag ratings, track ratings, repeated tracks, recorded plays and filter presets.
