@@ -13,6 +13,7 @@ import energy_core as E
 import fastpyin; fastpyin.install()
 import fastcqt; fastcqt.install()
 import fastac; fastac.install()
+import fastistft; fastistft.install()
 import beatthis
 
 SR = 22050; HOP = 512

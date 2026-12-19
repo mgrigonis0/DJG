@@ -50,7 +50,7 @@ def hpss_filters(S, k=31):
     perc = np.empty_like(S); perc[...] = median_last(np.ascontiguousarray(S.T), k).T
     return harm, perc
 
-@numba.njit(cache=True, nogil=True)
+@numba.njit(cache=True, nogil=True, error_model="numpy")   # no divide-by-zero check (all divisors are > 0 here): lets the loop vectorise
 def _masks(h, p, m1, m2, me, tiny):
     one = np.float32(1.0); half = np.float32(0.5); two = np.float32(2.0)
     for i in range(h.shape[0]):
