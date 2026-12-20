@@ -107,13 +107,9 @@ function phrases(t){const d=det(t);if(!d)return [];return (d.phrases.auto||[]).f
 const barTime=(t,b)=>{const d=det(t);return d&&d.bars[b]!=null?d.bars[b]:b*240/(t.bpm||120)};
 const phz=t=>phrases(t).map(b=>`<i class="phz" style="left:${barTime(t,b)/durOf(t)*100}%"></i>`).join('');
 
-/* waveform: three layers mirrored around a centre line, drawn as SVG shapes: red lows at the back, green mids, blue
-   highs in front. Each band is scaled to the track's own loud parts (its 98th percentile) and raised to a power, so
-   breakdowns look thin and drops look full, as in Traktor and rekordbox. */
-const LAYER=[['lo',1],['mi',.8],['hi',.45]];
-function wfSVG(cols,ex){const N=cols.length;if(!N)return '';return `<svg class="wfs" viewBox="0 0 ${N} 100" preserveAspectRatio="none" aria-hidden="true">${LAYER.map(([c,sc],k)=>{const top=[],bot=[];
-  for(let i=0;i<N;i++){const v=Math.pow(Math.max(0,Math.min(1,cols[i][k])),ex)*48*sc,x=(i+.5).toFixed(1);top.push(`L${x} ${(50-v).toFixed(1)}`);bot.push(`L${x} ${(50+v).toFixed(1)}`)}
-  return `<path class="${c}" d="M0 50${top.join('')}L${N} 50${bot.reverse().join('')}Z"/>`}).join('')}</svg>`}
+/* waveform, Traktor style: one shape whose height follows loudness; every thin slice gets one saturated colour from
+   where its energy sits: bass and kicks red-orange, mids yellow-green, highs blue-purple. Nothing covers anything.
+   Drawn on canvases after each render (drawWaves) from the bass, mid and high levels the analysis already saves. */
 const p98=a=>{const v=Array.from(a).sort((x,y)=>x-y);return v[Math.floor((v.length-1)*.98)]||1};
 /* each band to its own 98th percentile across these columns: means over long columns sit well below single frames */
 const renorm=cols=>{const nm=[0,1,2].map(k=>p98(cols.map(c=>c[k])));return cols.map(c=>c.map((v,k)=>v/nm[k]))};
@@ -122,11 +118,28 @@ function wfOf(t){const d=det(t);if(!d||!d.waveform)return null;if(!d._wf){const 
 /* n columns of [low, mid, high] 0-1 between a and b seconds, from the full-resolution waveform (43 frames a second) */
 function wfCols(w,a,b,n){const cols=[];for(let k=0;k<n;k++){const i0=Math.floor((a+(b-a)*k/n)*w.rate),i1=Math.max(i0+1,Math.floor((a+(b-a)*(k+1)/n)*w.rate));let l=0,m=0,hh=0,c=0;
   for(let i=i0;i<i1&&i<w.lo.length;i++){l+=w.lo[i];m+=w.mi[i];hh+=w.hi[i];c++}c=c||1;cols.push([l/c/w.norm[0],m/c/w.norm[1],hh/c/w.norm[2]])}return cols}
-/* the whole track: from the full-resolution waveform once it has loaded (kept with the track's details), else the 120 columns in the list */
-function ovSVG(t){const d=det(t),w=wfOf(t);if(w){if(!d._ovs)d._ovs=wfSVG(renorm(wfCols(w,0,durOf(t),320)),1.5);return d._ovs}
-  const b=t.bands;if(!b)return wfSVG(curveOf(t).map(v=>[v/10,0,0]),1);return wfSVG(renorm(b),1.5)}
+/* one slice's colour: 0 = all bass .. 1 = all highs, mapped red > orange > green > blue/purple; bands are weighted by
+   the cube of their level so the strongest one decides (an average of the three looked washed out) */
+function sliceHue(l,m,h){const wl=l*l*l*2,wm=m*m*m,wh=h*h*h*1.2,s=wl+wm+wh+1e-6,x=(wm*.5+wh)/s;
+  return x<.45?2+x/.45*38:x<.7?40+(x-.45)/.25*90:200+(x-.7)/.3*80}
+function paintWave(cv,cols,ex){const dpr=devicePixelRatio||1,Wd=Math.max(1,Math.round(cv.clientWidth*dpr)),Hd=Math.max(1,Math.round(cv.clientHeight*dpr));
+  if(cv.width!==Wd)cv.width=Wd;if(cv.height!==Hd)cv.height=Hd;const g=cv.getContext('2d');g.clearRect(0,0,Wd,Hd);const mid=Hd/2,n=cols.length;if(!n)return;
+  /* colour from the slices around this one (about 1/100 of the width), so it doesn't flicker slice to slice; height from this slice */
+  const r=Math.max(1,Math.round(n/100)),hs=cols.map((_,i)=>{let a=0,b=0,c=0,k=0;for(let j=Math.max(0,i-r);j<=Math.min(n-1,i+r);j++){a+=Math.min(1,cols[j][0]);b+=Math.min(1,cols[j][1]);c+=Math.min(1,cols[j][2]);k++}return sliceHue(a/k,b/k,c/k).toFixed(0)});
+  for(let x=0;x<Wd;x++){const i=Math.min(n-1,Math.floor(x/Wd*n)),c=cols[i];const l=Math.min(1,c[0]),m=Math.min(1,c[1]),h=Math.min(1,c[2]);
+    const amp=Math.pow(Math.max(l,m*.9,h*.75),ex)*mid*.95;if(amp<.3)continue;const hue=hs[i];
+    const gr=g.createLinearGradient(0,mid-amp,0,mid+amp);gr.addColorStop(0,`hsla(${hue},95%,55%,.35)`);gr.addColorStop(.5,`hsl(${hue},100%,62%)`);gr.addColorStop(1,`hsla(${hue},95%,55%,.35)`);
+    g.fillStyle=gr;g.fillRect(x,mid-amp,1,amp*2)}}
+/* the whole track: from the full-resolution waveform once it has loaded (kept with the track's details, per width),
+   else the 120 columns in the list */
+function ovCols(t,n){const d=det(t),w=wfOf(t);if(w){if(!d._ovc||d._ovc.n!==n){const c=renorm(wfCols(w,0,durOf(t),n));
+    d._ovc={n,c:c.map((r,i)=>r.map((v,k)=>((c[i-1]||r)[k]+v*2+(c[i+1]||r)[k])/4))}}return d._ovc.c}
+  const b=t.bands;return b?renorm(b):curveOf(t).map(v=>[v/10,0,0])}
+function drawWaves(){document.querySelectorAll('canvas.wfc').forEach(cv=>{const t=T[cv.dataset.t];if(!t)return;const n=Math.max(1,Math.round(cv.clientWidth*(devicePixelRatio||1)));
+  if(cv.dataset.z){const w=wfOf(t);if(w)paintWave(cv,wfCols(w,+cv.dataset.a,+cv.dataset.b,n),1.25)}else paintWave(cv,ovCols(t,n),1.5)})}
+addEventListener('resize',()=>drawWaves());
 function ebars(t,ph,h,seek){const pp=P.pos/durOf(t)*100;
-  return `<div class="eb wf" style="height:${h}px" ${seek?'data-seek="1"':''}>${ovSVG(t)}${ph?`<i class="pd" style="width:${pp}%"></i><i class="ph" style="left:${pp}%"></i>`:''}${phz(t)}</div>`}
+  return `<div class="eb wf" style="height:${h}px" ${seek?'data-seek="1"':''}><canvas class="wfc" data-t="${esc(t.id)}" aria-hidden="true"></canvas>${ph?`<i class="pd" style="width:${pp}%"></i><i class="ph" style="left:${pp}%"></i>`:''}${phz(t)}</div>`}
 /* the section of the chosen grid size (4/8/16/32 bars) that the cursor is in, as [start s, end s] */
 function zoomRange(t){const ps=secs(t);const i=secAt(t,P.pos);if(ps&&i>=0)return [ps[i].t0,ps[i].t1];const L=S.harm.grid*240/(t.bpm||120);const a=Math.floor(P.pos/L)*L;return [a,Math.min(durOf(t),a+L)]}
 /* Next's close-up: the section you picked, else its first section (where it comes in) */
@@ -134,7 +147,7 @@ function nzRange(t){const ps=secs(t);const i=U.rsel!=null&&ps&&ps[U.rsel]?U.rsel
 function zwave(t,a,b,h,seek,head){const w=wfOf(t);
   const marks=phrases(t).map(bb=>barTime(t,bb)).filter(x=>x>a&&x<b).map(x=>`<i class="phz" style="left:${(x-a)/(b-a)*100}%"></i>`).join('');
   const bl=[];const d=det(t);if(d)d.bars.forEach(x=>{if(x>a&&x<b)bl.push(`<i class="zbl" style="left:${(x-a)/(b-a)*100}%"></i>`)});
-  return `<div class="eb wf zm" style="height:${h}px" ${seek?'data-seek="z"':''}>${w?wfSVG(wfCols(w,a,b,200),1.2):''}${bl.join('')}${marks}${head||''}</div>`}
+  return `<div class="eb wf zm" style="height:${h}px" ${seek?'data-seek="z"':''}>${w?`<canvas class="wfc" data-t="${esc(t.id)}" data-z="1" data-a="${a}" data-b="${b}" aria-hidden="true"></canvas>`:''}${bl.join('')}${marks}${head||''}</div>`}
 function zbars(t,h){const [a,b]=zoomRange(t);U.zr=[a,b];return zwave(t,a,b,h,1,`<i class="ph phz-z" style="left:${(P.pos-a)/(b-a)*100}%"></i>`)}
 function nzbars(t,h){const [a,b]=nzRange(t);return zwave(t,a,b,h,0,'')}
 const zoomBtn=()=>`<button class="npb ${U.npZoom?'on':''}" data-act="npzoom" aria-label="${U.npZoom?'Hide close-ups':'Show close-ups'}" title="${U.npZoom?'Hide the close-ups':'Show a close-up of the section playing now and of Next\'s section'}">${U.npZoom?ICON.zoomOut:ICON.zoomIn}</button>`;
@@ -288,7 +301,7 @@ function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key ${ddHT
   ${t.edited&&o?`<span class="small mute">Analysed: ${kd(o.cam)} · ${o.bpm} · E ${o.energy.toFixed(1)}</span>`:''}<div class="row"><button class="pri" data-act="editsave" data-id="${t.id}">Save</button>${t.edited?`<button class="ghost" data-act="editreset" data-id="${t.id}">Use analysed</button>`:''}<span class="sp"></span><button class="ghost" data-act="libopen" data-id="${t.id}">Cancel</button></div></div>`}
 /* ---------- the "?" layer ---------- */
 const HELP=[
-  ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Numbers: bars in each section, white when a phrase change cuts it short. The close-up below shows the section playing now. Stars: your rating of the track and of the mix into it.'],
+  ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Colour: red-orange bass and kicks, yellow-green mids, blue-purple highs. Yellow marks: phrase changes. Numbers: bars in each section, white when a phrase change cuts it short. The close-up below shows the section playing now. Stars: your rating of the track and of the mix into it.'],
   ['.blk.nxt','Next','Its sections show how each sits over the section playing now, with Now playing\'s bass cut as in a bass swap: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back. The close-up shows the picked section, or else where it comes in.'],
   ['.bassm','Bass vs bass','How Now playing\'s bass and Next\'s bass sound together, if you let them cross: green, they can run together for a while; red, swap them quickly. Clashing notes are shown when it isn\'t green. It follows the section playing now, against the section of Next you picked or else all of Next.'],
   ['#anaSt','Library','How many tracks you have. While it works: the scan, the analysis (done/total) or the harmony matching (%).'],
@@ -317,7 +330,7 @@ function render(){if(U.drag){U.pend=true;return}queueMicrotask(()=>{if(U.help)dr
   const kb=$('#keyB');kb.innerHTML=`<span${S.keyfmt!=='open'?' class="on"':''}>8A</span><span${S.keyfmt==='open'?' class="on"':''}>1m</span>`;
   const m=$('#main');const st=m.scrollTop,ls=$('#list')?.scrollTop||0;m.classList.toggle('playv',U.tab==='play');
   m.innerHTML=U.tab==='play'?playHTML():U.tab==='sets'?`<div class="pad">${setsHTML()}</div>`:`<div class="pad">${libHTML()}</div>`;
-  m.scrollTop=st;const l=$('#list');if(l)l.scrollTop=ls;savLive();statusLine()}
+  m.scrollTop=st;const l=$('#list');if(l)l.scrollTop=ls;drawWaves();savLive();statusLine()}
 function statusLine(){const st=STATUS||{};const el=$('#anaSt');if(!el)return;const lt=libTracks(),n=lt.length,a=lt.filter(t=>t.analysed).length;
   /* short, to fit the one-line header; the tooltip and the "?" layer say what it is */
   el.textContent=st.phase==='scanning'?`${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`${st.done}/${st.total}`:st.phase==='harmony'&&st.harm_total?`${Math.floor(100*st.harm_done/st.harm_total)}%`:!n?'':a<n?`${a}/${n}`:`${n}`;
