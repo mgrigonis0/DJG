@@ -81,7 +81,7 @@ let fTimer=0;const saveFilters=()=>{clearTimeout(fTimer);fTimer=setTimeout(()=>A
 const saveHarm=()=>API.call('set_setting',{key:'harm',value:S.harm});
 
 /* ---------- UI state ---------- */
-const U={tab:'play',fOpen:false,q:'',libQ:'',open:{},armed:null,npZoom:false,help:false,fo:{},libDir:null,sugN:0,dd:null,ddv:{}};
+const U={tab:'play',fOpen:false,q:'',libQ:'',open:{},armed:null,npZoom:true,help:false,fo:{},libDir:null,sugN:0,dd:null,ddv:{}};
 const PAGE=60;
 /* P: the set being played. route = track ids in play order, pick = the chosen next track, pos = cursor in seconds */
 const P={set:null,route:[],pick:null,pos:0,playing:false,hist:[]};
@@ -107,22 +107,53 @@ function phrases(t){const d=det(t);if(!d)return [];return (d.phrases.auto||[]).f
 const barTime=(t,b)=>{const d=det(t);return d&&d.bars[b]!=null?d.bars[b]:b*240/(t.bpm||120)};
 const phz=t=>phrases(t).map(b=>`<i class="phz" style="left:${barTime(t,b)/durOf(t)*100}%"></i>`).join('');
 
-/* layered waveform, mirrored around a centre line: red lows at the back, green mids, blue highs in front */
-const pc=x=>Math.round(Math.max(0,Math.min(1,x))*100);
-const wcol=([l,m,hi])=>`<span><b class="lo" style="height:${pc(l)}%"></b><b class="mi" style="height:${pc(m*.8)}%"></b><b class="hi" style="height:${pc(hi*.55)}%"></b></span>`;
-const shrink=(c,n)=>{if(!n||c.length<=n)return c;const g=c.length/n;return Array.from({length:n},(_,k)=>{const a=Math.floor(k*g),z=Math.max(a+1,Math.floor((k+1)*g));const s=[0,0,0];for(let i=a;i<z;i++)for(let j=0;j<3;j++)s[j]+=c[i][j];return s.map(v=>v/(z-a))})};
-function ebars(t,ph,h,seek,n){const b=t.bands;const cols=shrink(b?b.map(x=>[x[0]/255,x[1]/255,x[2]/255]):curveOf(t).map(v=>[v/10,0,0]),n);
-  return `<div class="eb wf" style="height:${h}px" ${seek?'data-seek="1"':''}>${cols.map(wcol).join('')}${ph?`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`:''}${phz(t)}</div>`}
-function wfOf(t){const d=det(t);if(!d||!d.waveform)return null;if(!d._wf){const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));d._wf={rate:d.waveform.rate,lo:dec(d.waveform.lo),mi:dec(d.waveform.mi),hi:dec(d.waveform.hi)}}return d._wf}
+/* waveform, Traktor style: one shape whose height follows loudness; every thin slice gets one saturated colour from
+   where its energy sits: bass and kicks red-orange, mids yellow-green, highs blue-purple. Nothing covers anything.
+   Drawn on canvases after each render (drawWaves) from the bass, mid and high levels the analysis already saves. */
+const p98=a=>{const v=Array.from(a).sort((x,y)=>x-y);return v[Math.floor((v.length-1)*.98)]||1};
+/* each band to its own 98th percentile across these columns: means over long columns sit well below single frames */
+const renorm=cols=>{const nm=[0,1,2].map(k=>p98(cols.map(c=>c[k])));return cols.map(c=>c.map((v,k)=>v/nm[k]))};
+function wfOf(t){const d=det(t);if(!d||!d.waveform)return null;if(!d._wf){const dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));const w={rate:d.waveform.rate,lo:dec(d.waveform.lo),mi:dec(d.waveform.mi),hi:dec(d.waveform.hi)};
+  w.norm=[p98(w.lo),p98(w.mi),p98(w.hi)];d._wf=w}return d._wf}
+/* n columns of [low, mid, high] 0-1 between a and b seconds, from the full-resolution waveform (43 frames a second) */
+function wfCols(w,a,b,n){const cols=[];for(let k=0;k<n;k++){const i0=Math.floor((a+(b-a)*k/n)*w.rate),i1=Math.max(i0+1,Math.floor((a+(b-a)*(k+1)/n)*w.rate));let l=0,m=0,hh=0,c=0;
+  for(let i=i0;i<i1&&i<w.lo.length;i++){l+=w.lo[i];m+=w.mi[i];hh+=w.hi[i];c++}c=c||1;cols.push([l/c/w.norm[0],m/c/w.norm[1],hh/c/w.norm[2]])}return cols}
+/* one slice's colour: 0 = all bass .. 1 = all highs, mapped red > orange > green > blue/purple; bands are weighted by
+   the cube of their level so the strongest one decides (an average of the three looked washed out) */
+function sliceHue(l,m,h){const wl=l*l*l*2,wm=m*m*m,wh=h*h*h*1.2,s=wl+wm+wh+1e-6,x=(wm*.5+wh)/s;
+  return x<.45?2+x/.45*38:x<.7?40+(x-.45)/.25*90:200+(x-.7)/.3*80}
+function paintWave(cv,cols,ex){const dpr=devicePixelRatio||1,Wd=Math.max(1,Math.round(cv.clientWidth*dpr)),Hd=Math.max(1,Math.round(cv.clientHeight*dpr));
+  if(cv.width!==Wd)cv.width=Wd;if(cv.height!==Hd)cv.height=Hd;const g=cv.getContext('2d');g.clearRect(0,0,Wd,Hd);const mid=Hd/2,n=cols.length;if(!n)return;
+  /* colour from the slices around this one (about 1/100 of the width), so it doesn't flicker slice to slice; height from this slice */
+  const r=Math.max(1,Math.round(n/100)),hs=cols.map((_,i)=>{let a=0,b=0,c=0,k=0;for(let j=Math.max(0,i-r);j<=Math.min(n-1,i+r);j++){a+=Math.min(1,cols[j][0]);b+=Math.min(1,cols[j][1]);c+=Math.min(1,cols[j][2]);k++}return sliceHue(a/k,b/k,c/k).toFixed(0)});
+  for(let x=0;x<Wd;x++){const i=Math.min(n-1,Math.floor(x/Wd*n)),c=cols[i];const l=Math.min(1,c[0]),m=Math.min(1,c[1]),h=Math.min(1,c[2]);
+    const amp=Math.pow(Math.max(l,m*.9,h*.75),ex)*mid*.95;if(amp<.3)continue;const hue=hs[i];
+    const gr=g.createLinearGradient(0,mid-amp,0,mid+amp);gr.addColorStop(0,`hsla(${hue},95%,55%,.35)`);gr.addColorStop(.5,`hsl(${hue},100%,62%)`);gr.addColorStop(1,`hsla(${hue},95%,55%,.35)`);
+    g.fillStyle=gr;g.fillRect(x,mid-amp,1,amp*2)}}
+/* the whole track: from the full-resolution waveform once it has loaded (kept with the track's details, per width),
+   else the 120 columns in the list */
+function ovCols(t,n){const d=det(t),w=wfOf(t);if(w){if(!d._ovc||d._ovc.n!==n){const c=renorm(wfCols(w,0,durOf(t),n));
+    d._ovc={n,c:c.map((r,i)=>r.map((v,k)=>((c[i-1]||r)[k]+v*2+(c[i+1]||r)[k])/4))}}return d._ovc.c}
+  const b=t.bands;return b?renorm(b):curveOf(t).map(v=>[v/10,0,0])}
+function drawWaves(){document.querySelectorAll('canvas.wfc').forEach(cv=>{const t=T[cv.dataset.t];if(!t)return;const n=Math.max(1,Math.round(cv.clientWidth*(devicePixelRatio||1)));
+  if(cv.dataset.z){const w=wfOf(t);if(w)paintWave(cv,wfCols(w,+cv.dataset.a,+cv.dataset.b,n),1.25)}else paintWave(cv,ovCols(t,n),1.5)})}
+addEventListener('resize',()=>drawWaves());
+function ebars(t,ph,h,seek){const pp=P.pos/durOf(t)*100;
+  return `<div class="eb wf" style="height:${h}px" ${seek?'data-seek="1"':''}><canvas class="wfc" data-t="${esc(t.id)}" aria-hidden="true"></canvas>${ph?`<i class="pd" style="width:${pp}%"></i><i class="ph" style="left:${pp}%"></i>`:''}${phz(t)}</div>`}
 /* the section of the chosen grid size (4/8/16/32 bars) that the cursor is in, as [start s, end s] */
 function zoomRange(t){const ps=secs(t);const i=secAt(t,P.pos);if(ps&&i>=0)return [ps[i].t0,ps[i].t1];const L=S.harm.grid*240/(t.bpm||120);const a=Math.floor(P.pos/L)*L;return [a,Math.min(durOf(t),a+L)]}
-function zbars(t,h){const [a,b]=zoomRange(t);U.zr=[a,b];const w=wfOf(t);const N=120;const cols=[];
-  if(w)for(let k=0;k<N;k++){const i0=Math.floor((a+(b-a)*k/N)*w.rate),i1=Math.max(i0+1,Math.floor((a+(b-a)*(k+1)/N)*w.rate));let l=0,m=0,hh=0,c=0;for(let i=i0;i<i1&&i<w.lo.length;i++){l+=w.lo[i];m+=w.mi[i];hh+=w.hi[i];c++}c=(c||1)*255;cols.push([l/c,m/c,hh/c])}
+/* Next's close-up: the section you picked, else its first section (where it comes in) */
+function nzRange(t){const ps=secs(t);const i=U.rsel!=null&&ps&&ps[U.rsel]?U.rsel:0;if(ps&&ps[i])return [ps[i].t0,ps[i].t1];return [0,Math.min(durOf(t),S.harm.grid*240/(t.bpm||120))]}
+function zwave(t,a,b,h,seek,head){const w=wfOf(t);
   const marks=phrases(t).map(bb=>barTime(t,bb)).filter(x=>x>a&&x<b).map(x=>`<i class="phz" style="left:${(x-a)/(b-a)*100}%"></i>`).join('');
   const bl=[];const d=det(t);if(d)d.bars.forEach(x=>{if(x>a&&x<b)bl.push(`<i class="zbl" style="left:${(x-a)/(b-a)*100}%"></i>`)});
-  return `<div class="eb wf zm" style="height:${h}px" data-seek="z">${cols.map(wcol).join('')}${bl.join('')}${marks}<i class="ph phz-z" style="left:${(P.pos-a)/(b-a)*100}%"></i></div>`}
-const npWave=(t,h)=>U.npZoom?zbars(t,h):ebars(t,1,h,1,100);
-const zoomBtn=()=>`<button class="npb ${U.npZoom?'on':''}" data-act="npzoom" aria-label="${U.npZoom?'Show whole track':'Zoom to this section'}" title="${U.npZoom?'Show whole track':'Zoom to this '+S.harm.grid+'-bar section'}">${U.npZoom?ICON.zoomOut:ICON.zoomIn}</button>`;
+  return `<div class="eb wf zm" style="height:${h}px" ${seek?'data-seek="z"':''}>${w?`<canvas class="wfc" data-t="${esc(t.id)}" data-z="1" data-a="${a}" data-b="${b}" aria-hidden="true"></canvas>`:''}${bl.join('')}${marks}${head||''}</div>`}
+function zbars(t,h){const [a,b]=zoomRange(t);U.zr=[a,b];return zwave(t,a,b,h,1,`<i class="ph phz-z" style="left:${(P.pos-a)/(b-a)*100}%"></i>`)}
+function nzbars(t,h){const [a,b]=nzRange(t);return zwave(t,a,b,h,0,'')}
+const zoomBtn=()=>`<button class="npb ${U.npZoom?'on':''}" data-act="npzoom" aria-label="${U.npZoom?'Hide close-ups':'Show close-ups'}" title="${U.npZoom?'Hide the close-ups':'Show a close-up of the section playing now and of Next\'s section'}">${U.npZoom?ICON.zoomOut:ICON.zoomIn}</button>`;
+/* bars in a section, shown on its button: faint when it is the full grid length, white when a phrase change cut it short.
+   Left out where the button is too narrow for the number (its tooltip still says the bars). */
+function secN(t,p){const n=p.b1-p.b0,px=(p.t1-p.t0)/durOf(t)*410,need=String(n).length*6+2;return px<need?'':`<b class="sn${n<S.harm.grid?' cut':''}${px<need+6?' c':''}">${n}</b>`}
 
 /* ---------- suggestions ---------- */
 const {camRaw}=DJGScoring;
@@ -188,7 +219,7 @@ const vOf=r=>S.harm.mode==='strict'?r.st:r.s;
 /* Next's sections. Normal: each coloured by how it sits over the section playing now. Click one to pick it (reverse mode). */
 function meshIn(cur,inc){const b=secs(inc);if(!b)return '';const rv=U.rsel!=null&&U.rsel<b.length;const row=rv?null:meshRow(cur,inc);if(!rv&&!row)return '';
   return b.map((pb,j)=>{const v=rv?null:vOf(row[j]);
-    return `<span class="${rv?(j===U.rsel?'sel':'off'):''}" data-act="rsec" data-i="${j}" style="${secPos(inc,pb)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${pb.b0+1}–${pb.b1}${v!=null?': '+v:''}"></span>`}).join('')}
+    return `<span class="${rv?(j===U.rsel?'sel':'off'):''}" data-act="rsec" data-i="${j}" style="${secPos(inc,pb)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${pb.b0+1}–${pb.b1}${v!=null?': '+v:''}">${secN(inc,pb)}</span>`}).join('')}
 /* reverse mode: the picked section of Next against every section of Now playing */
 function revRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b||!b[U.rsel])return null;const m=pairS(cur,inc);
   if(!m||m.s.length!==a.length)return null;return a.map((pa,i)=>({s:m.s[i][U.rsel],st:m.st[i][U.rsel]}))}
@@ -199,10 +230,10 @@ function bassMeter(cur,inc){const m=pairS(cur,inc),bm=m&&m.bass;if(!bm)return ''
   const pk=U.rsel!=null&&b&&U.rsel<b.length;const at=k=>pk?(bm[k][i]||[])[U.rsel]:((bm.w[k][i]||[])[0]);
   const v=at('b');if(v==null)return '';const a=DJGScoring.bassMeter(v,at('bp'));
   const tip=`Both basslines together: ${v} (40 red, 90 green), for the section playing now against ${pk?'the picked section of Next':'Next as a whole'}. The coloured sections assume you swap the basses.`;
-  return `<div class="bassm" title="${tip}"><span class="bl">Bass vs bass</span><span class="bmv" style="background:${meshCol(a.v)}">${a.v}</span>${a.notes?`<span class="bmn">${a.notes}</span>`:''}</div>`}
+  return `<div class="bassm" title="${tip}"><span class="bl">Bass</span><span class="bmv" style="background:${meshCol(a.v)}">${a.v}</span>${a.notes?`<span class="bmn">${a.notes}</span>`:''}</div>`}
 function gridNow(t){const ps=secs(t);const ph=`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`;if(!ps)return ph;const i=secAt(t,P.pos);
   const pk=P.pick?T[P.pick]:null;const rv=U.rsel!=null&&pk?revRow(t,pk):null;
-  return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:''}"></span>`}).join('')+ph}
+  return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:''}">${secN(t,p)}</span>`}).join('')+ph}
 function nextPhrase(t){const nx=phrases(t).find(b=>barTime(t,b)>P.pos+.05);return nx==null?null:{bar:nx,sec:barTime(t,nx)-P.pos}}
 function phraseShort(t){const n=nextPhrase(t);return n?`Phrase in ${fmt(n.sec)}`:'Last phrase'}
 const timeHTML=t=>`<b>${fmt(P.pos)}</b><small>-${fmt(Math.max(0,durOf(t)-P.pos))}</small>`;
@@ -213,12 +244,12 @@ const meta=x=>`${esc(x.artist)} · ${kd(x.cam)} · ${x.bpm}${bpmQ(x)} BPM · E $
 function playHTML(){const t=pCur(),pk=P.pick?T[P.pick]:null;const pv=P.route.length>1?T[P.route[P.route.length-2]]:null;const kf=t&&pk?camRaw(t.cam,pk.cam):null;const ea=U.armed==='endset';
   let h='';
   if(RES)h+=`<div class="resume"><b>A set was still running when the app closed</b><span class="mute">${RES.route.length} track${RES.route.length===1?'':'s'} · last: ${esc(T[RES.route[RES.route.length-1]].title)}</span><div class="row"><button class="pri" data-act="resume">Resume</button><button class="ghost" data-act="resend">End it</button></div></div>`;
-  h+=`<div class="blk now"><div class="lb"><span>Now playing${P.route.length>1?` · ${P.route.length-1} before`:''}</span><span class="sp"></span><span class="tm">${t?timeHTML(t):''}</span></div>
-    <div class="tt">${t?esc(t.title):'<span class="mute">Pick a first track below</span>'}</div>${t?`<div class="mt">${meta(t)}</div>${npWave(t,30)}${U.npZoom?'':`<div class="mesh gridn ${U.rsel!=null&&P.pick?'rv':''}" id="gnow" data-seek="1">${gridNow(t)}</div>`}
-    <div class="ctl">${npBtn()}${zoomBtn()}<span class="sp"></span><span id="nphr">${phraseShort(t)}</span></div>
-    <div class="rates"><span class="rp"><span class="rl">Track</span>${starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating of this track')}</span>${pv?`<span class="rp"><span class="rl mixl" title="Mix from ${esc(pv.title)} → ${esc(t.title)}">Mix from ${esc(pv.title)}</span>${starsHTML(transOf(pv.id,t.id)||0,`data-act="rate" data-a="${pv.id}" data-b="${t.id}"`,'Your rating of the mix into this track')}</span>`:''}</div>`:''}</div>`;
-  h+=`<div class="blk nxt"><div class="lb"><span>Next${U.rsel!=null&&pk&&secs(pk)&&secs(pk)[U.rsel]?` · bars ${secs(pk)[U.rsel].b0+1}–${secs(pk)[U.rsel].b1} picked`:''}</span><span class="sp"></span>${kf!=null?`<span class="kf" style="color:${scol(kf)}">${kd(t.cam)} → ${kd(pk.cam)} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
-    <div class="tt">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="mt">${meta(pk)}</div>`:''}${pk?ebars(pk,0,24,0,100):''}${t&&pk?`<div class="mesh nx ${U.rsel!=null?'rv':''}" id="mesh">${meshIn(t,pk)}</div>`:''}${t&&pk?bassMeter(t,pk):''}
+  h+=`<div class="blk now"><div class="hd"><span class="tg">Now</span><span class="tt">${t?esc(t.title):'<span class="mute">Pick a first track below</span>'}</span><span class="sp"></span><span class="tm">${t?timeHTML(t):''}</span></div>
+    ${t?`<div class="mt2"><span class="mtx">${meta(t)}</span>${P.route.length>1?`<span class="sp"></span><span class="mtr">${P.route.length-1} before</span>`:''}</div>${ebars(t,1,30,1)}<div class="mesh gridn ${U.rsel!=null&&P.pick?'rv':''}" id="gnow" data-seek="1">${gridNow(t)}</div>${U.npZoom?zbars(t,40):''}
+    <div class="ctl">${npBtn()}${zoomBtn()}<span id="nphr">${phraseShort(t)}</span><span class="sp"></span><span class="rp"><span class="rl">Track</span>${starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating of this track')}</span>${pv?`<span class="rsep"></span><span class="rp"><span class="rl" title="Mix from ${esc(pv.title)} → ${esc(t.title)}">Mix</span>${starsHTML(transOf(pv.id,t.id)||0,`data-act="rate" data-a="${pv.id}" data-b="${t.id}"`,'Your rating of the mix from '+esc(pv.title)+' into this track')}</span>`:''}</div>`:''}</div>`;
+  const pks=U.rsel!=null&&pk&&secs(pk)&&secs(pk)[U.rsel];
+  h+=`<div class="blk nxt"><div class="hd"><span class="tg">Next</span><span class="tt">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</span><span class="sp"></span>${kf!=null?`<span class="kf" style="color:${scol(kf)}">${kd(t.cam)} → ${kd(pk.cam)} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
+    ${pk?`<div class="mt2"><span class="mtx">${meta(pk)}</span><span class="sp"></span>${pks?`<span class="mtr">bars ${pks.b0+1}–${pks.b1}</span>`:''}${t?bassMeter(t,pk):''}</div>${ebars(pk,0,30,0)}`:''}${t&&pk?`<div class="mesh nx ${U.rsel!=null?'rv':''}" id="mesh">${meshIn(t,pk)}</div>`:''}${pk&&U.npZoom?nzbars(pk,40):''}
     <div class="act">${P.hist.length?`<button class="undo" data-act="undo" title="Put ${esc(pv?.title||'')} back as Now playing">${ICON.undo} Undo</button>`:''}<button class="pri mixin" ${pk?`data-act="mix" title="${esc(pk.title)}"`:'disabled'}>${t?'Mix in':'Start'}</button>${live()?`<button class="${ea?'armd':'ghost'} endb" data-act="endset" data-arm="endset">${ea?'End set?':'End set'}</button>`:''}</div></div>`;
   h+=`<div class="hset"><span>Grid</span><span class="seg">${[4,8,16,32].map(n=>`<button data-act="grid" data-v="${n}" aria-pressed="${S.harm.grid===n}">${n}</button>`).join('')}</span><span>bars</span><span class="sp"></span><span>Key</span><span class="seg">${['normal','strict'].map(m=>`<button data-act="hmode" data-v="${m}" aria-pressed="${S.harm.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</span></div>`;
   h+=`<div class="nxs">${scopeSel()}<input id="q" type="search" placeholder="Search" value="${esc(U.q)}" aria-label="Search your library"></div>`+filtersBlock();
@@ -270,9 +301,10 @@ function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key ${ddHT
   ${t.edited&&o?`<span class="small mute">Analysed: ${kd(o.cam)} · ${o.bpm} · E ${o.energy.toFixed(1)}</span>`:''}<div class="row"><button class="pri" data-act="editsave" data-id="${t.id}">Save</button>${t.edited?`<button class="ghost" data-act="editreset" data-id="${t.id}">Use analysed</button>`:''}<span class="sp"></span><button class="ghost" data-act="libopen" data-id="${t.id}">Cancel</button></div></div>`}
 /* ---------- the "?" layer ---------- */
 const HELP=[
-  ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Stars: your rating of the track and of the mix into it.'],
-  ['.blk.nxt','Next','Its sections show how each sits over the section playing now, with Now playing\'s bass cut as in a bass swap: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
+  ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Colour: red-orange bass and kicks, yellow-green mids, blue-purple highs. Yellow marks: phrase changes. Numbers: bars in each section, white when a phrase change cuts it short. The close-up below shows the section playing now. Stars: your rating of the track and of the mix into it.'],
+  ['.blk.nxt','Next','Its sections show how each sits over the section playing now, with Now playing\'s bass cut as in a bass swap: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back. The close-up shows the picked section, or else where it comes in.'],
   ['.bassm','Bass vs bass','How Now playing\'s bass and Next\'s bass sound together, if you let them cross: green, they can run together for a while; red, swap them quickly. Clashing notes are shown when it isn\'t green. It follows the section playing now, against the section of Next you picked or else all of Next.'],
+  ['#anaSt','Library','How many tracks you have. While it works: the scan, the analysis (done/total) or the harmony matching (%).'],
   ['#keyB','Key notation','Camelot (8A, as in Mixed In Key and rekordbox) or Open Key (1m, as in Traktor). Same keys, only the labels change.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
   ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
@@ -298,10 +330,12 @@ function render(){if(U.drag){U.pend=true;return}queueMicrotask(()=>{if(U.help)dr
   const kb=$('#keyB');kb.innerHTML=`<span${S.keyfmt!=='open'?' class="on"':''}>8A</span><span${S.keyfmt==='open'?' class="on"':''}>1m</span>`;
   const m=$('#main');const st=m.scrollTop,ls=$('#list')?.scrollTop||0;m.classList.toggle('playv',U.tab==='play');
   m.innerHTML=U.tab==='play'?playHTML():U.tab==='sets'?`<div class="pad">${setsHTML()}</div>`:`<div class="pad">${libHTML()}</div>`;
-  m.scrollTop=st;const l=$('#list');if(l)l.scrollTop=ls;savLive();statusLine()}
+  m.scrollTop=st;const l=$('#list');if(l)l.scrollTop=ls;drawWaves();savLive();statusLine()}
 function statusLine(){const st=STATUS||{};const el=$('#anaSt');if(!el)return;const lt=libTracks(),n=lt.length,a=lt.filter(t=>t.analysed).length;
-  el.textContent=st.phase==='scanning'?`Scanning ${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`Analysing ${st.done}/${st.total}`:st.phase==='harmony'&&st.harm_total?`Harmony ${Math.floor(100*st.harm_done/st.harm_total)}%`:!n?'No music':a<n?`${a}/${n} analysed`:`${n} tracks`;
-  el.title=st.phase==='analysing'?`Analysing ${st.done} of ${st.total}, ${st.workers} at a time`:st.phase==='harmony'?'Working out how well every pair of tracks fits harmonically (once; new tracks add their own)':''}
+  /* short, to fit the one-line header; the tooltip and the "?" layer say what it is */
+  el.textContent=st.phase==='scanning'?`${st.scan_done||0}/${st.scan_total||'…'}`:st.phase==='analysing'?`${st.done}/${st.total}`:st.phase==='harmony'&&st.harm_total?`${Math.floor(100*st.harm_done/st.harm_total)}%`:!n?'':a<n?`${a}/${n}`:`${n}`;
+  el.classList.toggle('busy',['scanning','analysing','harmony'].includes(st.phase));
+  el.title=st.phase==='scanning'?'Scanning your folders':st.phase==='analysing'?`Analysing ${st.done} of ${st.total}, ${st.workers} at a time`:st.phase==='harmony'?'Working out how well every pair of tracks fits harmonically (once; new tracks add their own)':!n?'No music yet':a<n?`${a} of ${n} tracks analysed`:`${n} tracks`}
 
 /* ---------- the set: recorded as you play, kept until you delete it ---------- */
 let RES=null,liveTimer=0;
@@ -424,7 +458,7 @@ function tickUI(){const t=pCur();if(!t||U.tab!=='play')return;
   /* zoomed: once the section the cursor is in is not the one on screen (U.zr, kept by zbars), draw it. This used to
      test the cursor against zoomRange(), which is always the cursor's own section, so the view never moved on. */
   if(U.npZoom){const z=zoomRange(t),[a,b]=U.zr||z;if(z[0]!==a||z[1]!==b){render();return}document.querySelectorAll('.phz-z').forEach(x=>x.style.left=((P.pos-a)/(b-a)*100)+'%')}
-  document.querySelectorAll('.blk.now .ph:not(.phz-z)').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('.blk.now .tm').forEach(x=>x.innerHTML=timeHTML(t));
+  document.querySelectorAll('.blk.now .ph:not(.phz-z)').forEach(x=>x.style.left=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('.blk.now .pd').forEach(x=>x.style.width=(P.pos/durOf(t)*100)+'%');document.querySelectorAll('.blk.now .tm').forEach(x=>x.innerHTML=timeHTML(t));
   const gn=$('#gnow');if(gn)gn.innerHTML=gridNow(t);const np=$('#nphr');if(np)np.textContent=phraseShort(t);
   const k=secAt(t,P.pos)+':'+S.harm.grid+':'+(P.pick||'');if(P.pick&&U.rsel==null&&k!==U.lastPh){U.lastPh=k;const m=$('#mesh');if(m)m.innerHTML=meshIn(t,T[P.pick])}}
 
