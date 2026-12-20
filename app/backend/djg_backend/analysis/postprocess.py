@@ -102,21 +102,33 @@ def segment(bc, be, bf, o8):
     return sorted(int(x) for x in b), nov
 
 
-# --- phrase changes, second version (20 Dec 2026) --------------------------------------------------------------------
-# segment() above (score.py's) gave double marks on one fade, marks a few bars off the change and marks where nothing
-# changes. Its causes: sections of 4 bars allowed anywhere, a single 8-bar grid fixed for the whole track (picked from a
-# different, chroma-only measure), a forced cut after 32 bars, and loudness counting little next to chroma and timbre.
-# phrase_starts() gives two kinds of mark: clear changes (the sound visibly changes) and subtle ones (the harmony or a
-# layer changes on the 8-bar grid with little change in level), shown fainter in the app.
-# On the 51 free test tracks (pictures and scripts in the project's phrase-detection folder), with fades from or into
-# silence at the ends left out of the yardstick, old -> new:
-#   clear marks on a visible change (3 dB+ in a band, 4 bars either side) 54% -> 79%; strong (5 dB+) changes with a
-#   clear mark 58% -> 76%, on the exact bar where the level steps 33% -> 57%; harmony changes (4-bar chroma similarity
-#   under .95) with a mark of either kind 49% -> 51%; marks under 8 bars apart 17 -> 0.
-#   Settings tuned on half the tracks, one at a time, keeping a change only if no measure dropped; the other half
-#   agrees. Further changes moved the measures by 1-2 points either way (noise), so tuning stopped there.
-PH_LAM, PH_MIN, PH_MIN_EDGE, PH_WJ, PH_CAP, PH_SNAP, PH_MARGIN = 1.2, 8, 4, .4, 2, 2, .8
-PH_SOFT, PH_FLOOR = .6, 20
+# --- phrase changes, third version (20 Dec 2026) ---------------------------------------------------------------------
+# Phrases in this music are nearly always 8, 16, 32 or 64 bars long, so the phrase lengths are trusted more than any
+# single sound change. phrase_starts() finds the most likely split of the whole track into phrases at once (dynamic
+# programming over every possible split, a "semi-Markov" segmentation): each phrase start earns the evidence of a
+# change there, and each phrase pays for how unusual its length is. 8/16/32/64 bars cost nothing; other multiples of 8
+# (24, 40...: two phrases with no audible change between) cost a little; a 4-bar fill more; 12/20/28 bars, 2 bars and
+# odd lengths like 9 much more. So a mark that would make an odd-length phrase only stays if the change there is
+# strong enough to outweigh that, and the marks either side of it are weighed in the same calculation.
+# The evidence for a bar line also takes in a change one bar early or late (at 0.7 of its weight), because producers
+# often bring a crash, kick or fill in a bar before or after the phrase line; the mark goes on the bar line the phrase
+# lengths favour, not on the hit.
+# On the 51 free test tracks (pictures and scripts in the project's phrase-detection folder), old -> second version ->
+# this one: inner sections 8/16/32/64 bars long 68% -> 55% -> 88%; clear marks within a bar of a visible change
+# (3 dB+ in a band) 54% -> 79% -> 76%; strong (5 dB+) changes with a clear mark within a bar 58% -> 76% -> 72%;
+# harmony changes (4-bar chroma similarity under .95) with a mark of either kind 49% -> 51% -> 56%.
+# The gaps between strong level steps on these tracks pile up at 8, 16 and 32 bars, with many at one bar either side
+# (7, 9, 15, 17, 31, 33), which is the early/late hit the one-bar vote allows for.
+PH_LAM, PH_VOTE, PH_WJ, PH_CAP, PH_CLEAR, PH_FLOOR, PH_TAIL, PH_MAXL, PH_FIRST = 1.0, .7, .4, 2, 1.4, 20, 12, 64, .3
+PH_LEN = dict(x8=.6, l4=1.0, x4=.3, l2=1.8, x2=.8, odd=3.0)     # cost of a phrase length that isn't 8, 16, 32 or 64
+
+
+def _ph_len_cost(L):
+    if L in (8, 16, 32, 64): return 0.
+    if L % 8 == 0: return PH_LEN['x8']
+    if L % 4 == 0: return PH_LEN['l4'] if L == 4 else PH_LEN['x4']
+    if L % 2 == 0: return PH_LEN['l2'] if L == 2 else PH_LEN['x2']
+    return PH_LEN['odd']
 
 
 def _ph_novelty(X):
@@ -133,25 +145,22 @@ def _ph_novelty(X):
 
 
 def _ph_body(bf):
-    """First and past-last bar of the track's body: bars more than PH_FLOOR dB below the median level at either end
-    (silence, the tail of a fade) are left out, so the track starting or ending doesn't count as a change."""
-    tot = np.log(np.exp(bf[:, -4:]).sum(1)) * 4.343
-    ok = np.where(tot > np.median(tot) - PH_FLOOR)[0]
-    return (int(ok[0]), int(ok[-1]) + 1) if len(ok) else (0, len(bf))
+    """First and past-last bar of the track's body, so the track starting or ending doesn't count as a change: bars at
+    the start more than PH_FLOOR dB below the median level (silence) and bars at the end more than PH_TAIL dB below it
+    (silence and most of a fade-out) are left out. The start is stricter so a quiet intro still counts."""
+    tot = np.log(np.exp(bf[:, -4:]).sum(1)) * 4.343; med = np.median(tot)
+    head = np.where(tot > med - PH_FLOOR)[0]; tail = np.where(tot > med - PH_TAIL)[0]
+    if not len(head) or not len(tail): return 0, len(bf)
+    return int(head[0]), max(int(tail[-1]) + 1, int(head[0]) + 2)
 
 
 def phrase_starts(bc, be, bf):
     """Phrase changes from per-bar chroma `bc`, energy `be` and timbre + band levels `bf` (13 MFCCs, then log energy
     in 20-150, 150-600, 600-3000, 3000-11025 Hz). Returns (clear, subtle): start bars, clear starting with 0.
-    Clear changes:
-      - a change scores its novelty plus how much a band's level jumps (6 dB = 1, capped at 2);
-      - marks are at least 8 bars apart (4 for the first and last phrase), so one fade, build or short break is one mark;
-      - no longest phrase: a long unchanging stretch gets no clear mark;
-      - no bar grid: tried both as one grid for the track (score.py) and re-fitted after each mark, and on the test
-        tracks neither placed clear marks better than where the change is measured;
-      - each mark then moves up to two bars if the band levels jump clearly more there (by PH_MARGIN, natural log).
-    Subtle changes: inside each clear phrase, bars a whole number of 8 bars from its start where the novelty without
-    the level jump peaks (within 3 bars) above PH_SOFT, at least 8 bars from any other mark."""
+    The evidence at a bar line is its novelty plus how much a band's level jumps (6 dB = 1, capped at 2), or 0.7 of a
+    neighbouring bar's if that is more. The split maximises the evidence at the chosen starts minus PH_LAM per start
+    and minus _ph_len_cost() per phrase (the first phrase, an intro, pays PH_FIRST of it; the last, up to the track's
+    end, pays nothing). Phrase starts with evidence of at least PH_CLEAR are clear changes, the rest subtle ones."""
     s, e = _ph_body(bf)
     bc, be, bf = bc[s:e], be[s:e], bf[s:e]; n = len(bc)
     if n < 2: return [0], []
@@ -159,40 +168,25 @@ def phrase_starts(bc, be, bf):
     F = (bf - bf.mean(0)) / (bf.std(0) + 1e-9)
     E = np.log(be + 1e-4)[:, None]; E = (E - E.mean()) / (E.std() + 1e-9)
     nov = _ph_novelty(np.hstack([C * 2.5, F * 0.6, E * 0.6]))
-    band = bf[:, -4:]                                            # natural log of band power
-    def jump(K):
-        j = np.zeros(n)
-        for i in range(2, n - 1):
-            k = min(K, i, n - i)
-            if k >= 2: j[i] = np.abs(band[i:i + k].mean(0) - band[i - k:i].mean(0)).max()
-        return j
-    g = nov + PH_WJ * np.clip(jump(4) * 4.343 / 6, 0, PH_CAP)          # 4.343: natural log -> dB
+    band = bf[:, -4:]; jd = np.zeros(n)                          # natural log of band power
+    for i in range(2, n - 1):
+        k = min(4, i, n - i)
+        if k >= 2: jd[i] = np.abs(band[i:i + k].mean(0) - band[i - k:i].mean(0)).max()
+    g = nov + PH_WJ * np.clip(jd * 4.343 / 6, 0, PH_CAP)          # 4.343: natural log -> dB
+    ev = g.copy()
+    ev[1:] = np.maximum(ev[1:], PH_VOTE * g[:-1]); ev[:-1] = np.maximum(ev[:-1], PH_VOTE * g[1:])
     best = np.full(n + 1, -1e9); prev = np.zeros(n + 1, int); best[0] = 0
     for x in range(1, n + 1):
-        for s0 in range(x):
-            L = x - s0
-            if L < (PH_MIN_EDGE if s0 == 0 or x == n else PH_MIN) and not (s0 == 0 and x == n): continue
+        for s0 in range(max(0, x - PH_MAXL), x):
+            if x - s0 < 2 and 0 < s0 and x < n: continue         # no 1-bar phrases
             v = best[s0]
-            if x < n: v += g[x] - PH_LAM
+            if x < n:
+                v += ev[x] - PH_LAM - _ph_len_cost(x - s0) * (PH_FIRST if s0 == 0 else 1)
             if v > best[x]: best[x] = v; prev[x] = s0
     b = []; x = n
     while x > 0: x = prev[x]; b.append(x)
-    d1 = jump(2); clear = []
-    for x in sorted(b):
-        if x > 0:
-            lo, hi = max(1, x - PH_SNAP), min(n - 1, x + PH_SNAP)
-            j = lo + int(np.argmax(d1[lo:hi + 1]))
-            if d1[j] > d1[x] + PH_MARGIN: x = j
-        if clear and x - clear[-1] < (PH_MIN_EDGE if clear[-1] == 0 else PH_MIN): continue
-        clear.append(int(x))
-    marks = list(clear); subtle = []
-    for k, a in enumerate(clear):
-        z = clear[k + 1] if k + 1 < len(clear) else n
-        cand = [i for i in range(a + 8, z - PH_MIN_EDGE + 1, 8)
-                if nov[i] >= PH_SOFT and nov[i] >= nov[max(0, i - 3):i + 4].max() - 1e-9]
-        for i in sorted(cand, key=lambda i: -nov[i]):
-            if all(abs(i - m) >= PH_MIN for m in marks): marks.append(i); subtle.append(i)
-    return [0] + [x + s for x in clear if x > 0], sorted(x + s for x in subtle)
+    b = sorted(x for x in set(b) if x > 0)
+    return [0] + [x + s for x in b if ev[x] >= PH_CLEAR], [x + s for x in b if ev[x] < PH_CLEAR]
 
 
 def phrases_score(t, lens=LENS_APP, fixed_grid=False):
