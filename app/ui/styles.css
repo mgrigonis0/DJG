@@ -65,6 +65,7 @@ main.playv{display:flex;flex-direction:column}main.playv>*{flex:none}main.playv>
 .eb .zbl{position:absolute;top:0;bottom:0;width:0;border-left:1px solid rgba(255,255,255,.14);z-index:1}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi);z-index:2}
 .phz{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid rgba(242,204,122,.85);z-index:1}.phz::before{content:'';position:absolute;top:0;left:-3.75px;border:3px solid transparent;border-top:4px solid #f2cc7a}
+.phz.soft{border-left:1px dashed rgba(242,204,122,.5)}.phz.soft::before{border-top-color:rgba(242,204,122,.5)}
 [data-seek]{cursor:pointer;touch-action:none}
 .mesh{display:flex;height:16px;position:relative;background:none}.mesh span{flex:1}
 .gridn span,.mesh.nx span{position:absolute;top:0;bottom:0;border-right:2px solid transparent;background-clip:padding-box;border-radius:3px;display:flex;align-items:center;justify-content:flex-end;overflow:hidden}
