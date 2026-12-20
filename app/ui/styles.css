@@ -23,6 +23,8 @@ header{display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;height:38px;
 header b{font-weight:600;flex:none}
 #anaSt{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .hb2{width:28px;min-height:28px;height:28px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.keyb{display:inline-flex;flex:none;min-height:24px;height:24px;padding:2px;gap:0;border-radius:12px;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.keyb span{padding:0 7px;line-height:20px;border-radius:10px;color:var(--mute)}.keyb span.on{background:var(--sel);color:#111}
 .hb2 .ic{width:15px;height:15px}.hb2.on{background:var(--sel);color:#111;border-color:var(--sel)}
 .helpb{font-weight:700}
 nav{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);flex:none}

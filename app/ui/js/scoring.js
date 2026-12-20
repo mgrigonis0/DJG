@@ -73,11 +73,18 @@
      (harmony/bassclash.py), with the clashing pair [Now's bass note, Next's bass note] as pitch classes (-1: none).
      The note names are shown only when it isn't green. */
   const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  /* Camelot -> Open Key, the notation Traktor shows: 8A (A minor) is 1m, 8B (C major) is 1d. Keys are stored as Camelot. */
+  function openKey(c) {
+    if (c == null) return c;
+    const n = parseInt(c), l = String(c).slice(-1);
+    return isNaN(n) || (l !== 'A' && l !== 'B') ? c : ((n + 4) % 12 + 1) + (l === 'A' ? 'm' : 'd');
+  }
+
   const BASS_OK = 74;
   function bassMeter(v, p) {
     return { v, notes: v < BASS_OK && p && p[0] >= 0 && p[1] >= 0 ? `${NN[p[0]]} vs ${NN[p[1]]}` : '' };
   }
 
-  const api = { bassMeter, camRaw, camStrict, bpmScore, enScore, stars, near, tagLabel, makeScorer, fsig };
+  const api = { bassMeter, openKey, camRaw, camStrict, bpmScore, enScore, stars, near, tagLabel, makeScorer, fsig };
   if (typeof module !== 'undefined') module.exports = api; else root.DJGScoring = api;
 })(this);
