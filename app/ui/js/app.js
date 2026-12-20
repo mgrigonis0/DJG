@@ -180,26 +180,29 @@ FT.harm={label:()=>'Harmonic match',rel:1,step:25,out:f=>'≥'+hMin(f),val:(c,x)
   fit:(c,x,f)=>{const h=harmAvg(x.before[0],c);return h==null?0:Math.min(1,h/hMin(f))}};
 const score=(x,c)=>SCORER.score(S.filters,x,c);
 const ctx=()=>{const t=pCur();return {before:t?[t]:[],after:[]}};
-function filtersBlock(){const on=S.filters.filter(f=>f.w>0).length;const ns=!!S.harm.noSame;
-  /* two columns, one row per filter (name, slider, value); "Hide same key" is a switch in the header */
-  return `<div class="lh lhb" data-act="ftog"><span>Filters</span><span class="sp"></span><button class="swb ${ns?'on':''}" data-act="nosame" role="switch" aria-checked="${ns}" title="Leave out tracks in the playing key"><i></i>Hide same key</button><span class="fsum">${U.fOpen?ICON.chevD:`${on} on ${ICON.chevR}`}</span></div>`+
+function filtersBlock(){const on=S.filters.filter(f=>f.w>0).length;const ns=!!S.harm.noSame,sp=!!S.harm.showPlayed;
+  /* two columns, one row per filter (name, slider, value); "Show played" and "Hide same key" are switches in the header */
+  return `<div class="lh lhb" data-act="ftog"><span>Filters</span><span class="sp"></span><button class="swb ${sp?'on':''}" data-act="showpl" role="switch" aria-checked="${sp}" title="Show tracks already played in this set, greyed at the bottom, to play one again"><i></i>Show played</button><button class="swb ${ns?'on':''}" data-act="nosame" role="switch" aria-checked="${ns}" title="Leave out tracks in the playing key"><i></i>Hide same key</button><span class="fsum">${U.fOpen?ICON.chevD:`${on} on ${ICON.chevR}`}</span></div>`+
   (U.fOpen?`<div class="fgrid">${S.filters.map(f=>`<div class="fi ${f.w?'':'off'}"><span>${FSHORT[f.type]}</span><input type="range" min="0" max="100" step="${FT[f.type].step||(FT[f.type].st?20:1)}" value="${f.w}" data-w="${f.id}" aria-label="${FLABEL[f.type]}"><output>${f.w?FT[f.type].out(f):'off'}</output></div>`).join('')}</div>`:'');
 }
 
 /* a suggestion row: title and artist, key / BPM / energy with how well each fits, the score, preview */
-function rowHTML(t,x,info){const {fs,parts,score:sc}=score(x,t);const show=['key','bpm','energy',...(S.filters.some(f=>f.type==='harm'&&f.w>0)?['harm']:[])];const a=x.before[0];const tr=a?transOf(a.id,t.id):null;const miss=isMissing(t.id);
+function rowHTML(t,x,info){const {fs,parts,score:sc}=score(x,t);const pld=P.route.includes(t.id);if(pld)info=info?'Played · '+info:'Played';const show=['key','bpm','energy',...(S.filters.some(f=>f.type==='harm'&&f.w>0)?['harm']:[])];const a=x.before[0];const tr=a?transOf(a.id,t.id):null;const miss=isMissing(t.id);
   const pi=type=>fs.findIndex(f=>f.type===type);
-  return `<div class="nr ${P.pick===t.id?'on':''} ${miss?'miss':''}" data-act="${miss?'missing':'pick'}" data-id="${t.id}" role="button" tabindex="0">
+  return `<div class="nr ${P.pick===t.id?'on':''} ${miss?'miss':''} ${pld?'pld':''}" data-act="${miss?'missing':'pick'}" data-id="${t.id}" role="button" tabindex="0">
     <div><span class="t">${esc(t.title)}</span><span class="a">${esc(t.artist)}</span></div>
     <div class="fc-row">${show.map(type=>{const i=pi(type);const p=i>=0?parts[i]:null;return `<span class="fc"><span>${type==='key'?kd(t.cam):type==='bpm'?t.bpm:type==='harm'?FT.harm.val(t,x):'E '+t.energy.toFixed(1)}</span><i>${p!=null?`<b style="width:${p*100}%;background:${scol(p)}"></b>`:''}</i></span>`}).join('')}</div>
     <div class="sc" style="color:${sc==null?'var(--mute)':scol(sc)}">${sc==null?'':Math.round(sc*100)}</div>
     <button class="pv" data-act="preview" data-id="${t.id}" aria-label="Preview" title="Preview">${ICON.play}</button>
     ${tr||info||miss?`<div class="ex">${tr?`<span class="lkb" style="color:var(--star)">A→B ★${tr}</span>`:''}${miss?'<span class="mute">File missing</span>':info?`<span class="mute">${info}</span>`:''}</div>`:''}
   </div>`}
-/* every ready track in the chosen folder (or the whole library), best first; the list shows them a page at a time */
-function suggestions(){const x=ctx(),t=pCur(),pl=played();const q=U.q.trim().toLowerCase();
-  if(q)return TRACKS.filter(tt=>ready(tt)&&inLib(tt)&&inScope(tt)&&!pl.has(tt.id)&&(tt.artist+' '+tt.title).toLowerCase().includes(q)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>(b.s??-1)-(a.s??-1)||a.tt.title.localeCompare(b.tt.title));
-  return TRACKS.filter(tt=>ready(tt)&&inLib(tt)&&inScope(tt)&&!pl.has(tt.id)&&!isMissing(tt.id)&&!(S.harm.noSame&&t&&tt.cam===t.cam)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>{if(a.s==null||!t)return a.tt.title.localeCompare(b.tt.title);
+/* every ready track in the chosen folder (or the whole library), best first; the list shows them a page at a time.
+   Tracks already played in this set are left out; with "Show played" on they come back greyed, below the rest
+   (never the one playing now). Earlier sets don't count: another set is another set. */
+function suggestions(){const x=ctx(),t=pCur(),pl=played(),sp=!!S.harm.showPlayed;const q=U.q.trim().toLowerCase();
+  const ok=tt=>!pl.has(tt.id)||sp&&tt!==t;const pd=(a,b)=>(pl.has(a.tt.id)?1:0)-(pl.has(b.tt.id)?1:0);
+  if(q)return TRACKS.filter(tt=>ready(tt)&&inLib(tt)&&inScope(tt)&&ok(tt)&&(tt.artist+' '+tt.title).toLowerCase().includes(q)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>pd(a,b)||(b.s??-1)-(a.s??-1)||a.tt.title.localeCompare(b.tt.title));
+  return TRACKS.filter(tt=>ready(tt)&&inLib(tt)&&inScope(tt)&&ok(tt)&&!isMissing(tt.id)&&!(S.harm.noSame&&t&&tt.cam===t.cam)).map(tt=>({tt,s:score(x,tt).score})).sort((a,b)=>{if(pd(a,b))return pd(a,b);if(a.s==null||!t)return a.tt.title.localeCompare(b.tt.title);
     /* equal scores (e.g. every track past the Harmony minimum): more green bars first */
     return (b.s-a.s)||((harmAvg(x.before[0],b.tt)??-1)-(harmAvg(x.before[0],a.tt)??-1))||a.tt.title.localeCompare(b.tt.title)})}
 
@@ -316,7 +319,7 @@ const HELP=[
   ['#anaSt','Library','How many tracks you have. While it works: the scan, the analysis (done/total) or the harmony matching (%).'],
   ['#keyB','Key notation','Camelot (8A, as in Mixed In Key and rekordbox) or Open Key (1m, as in Traktor). Same keys, only the labels change.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
-  ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
+  ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key. Show played: tracks already played in this set come back, greyed at the bottom, so you can play one again (off: they are left out).'],
   ['#scope','Look in','All tracks, or one folder with its subfolders. The list and the search only show tracks from here. Scroll down for more.'],
   ['#list .nr','Suggestion','Score 0 to 100 from your filters. ▶ previews it.'],
   ['#pv','Preview','What you are previewing, separate from the set.','up'],
@@ -382,6 +385,7 @@ document.addEventListener('click',e=>{
       else{const k=tk(d.a,d.b);const v=S.trans[k]===r?null:r;if(v)S.trans[k]=v;else delete S.trans[k];API.call('set_transition_rating',{a:d.a,b:d.b,rating:v})}break}
     case 'ftog':U.fOpen=!U.fOpen;break;
     case 'nosame':S.harm.noSame=!S.harm.noSame;saveHarm();break;
+    case 'showpl':S.harm.showPlayed=!S.harm.showPlayed;U.sugN=0;saveHarm();break;
     case 'grid':S.harm.grid=+d.v;U.rsel=null;U.lastPh=null;saveHarm();break;
     case 'hmode':S.harm.mode=d.v;U.lastPh=null;saveHarm();break;
     case 'pick':P.pick=P.pick===d.id?null:d.id;U.rsel=null;break;
