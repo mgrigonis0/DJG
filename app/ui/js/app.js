@@ -102,10 +102,11 @@ function trimDet(){const ks=Object.keys(DET);if(ks.length<=40)return;const keep=
 const detQ=[];let detN=0,detR=0;
 function detPump(){while(detN<4&&detQ.length){const id=detQ.shift();detN++;API.detail(id).then(x=>{if(x){DET[id]=x;trimDet();clearTimeout(detR);detR=setTimeout(render,120)}}).catch(()=>{}).finally(()=>{detN--;setTimeout(()=>delete detWait[id],5000);detPump()})}}
 function det(t){if(!t)return null;const d=DET[t.id];if(d)return d;if(!detWait[t.id]&&ready(t)&&!isMissing(t.id)){detWait[t.id]=1;const first=P.route.includes(t.id)||P.pick===t.id;if(first)detQ.unshift(t.id);else detQ.push(t.id);detPump()}return null}
-/* phrase changes: start bars of the detected phrases, after the first */
+/* phrase changes: start bars of the detected phrases, after the first; phSoft: bars of the subtle ones (fainter mark) */
 function phrases(t){const d=det(t);if(!d)return [];return (d.phrases.auto||[]).filter(p=>!p.sub&&p.b0>0).map(p=>p.b0)}
+function phSoft(t){const d=det(t);return new Set(d?(d.phrases.auto||[]).filter(p=>p.soft).map(p=>p.b0):[])}
 const barTime=(t,b)=>{const d=det(t);return d&&d.bars[b]!=null?d.bars[b]:b*240/(t.bpm||120)};
-const phz=t=>phrases(t).map(b=>`<i class="phz" style="left:${barTime(t,b)/durOf(t)*100}%"></i>`).join('');
+const phz=t=>{const sf=phSoft(t);return phrases(t).map(b=>`<i class="phz${sf.has(b)?' soft':''}" style="left:${barTime(t,b)/durOf(t)*100}%"></i>`).join('')};
 
 /* layered waveform, mirrored around a centre line: red lows at the back, green mids, blue highs in front */
 const pc=x=>Math.round(Math.max(0,Math.min(1,x))*100);
@@ -118,7 +119,7 @@ function wfOf(t){const d=det(t);if(!d||!d.waveform)return null;if(!d._wf){const 
 function zoomRange(t){const ps=secs(t);const i=secAt(t,P.pos);if(ps&&i>=0)return [ps[i].t0,ps[i].t1];const L=S.harm.grid*240/(t.bpm||120);const a=Math.floor(P.pos/L)*L;return [a,Math.min(durOf(t),a+L)]}
 function zbars(t,h){const [a,b]=zoomRange(t);U.zr=[a,b];const w=wfOf(t);const N=120;const cols=[];
   if(w)for(let k=0;k<N;k++){const i0=Math.floor((a+(b-a)*k/N)*w.rate),i1=Math.max(i0+1,Math.floor((a+(b-a)*(k+1)/N)*w.rate));let l=0,m=0,hh=0,c=0;for(let i=i0;i<i1&&i<w.lo.length;i++){l+=w.lo[i];m+=w.mi[i];hh+=w.hi[i];c++}c=(c||1)*255;cols.push([l/c,m/c,hh/c])}
-  const marks=phrases(t).map(bb=>barTime(t,bb)).filter(x=>x>a&&x<b).map(x=>`<i class="phz" style="left:${(x-a)/(b-a)*100}%"></i>`).join('');
+  const sf=phSoft(t),marks=phrases(t).map(bb=>[barTime(t,bb),sf.has(bb)]).filter(([x])=>x>a&&x<b).map(([x,so])=>`<i class="phz${so?' soft':''}" style="left:${(x-a)/(b-a)*100}%"></i>`).join('');
   const bl=[];const d=det(t);if(d)d.bars.forEach(x=>{if(x>a&&x<b)bl.push(`<i class="zbl" style="left:${(x-a)/(b-a)*100}%"></i>`)});
   return `<div class="eb wf zm" style="height:${h}px" data-seek="z">${cols.map(wcol).join('')}${bl.join('')}${marks}<i class="ph phz-z" style="left:${(P.pos-a)/(b-a)*100}%"></i></div>`}
 const npWave=(t,h)=>U.npZoom?zbars(t,h):ebars(t,1,h,1,100);
@@ -270,7 +271,7 @@ function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key ${ddHT
   ${t.edited&&o?`<span class="small mute">Analysed: ${kd(o.cam)} · ${o.bpm} · E ${o.energy.toFixed(1)}</span>`:''}<div class="row"><button class="pri" data-act="editsave" data-id="${t.id}">Save</button>${t.edited?`<button class="ghost" data-act="editreset" data-id="${t.id}">Use analysed</button>`:''}<span class="sp"></span><button class="ghost" data-act="libopen" data-id="${t.id}">Cancel</button></div></div>`}
 /* ---------- the "?" layer ---------- */
 const HELP=[
-  ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Stars: your rating of the track and of the mix into it.'],
+  ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes (fainter: a subtle change, the harmony or a layer, with little change in level). Stars: your rating of the track and of the mix into it.'],
   ['.blk.nxt','Next','Its sections show how each sits over the section playing now, with Now playing\'s bass cut as in a bass swap: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
   ['.bassm','Bass vs bass','How Now playing\'s bass and Next\'s bass sound together, if you let them cross: green, they can run together for a while; red, swap them quickly. Clashing notes are shown when it isn\'t green. It follows the section playing now, against the section of Next you picked or else all of Next.'],
   ['#keyB','Key notation','Camelot (8A, as in Mixed In Key and rekordbox) or Open Key (1m, as in Traktor). Same keys, only the labels change.'],
