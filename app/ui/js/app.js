@@ -102,9 +102,10 @@ function trimDet(){const ks=Object.keys(DET);if(ks.length<=40)return;const keep=
 const detQ=[];let detN=0,detR=0;
 function detPump(){while(detN<4&&detQ.length){const id=detQ.shift();detN++;API.detail(id).then(x=>{if(x){DET[id]=x;trimDet();clearTimeout(detR);detR=setTimeout(render,120)}}).catch(()=>{}).finally(()=>{detN--;setTimeout(()=>delete detWait[id],5000);detPump()})}}
 function det(t){if(!t)return null;const d=DET[t.id];if(d)return d;if(!detWait[t.id]&&ready(t)&&!isMissing(t.id)){detWait[t.id]=1;const first=P.route.includes(t.id)||P.pick===t.id;if(first)detQ.unshift(t.id);else detQ.push(t.id);detPump()}return null}
-/* phrase changes: start bars of the detected phrases, after the first; phSoft: bars of the subtle ones (fainter mark) */
-function phrases(t){const d=det(t);if(!d)return [];return (d.phrases.auto||[]).filter(p=>!p.sub&&p.b0>0).map(p=>p.b0)}
-function phSoft(t){const d=det(t);return new Set(d?(d.phrases.auto||[]).filter(p=>p.soft).map(p=>p.b0):[])}
+/* phrase changes: start bars of the detected phrases, after the first, and the subtle changes; phSoft: bars of the subtle
+   ones (dashed mark, they don't cut sections) */
+function phrases(t){const d=det(t);if(!d)return [];return [...(d.phrases.auto||[]).filter(p=>!p.sub&&p.b0>0).map(p=>p.b0),...(d.phrase_subtle||[])].sort((x,y)=>x-y)}
+function phSoft(t){const d=det(t);return new Set(d&&d.phrase_subtle||[])}
 const barTime=(t,b)=>{const d=det(t);return d&&d.bars[b]!=null?d.bars[b]:b*240/(t.bpm||120)};
 const phz=t=>{const sf=phSoft(t);return phrases(t).map(b=>`<i class="phz${sf.has(b)?' soft':''}" style="left:${barTime(t,b)/durOf(t)*100}%"></i>`).join('')};
 
@@ -243,7 +244,7 @@ function bassMeter(cur,inc){const m=pairS(cur,inc),bm=m&&m.bass;if(!bm)return ''
 function gridNow(t){const ps=secs(t);const ph=`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`;if(!ps)return ph;const i=secAt(t,P.pos);
   const pk=P.pick?T[P.pick]:null;const rv=U.rsel!=null&&pk?revRow(t,pk):null;
   return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;const nn=!!rv&&v==null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}${drmCls(t,j,nn)}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:drmTip(t,j,nn)}">${drmLbl(t,j,p)}${secN(t,p)}</span>`}).join('')+ph}
-function nextPhrase(t){const nx=phrases(t).find(b=>barTime(t,b)>P.pos+.05);return nx==null?null:{bar:nx,sec:barTime(t,nx)-P.pos}}
+function nextPhrase(t){const sf=phSoft(t),nx=phrases(t).find(b=>!sf.has(b)&&barTime(t,b)>P.pos+.05);return nx==null?null:{bar:nx,sec:barTime(t,nx)-P.pos}}
 function phraseShort(t){const n=nextPhrase(t);return n?`Phrase in ${fmt(n.sec)}`:'Last phrase'}
 const timeHTML=t=>`<b>${fmt(P.pos)}</b><small>-${fmt(Math.max(0,durOf(t)-P.pos))}</small>`;
 const npBtn=()=>`<button class="npb" data-act="pause" aria-label="${P.playing?'Stop':'Play from here'}" title="${P.playing?'Stop':'Play from here'}">${P.playing?ICON.stop:ICON.play}</button>`;
