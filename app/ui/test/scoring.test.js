@@ -92,3 +92,14 @@ test('bass clash meter: note names only when it is not green', () => {
   assert.deepEqual(S.bassMeter(88, [7, 6]), { v: 88, notes: '' });
   assert.deepEqual(S.bassMeter(50, [-1, -1]), { v: 50, notes: '' });
 });
+
+test('open key (Traktor) labels match Camelot: 8A = 1m, 8B = 1d, whole wheel', () => {
+  assert.equal(S.openKey('8A'), '1m');
+  assert.equal(S.openKey('8B'), '1d');
+  assert.equal(S.openKey('1A'), '6m');    // G# minor
+  assert.equal(S.openKey('12B'), '5d');   // E major
+  assert.equal(S.openKey('7A'), '12m');   // D minor
+  const all = new Set(); for (let n = 1; n <= 12; n++) for (const l of 'AB') all.add(S.openKey(n + l));
+  assert.equal(all.size, 24);
+  assert.equal(S.openKey(null), null);
+});

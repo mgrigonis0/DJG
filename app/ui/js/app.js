@@ -6,6 +6,8 @@
 (function(){   /* a function scope, not a bare block: older Safari (macOS 12) resolves names wrongly in async functions declared inside a block */
 const CAMK={'1A':'G# minor','2A':'D# minor','3A':'A# minor','4A':'F minor','5A':'C minor','6A':'G minor','7A':'D minor','8A':'A minor','9A':'E minor','10A':'B minor','11A':'F# minor','12A':'C# minor','1B':'B major','2B':'F# major','3B':'C# major','4B':'G# major','5B':'D# major','6B':'A# major','7B':'F major','8B':'C major','9B':'G major','10B':'D major','11B':'A major','12B':'E major'};
 let TRACKS=[],T={};
+/* key shown as Camelot (8A) or Open Key (1m, as in Traktor); the header switch picks, stored as setting 'keyfmt' */
+const kd=c=>S.keyfmt==='open'?DJGScoring.openKey(c):c;
 const $=s=>document.querySelector(s);
 /* icons from Lucide (open source, ISC licence), the shapes people already know from other apps */
 const ic=(d,f)=>`<svg class="ic" viewBox="0 0 24 24" width="1em" height="1em" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -48,6 +50,7 @@ function loadState(st){
   S.filters=FILTERS.map(type=>{const f=saved.find(x=>x.type===type);let w=f?f.w:FDEF[type];if(type==='harm')w=Math.round(w/25)*25;return {id:type,type,w}});
   S.harm=st.settings.harm||{grid:16,mode:'normal'};
   S.ontop=st.settings.ontop!==false;
+  S.keyfmt=st.settings.keyfmt==='open'?'open':'camelot';
   S.scope=st.settings.scope||null;
   /* a set is stored as a list of tracks in play order */
   S.sets=st.graphs.filter(g=>g.kind==='set').map(g=>({id:g.id,at:(g.meta&&g.meta.at)||g.created_at,tracks:g.nodes.map(n=>n.track)})).sort((a,b)=>b.at.localeCompare(a.at));
@@ -156,7 +159,7 @@ function rowHTML(t,x,info){const {fs,parts,score:sc}=score(x,t);const show=['key
   const pi=type=>fs.findIndex(f=>f.type===type);
   return `<div class="nr ${P.pick===t.id?'on':''} ${miss?'miss':''}" data-act="${miss?'missing':'pick'}" data-id="${t.id}" role="button" tabindex="0">
     <div><span class="t">${esc(t.title)}</span><span class="a">${esc(t.artist)}</span></div>
-    <div class="fc-row">${show.map(type=>{const i=pi(type);const p=i>=0?parts[i]:null;return `<span class="fc"><span>${type==='key'?t.cam:type==='bpm'?t.bpm:type==='harm'?FT.harm.val(t,x):'E '+t.energy.toFixed(1)}</span><i>${p!=null?`<b style="width:${p*100}%;background:${scol(p)}"></b>`:''}</i></span>`}).join('')}</div>
+    <div class="fc-row">${show.map(type=>{const i=pi(type);const p=i>=0?parts[i]:null;return `<span class="fc"><span>${type==='key'?kd(t.cam):type==='bpm'?t.bpm:type==='harm'?FT.harm.val(t,x):'E '+t.energy.toFixed(1)}</span><i>${p!=null?`<b style="width:${p*100}%;background:${scol(p)}"></b>`:''}</i></span>`}).join('')}</div>
     <div class="sc" style="color:${sc==null?'var(--mute)':scol(sc)}">${sc==null?'':Math.round(sc*100)}</div>
     <button class="pv" data-act="preview" data-id="${t.id}" aria-label="Preview" title="Preview">${ICON.play}</button>
     ${tr||info||miss?`<div class="ex">${tr?`<span class="lkb" style="color:var(--star)">A→B ★${tr}</span>`:''}${miss?'<span class="mute">File missing</span>':info?`<span class="mute">${info}</span>`:''}</div>`:''}
@@ -204,7 +207,7 @@ function nextPhrase(t){const nx=phrases(t).find(b=>barTime(t,b)>P.pos+.05);retur
 function phraseShort(t){const n=nextPhrase(t);return n?`Phrase in ${fmt(n.sec)}`:'Last phrase'}
 const timeHTML=t=>`<b>${fmt(P.pos)}</b><small>-${fmt(Math.max(0,durOf(t)-P.pos))}</small>`;
 const npBtn=()=>`<button class="npb" data-act="pause" aria-label="${P.playing?'Stop':'Play from here'}" title="${P.playing?'Stop':'Play from here'}">${P.playing?ICON.stop:ICON.play}</button>`;
-const meta=x=>`${esc(x.artist)} · ${x.cam} · ${x.bpm}${bpmQ(x)} BPM · E ${x.energy.toFixed(1)}`;
+const meta=x=>`${esc(x.artist)} · ${kd(x.cam)} · ${x.bpm}${bpmQ(x)} BPM · E ${x.energy.toFixed(1)}`;
 
 /* ---------- Play ---------- */
 function playHTML(){const t=pCur(),pk=P.pick?T[P.pick]:null;const pv=P.route.length>1?T[P.route[P.route.length-2]]:null;const kf=t&&pk?camRaw(t.cam,pk.cam):null;const ea=U.armed==='endset';
@@ -214,7 +217,7 @@ function playHTML(){const t=pCur(),pk=P.pick?T[P.pick]:null;const pv=P.route.len
     <div class="tt">${t?esc(t.title):'<span class="mute">Pick a first track below</span>'}</div>${t?`<div class="mt">${meta(t)}</div>${npWave(t,30)}${U.npZoom?'':`<div class="mesh gridn ${U.rsel!=null&&P.pick?'rv':''}" id="gnow" data-seek="1">${gridNow(t)}</div>`}
     <div class="ctl">${npBtn()}${zoomBtn()}<span class="sp"></span><span id="nphr">${phraseShort(t)}</span></div>
     <div class="rates"><span class="rp"><span class="rl">Track</span>${starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating of this track')}</span>${pv?`<span class="rp"><span class="rl mixl" title="Mix from ${esc(pv.title)} → ${esc(t.title)}">Mix from ${esc(pv.title)}</span>${starsHTML(transOf(pv.id,t.id)||0,`data-act="rate" data-a="${pv.id}" data-b="${t.id}"`,'Your rating of the mix into this track')}</span>`:''}</div>`:''}</div>`;
-  h+=`<div class="blk nxt"><div class="lb"><span>Next${U.rsel!=null&&pk&&secs(pk)&&secs(pk)[U.rsel]?` · bars ${secs(pk)[U.rsel].b0+1}–${secs(pk)[U.rsel].b1} picked`:''}</span><span class="sp"></span>${kf!=null?`<span class="kf" style="color:${scol(kf)}">${t.cam} → ${pk.cam} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
+  h+=`<div class="blk nxt"><div class="lb"><span>Next${U.rsel!=null&&pk&&secs(pk)&&secs(pk)[U.rsel]?` · bars ${secs(pk)[U.rsel].b0+1}–${secs(pk)[U.rsel].b1} picked`:''}</span><span class="sp"></span>${kf!=null?`<span class="kf" style="color:${scol(kf)}">${kd(t.cam)} → ${kd(pk.cam)} · ${kf>=.85?'fits':kf>=.5?'workable':'clashes'}</span>`:''}</div>
     <div class="tt">${pk?esc(pk.title):'<span class="mute">Pick from the list</span>'}</div>${pk?`<div class="mt">${meta(pk)}</div>`:''}${pk?ebars(pk,0,24,0,100):''}${t&&pk?`<div class="mesh nx ${U.rsel!=null?'rv':''}" id="mesh">${meshIn(t,pk)}</div>`:''}${t&&pk?bassMeter(t,pk):''}
     <div class="act">${P.hist.length?`<button class="undo" data-act="undo" title="Put ${esc(pv?.title||'')} back as Now playing">${ICON.undo} Undo</button>`:''}<button class="pri mixin" ${pk?`data-act="mix" title="${esc(pk.title)}"`:'disabled'}>${t?'Mix in':'Start'}</button>${live()?`<button class="${ea?'armd':'ghost'} endb" data-act="endset" data-arm="endset">${ea?'End set?':'End set'}</button>`:''}</div></div>`;
   h+=`<div class="hset"><span>Grid</span><span class="seg">${[4,8,16,32].map(n=>`<button data-act="grid" data-v="${n}" aria-pressed="${S.harm.grid===n}">${n}</button>`).join('')}</span><span>bars</span><span class="sp"></span><span>Key</span><span class="seg">${['normal','strict'].map(m=>`<button data-act="hmode" data-v="${m}" aria-pressed="${S.harm.mode===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join('')}</span></div>`;
@@ -259,17 +262,18 @@ function libHTML(){const q=U.libQ.trim().toLowerCase();const tr=tree();const dn=
   ${tr.roots.map(r=>folderRows(r,0)).join('')||'<div class="small mute">Add the folder your music is in.</div>'}
   <div class="sh"><span>Tracks${dn?` in ${esc(dn.name)}`:''}</span>${dn?`<button class="ghost small" data-act="libdir" data-p="${esc(dn.path)}" title="Show all tracks">All</button>`:''}<span class="sp"></span><span class="ct">${rows.length}</span></div><input id="libQ" type="search" placeholder="Search" value="${esc(U.libQ)}" aria-label="Search tracks" style="width:100%">
   <div class="lib">${rows.slice(0,U.libN||200).map(t=>`<div class="lr ${isMissing(t.id)?'miss':''} ${U.libOpen===t.id?'open':''}" data-act="libopen" data-id="${t.id}"><div class="ln"><span class="t">${esc(t.title)}</span><span class="a">${esc(t.artist)}</span></div>
-    <span class="lm">${ready(t)?`${t.cam} · ${t.bpm}${bpmQ(t)} · E ${t.energy.toFixed(1)}${t.edited?' · <span class="edf">edited</span>':''}`:t.failed?'failed':'waiting'}</span>${isMissing(t.id)?`<button class="small" data-act="relink" data-id="${t.id}">Relink</button>`:starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating')}</div>${U.libOpen===t.id&&ready(t)?editForm(t):''}`).join('')}
+    <span class="lm">${ready(t)?`${kd(t.cam)} · ${t.bpm}${bpmQ(t)} · E ${t.energy.toFixed(1)}${t.edited?' · <span class="edf">edited</span>':''}`:t.failed?'failed':'waiting'}</span>${isMissing(t.id)?`<button class="small" data-act="relink" data-id="${t.id}">Relink</button>`:starsHTML(S.trackRating[t.id]||0,`data-act="rate" data-t="${t.id}"`,'Your rating')}</div>${U.libOpen===t.id&&ready(t)?editForm(t):''}`).join('')}
   ${rows.length>(U.libN||200)?`<button class="ghost" data-act="more" style="width:100%">Show more</button>`:''}</div>`}
 
 /* correcting the analysis: your values are used everywhere; the analysed ones are kept */
-function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key ${ddHTML('edCam',U.ddv.edCam??t.cam,Object.keys(CAMK).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).map(k=>({v:k,l:k})),'Key')}</label><label>BPM <input id="edBpm" type="number" step="0.1" value="${t.bpm}"></label><label>Energy <input id="edEn" type="number" step="0.1" min="0" max="10" value="${t.energy.toFixed(1)}"></label>
-  ${t.edited&&o?`<span class="small mute">Analysed: ${o.cam} · ${o.bpm} · E ${o.energy.toFixed(1)}</span>`:''}<div class="row"><button class="pri" data-act="editsave" data-id="${t.id}">Save</button>${t.edited?`<button class="ghost" data-act="editreset" data-id="${t.id}">Use analysed</button>`:''}<span class="sp"></span><button class="ghost" data-act="libopen" data-id="${t.id}">Cancel</button></div></div>`}
+function editForm(t){const o=t._orig;return `<div class="edf2"><label>Key ${ddHTML('edCam',U.ddv.edCam??t.cam,Object.keys(CAMK).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)).map(k=>({v:k,l:kd(k)})),'Key')}</label><label>BPM <input id="edBpm" type="number" step="0.1" value="${t.bpm}"></label><label>Energy <input id="edEn" type="number" step="0.1" min="0" max="10" value="${t.energy.toFixed(1)}"></label>
+  ${t.edited&&o?`<span class="small mute">Analysed: ${kd(o.cam)} · ${o.bpm} · E ${o.energy.toFixed(1)}</span>`:''}<div class="row"><button class="pri" data-act="editsave" data-id="${t.id}">Save</button>${t.edited?`<button class="ghost" data-act="editreset" data-id="${t.id}">Use analysed</button>`:''}<span class="sp"></span><button class="ghost" data-act="libopen" data-id="${t.id}">Cancel</button></div></div>`}
 /* ---------- the "?" layer ---------- */
 const HELP=[
   ['.blk.now','Now playing','Click or drag the waveform to move. ▶ plays from there. Red lows, green mids, blue highs. Yellow marks: phrase changes. Stars: your rating of the track and of the mix into it.'],
   ['.blk.nxt','Next','Its sections show how each sits over the section playing now, with Now playing\'s bass cut as in a bass swap: how much of the time it fits, wherever in the section you drop it. Green: right key and no chord clashes; yellow: right key, chords clash; red: wrong key. Click a section to see instead where it fits on Now playing; click it again to go back.'],
   ['.bassm','Bass vs bass','How Now playing\'s bass and Next\'s bass sound together, if you let them cross: green, they can run together for a while; red, swap them quickly. Clashing notes are shown when it isn\'t green. It follows the section playing now, against the section of Next you picked or else all of Next.'],
+  ['#keyB','Key notation','Camelot (8A, as in Mixed In Key and rekordbox) or Open Key (1m, as in Traktor). Same keys, only the labels change.'],
   ['.hset','Harmonic matching','Section length in bars, and how strict the key match is.'],
   ['.fgrid','Filters','Each slider is what you want; far left switches it off. Harmony: at least this many bars in a row where the two tracks, played together from any drop point, stay green bar by bar: right key and no chord clashes (H on each row: their longest green stretch, up to 64). Tracks past the minimum are ranked by H. Mix and Track: your stars. Hide same key: leave out tracks in the playing key.'],
   ['#scope','Look in','All tracks, or one folder with its subfolders. The list and the search only show tracks from here. Scroll down for more.'],
@@ -291,6 +295,7 @@ addEventListener('resize',()=>{if(U.help)drawHelp()});
 function render(){if(U.drag){U.pend=true;return}queueMicrotask(()=>{if(U.help)drawHelp()});
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===U.tab));
   const pb=$('#pinB');if(!pb.firstChild)pb.innerHTML=ICON.pin;pb.classList.toggle('on',S.ontop);
+  const kb=$('#keyB');kb.innerHTML=`<span${S.keyfmt!=='open'?' class="on"':''}>8A</span><span${S.keyfmt==='open'?' class="on"':''}>1m</span>`;
   const m=$('#main');const st=m.scrollTop,ls=$('#list')?.scrollTop||0;m.classList.toggle('playv',U.tab==='play');
   m.innerHTML=U.tab==='play'?playHTML():U.tab==='sets'?`<div class="pad">${setsHTML()}</div>`:`<div class="pad">${libHTML()}</div>`;
   m.scrollTop=st;const l=$('#list');if(l)l.scrollTop=ls;savLive();statusLine()}
@@ -348,6 +353,7 @@ document.addEventListener('click',e=>{
     case 'setopen':U.open[d.id]=!U.open[d.id];break;
     case 'setdel':S.sets=S.sets.filter(s=>s.id!==d.id);API.call('delete_graph',{id:d.id});break;
     case 'help':U.help=!U.help;$('#helpB').classList.toggle('on',U.help);drawHelp();return;
+    case 'keyfmt':S.keyfmt=S.keyfmt==='open'?'camelot':'open';API.call('set_setting',{key:'keyfmt',value:S.keyfmt});break;
     case 'pin':S.ontop=!S.ontop;winOnTop(S.ontop);API.call('set_setting',{key:'ontop',value:S.ontop});break;
     case 'pause':npToggle();break;
     case 'npzoom':U.npZoom=!U.npZoom;break;
