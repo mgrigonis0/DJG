@@ -19,56 +19,66 @@ input{background:var(--panel2);border:1px solid var(--line);border-radius:4px;mi
 .ic{display:block;flex:none}button .ic{display:inline-block;vertical-align:-0.15em}
 
 /* header and tabs */
-header{display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;height:38px;border-bottom:1px solid var(--line);background:#121212;flex:none;white-space:nowrap}
-header b{font-weight:600;flex:none}
-#anaSt{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
-.hb2{width:28px;min-height:28px;height:28px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+header{display:flex;align-items:center;gap:5px;padding:0 6px 0 10px;height:34px;border-bottom:1px solid var(--line);background:#121212;flex:none;white-space:nowrap}
+header b{font-weight:600;font-size:13px;flex:none}
+#anaSt{overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;font-variant-numeric:tabular-nums}#anaSt.busy{color:var(--star)}
+.hb2{width:26px;min-height:26px;height:26px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .keyb{display:inline-flex;flex:none;min-height:24px;height:24px;padding:2px;gap:0;border-radius:12px;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
 .keyb span{padding:0 7px;line-height:20px;border-radius:10px;color:var(--mute)}.keyb span.on{background:var(--sel);color:#111}
 .hb2 .ic{width:15px;height:15px}.hb2.on{background:var(--sel);color:#111;border-color:var(--sel)}
 .helpb{font-weight:700}
-nav{display:flex;gap:2px;padding:4px 8px;border-bottom:1px solid var(--line);flex:none}
-nav button{flex:1;border:0;background:none;color:var(--mute);min-height:26px}nav button[aria-selected=true]{background:var(--panel2);color:var(--hi)}
+/* tabs sit in the header, as a small segmented switch */
+nav{display:flex;gap:1px;padding:2px;border-radius:6px;background:#1c1c1c;flex:none}
+nav button{border:0;background:none;color:var(--mute);min-height:22px;height:22px;padding:0 7px;font-size:12px;border-radius:4px}nav button[aria-selected=true]{background:#333;color:var(--hi)}
 main{flex:1;overflow:auto;position:relative}
 /* Play: the analysis blocks keep their height at the top and only the track list scrolls; if the window is too short for even a usable list, the whole screen scrolls as before */
 main.playv{display:flex;flex-direction:column}main.playv>*{flex:none}main.playv>#list{flex:1 1 0;min-height:180px;overflow-y:auto;overscroll-behavior:contain}
 .emptyhint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:30px}
 
 /* now playing and next */
-.blk{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-.lb{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);white-space:nowrap}.lb>span:first-child{overflow:hidden;text-overflow:ellipsis}
-.tt{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mt{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm{flex:none}.tm b{font-size:18px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums}.tm small{font-size:12px;color:var(--mute);margin-left:6px;font-variant-numeric:tabular-nums}
-.ctl{display:flex;align-items:center;gap:8px}#nphr{font-size:12px;color:var(--mute);white-space:nowrap;flex:none;width:92px;text-align:right}
-.npb{min-height:26px;height:26px;width:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.npb .ic{width:12px;height:12px}.npb.on{background:var(--sel);color:#111;border-color:var(--sel)}
-/* rating rows: one per line, stars pinned to the right edge so both rows line up; the label takes the rest and ellipsizes only if it truly can't fit */.rates{display:flex;flex-direction:column;gap:0}.rp{display:flex;align-items:center;gap:8px;width:100%;min-width:0}.rl{flex:1 1 auto;min-width:0;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rp .stars{flex:none;margin-left:auto}
+.blk{padding:6px 10px 7px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+/* each block: a line with label, title and time or key fit; a line with artist, key, BPM, energy; then the waveforms */
+.hd{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.tg{flex:none;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.tt{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+.mt2{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);white-space:nowrap;margin-bottom:1px}
+.mtx{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}.mtr{flex:none}
+.tm{flex:none}.tm b{font-size:16px;font-weight:700;color:var(--hi);font-variant-numeric:tabular-nums}.tm small{font-size:11px;color:var(--mute);margin-left:4px;font-variant-numeric:tabular-nums}
+.ctl{display:flex;align-items:center;gap:4px;margin-top:1px}#nphr{font-size:12px;color:var(--mute);white-space:nowrap;flex:none;margin-left:4px}
+.npb{min-height:24px;height:24px;width:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}.npb .ic{width:12px;height:12px}.npb.on{background:var(--sel);color:#111;border-color:var(--sel)}
+/* the two ratings share the controls line: Track ★★★★★ | Mix ★★★★★ */
+.rp{display:inline-flex;align-items:center;gap:3px;flex:none}.rl{font-size:12px;color:var(--mute);white-space:nowrap}.rsep{width:1px;height:14px;background:var(--line2);margin:0 3px;flex:none}
+.ctl .stars button{min-height:22px;min-width:15px;font-size:14px}
 .stars{display:inline-flex}.stars button{border:0;background:none;min-height:24px;min-width:20px;padding:0 1px;font-size:17px;line-height:1;color:#444}.stars button.on{color:var(--star)}
-.kf{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.kf{font-size:12px;flex:none}
 .act{display:flex;gap:8px;margin-top:2px}
-.mixin{flex:1;min-height:34px;font-size:15px;overflow:hidden;text-overflow:ellipsis}
-.undo{display:inline-flex;align-items:center;gap:6px;min-height:34px;flex:none}.undo .ic{width:15px;height:15px}.endb{min-height:34px;flex:none}
+.mixin{flex:1;min-height:30px;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.undo{display:inline-flex;align-items:center;gap:6px;min-height:30px;flex:none}.undo .ic{width:15px;height:15px}.endb{min-height:30px;flex:none}
 .resume{border:1px solid var(--sel);background:#232a36;border-radius:4px;padding:8px 10px;margin:8px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px}.resume .row button{flex:1}
-.hset{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute);white-space:nowrap}
+.hset{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute);white-space:nowrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex:none}.seg button{border:0;border-radius:0;min-height:22px;padding:0 7px;font-size:12px;background:none;color:var(--mute)}.seg button[aria-pressed=true]{background:#333;color:var(--hi)}
 
-/* waveform: red lows at the back, green mids, blue highs in front, mirrored */
-.eb{position:relative;display:flex;align-items:center;gap:1px;background:#1a1a1a;overflow:hidden}
-.eb.wf span{position:relative;height:100%;flex:1}.eb.wf b{position:absolute;left:0;right:0;top:0;bottom:0;margin:auto}
-.eb.wf .lo{background:#e5383b}.eb.wf .mi{background:#3ccf5a}.eb.wf .hi{background:#3d8bff}
-.eb.wf.zm{gap:0}.eb .zbl{position:absolute;top:0;bottom:0;width:0;border-left:1px solid rgba(255,255,255,.18);z-index:1}
+/* waveform: Traktor-style spectral colour, drawn on a canvas (drawWaves in app.js) */
+.eb{position:relative;display:flex;align-items:center;background:#111;border-radius:3px;overflow:hidden}
+.eb .wfc{position:absolute;inset:0;width:100%;height:100%;display:block}
+.eb .pd{position:absolute;left:0;top:0;bottom:0;background:rgba(17,17,17,.5);z-index:1;pointer-events:none}
+.eb .zbl{position:absolute;top:0;bottom:0;width:0;border-left:1px solid rgba(255,255,255,.14);z-index:1}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--hi);z-index:2}
 .phz{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid rgba(242,204,122,.85);z-index:1}.phz::before{content:'';position:absolute;top:0;left:-3.75px;border:3px solid transparent;border-top:4px solid #f2cc7a}
+.phz.soft{border-left:1px dashed rgba(242,204,122,.5)}.phz.soft::before{border-top-color:rgba(242,204,122,.5)}
 [data-seek]{cursor:pointer;touch-action:none}
-.mesh{display:flex;gap:1px;height:14px;position:relative;background:#1a1a1a}.mesh span{flex:1}
-.gridn span,.mesh.nx span{position:absolute;top:0;bottom:0;box-shadow:inset -1px 0 0 #161616}.mesh.nx span{cursor:pointer}
+.mesh{display:flex;height:16px;position:relative;background:none}.mesh span{flex:1}
+.gridn span,.mesh.nx span{position:absolute;top:0;bottom:0;border-right:2px solid transparent;background-clip:padding-box;border-radius:3px;display:flex;align-items:center;justify-content:flex-end;overflow:hidden}
+/* bars in the section: faint at the full grid length, white when cut short */
+.mesh .sn{font-size:9.5px;font-weight:600;line-height:1;padding-right:3px;color:rgba(255,255,255,.45);font-variant-numeric:tabular-nums;pointer-events:none}.mesh .sn.cut{color:#fff}.mesh .sn.c{padding:0;margin:0 auto}
+.mesh span.now .sn,.mesh span.sel .sn{color:rgba(0,0,0,.5)}.mesh span.now .sn.cut,.mesh span.sel .sn.cut{color:#111}.mesh.nx span{cursor:pointer}
 .mesh.nx.rv span.off{background:#3a3a3a}.mesh.nx.rv span.off:nth-child(even){background:#4a4a4a}.mesh.nx span.sel{background:#e4e4e4;box-shadow:inset 0 0 0 2px var(--sel)}
 .gridn.rv span.now{box-shadow:inset 0 0 0 2px #fff}.mesh span.pz{box-shadow:inset 2px 0 0 var(--phr)}
 .gridn span{background:#3a3a3a}.gridn span:nth-child(even){background:#4a4a4a}.gridn span.old{opacity:.35}.gridn span.now{background:#bdbdbd}
 /* drums only: grey stripes, outline and a label (agreed 20 Dec 2026); .nn: nothing to compare, stripes alone */
-.mesh span.drm,.mesh span.nn{background:repeating-linear-gradient(135deg,#222 0 4px,#4d4d4d 4px 6px)!important;overflow:hidden}
+.mesh span.drm,.mesh span.nn{background:repeating-linear-gradient(135deg,#222 0 4px,#4d4d4d 4px 6px) padding-box!important;overflow:hidden}
 .mesh span.drm{box-shadow:inset 0 0 0 1px #777}
-.mesh span.drm::after{content:'DRUMS';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;letter-spacing:.08em;color:#cfcfcf;white-space:nowrap;overflow:hidden;pointer-events:none}
+.mesh span .dl{margin-right:auto;padding-left:4px;font-size:9px;font-weight:600;letter-spacing:.08em;color:#cfcfcf;white-space:nowrap;pointer-events:none}
 .gridn span.now.drm{box-shadow:inset 0 0 0 2px #bdbdbd}.mesh.nx span.sel.drm{box-shadow:inset 0 0 0 2px var(--sel)}
 .bq{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;margin-left:3px;border-radius:50%;background:#b47825;color:#111;font-size:9.5px;font-weight:800;line-height:1;vertical-align:1px;cursor:help}
 
