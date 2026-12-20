@@ -217,10 +217,18 @@ function meshRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b)return null;co
 const meshCol=v=>scol((v-40)/50);
 const secPos=(t,p)=>`left:${p.t0/durOf(t)*100}%;width:${(p.t1-p.t0)/durOf(t)*100}%`;
 const vOf=r=>S.harm.mode==='strict'?r.st:r.s;
+/* drums only (agreed 20 Dec 2026): sections with no notes in any bar are marked with grey stripes and "DRUMS" and left
+   out of the harmony scores; a section pair with nothing to compare (null from the backend) gets the stripes alone */
+const isDrm=(t,j)=>{const d=det(t);const g=d&&d.drums&&d.drums[String(S.harm.grid)];return !!(g&&g[j])};
+const DRM_TIP='Drums only: no notes, left out of the harmony scores';
+const NN_TIP='No notes to compare (one side is drums only)';
+const drmCls=(t,j,nn)=>isDrm(t,j)?' drm':nn?' nn':'';
+const drmLbl=(t,j,p)=>isDrm(t,j)&&(p.t1-p.t0)/durOf(t)*410>=62?'<b class="dl">DRUMS</b>':'';   // only where it fits beside the bar count
+const drmTip=(t,j,nn)=>isDrm(t,j)?': '+DRM_TIP:nn?': '+NN_TIP:'';
 /* Next's sections. Normal: each coloured by how it sits over the section playing now. Click one to pick it (reverse mode). */
 function meshIn(cur,inc){const b=secs(inc);if(!b)return '';const rv=U.rsel!=null&&U.rsel<b.length;const row=rv?null:meshRow(cur,inc);if(!rv&&!row)return '';
-  return b.map((pb,j)=>{const v=rv?null:vOf(row[j]);
-    return `<span class="${rv?(j===U.rsel?'sel':'off'):''}" data-act="rsec" data-i="${j}" style="${secPos(inc,pb)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${pb.b0+1}–${pb.b1}${v!=null?': '+v:''}">${secN(inc,pb)}</span>`}).join('')}
+  return b.map((pb,j)=>{const v=rv?null:vOf(row[j]);const nn=!rv&&v==null;
+    return `<span class="${rv?(j===U.rsel?'sel':'off'):''}${drmCls(inc,j,nn)}" data-act="rsec" data-i="${j}" style="${secPos(inc,pb)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${pb.b0+1}–${pb.b1}${v!=null?': '+v:drmTip(inc,j,nn)}">${drmLbl(inc,j,pb)}${secN(inc,pb)}</span>`}).join('')}
 /* reverse mode: the picked section of Next against every section of Now playing */
 function revRow(cur,inc){const a=secs(cur),b=secs(inc);if(!a||!b||!b[U.rsel])return null;const m=pairS(cur,inc);
   if(!m||m.s.length!==a.length)return null;return a.map((pa,i)=>({s:m.s[i][U.rsel],st:m.st[i][U.rsel]}))}
@@ -234,7 +242,7 @@ function bassMeter(cur,inc){const m=pairS(cur,inc),bm=m&&m.bass;if(!bm)return ''
   return `<div class="bassm" title="${tip}"><span class="bl">Bass</span><span class="bmv" style="background:${meshCol(a.v)}">${a.v}</span>${a.notes?`<span class="bmn">${a.notes}</span>`:''}</div>`}
 function gridNow(t){const ps=secs(t);const ph=`<i class="ph" style="left:${P.pos/durOf(t)*100}%"></i>`;if(!ps)return ph;const i=secAt(t,P.pos);
   const pk=P.pick?T[P.pick]:null;const rv=U.rsel!=null&&pk?revRow(t,pk):null;
-  return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:''}">${secN(t,p)}</span>`}).join('')+ph}
+  return ps.map((p,j)=>{const v=rv?vOf(rv[j]):null;const nn=!!rv&&v==null;return `<span class="${rv?'':j<i?'old':''} ${j===i?'now':''}${drmCls(t,j,nn)}" style="${secPos(t,p)}${v!=null?`;background:${meshCol(v)}`:''}" title="Bars ${p.b0+1}–${p.b1}${v!=null?': '+v:drmTip(t,j,nn)}">${drmLbl(t,j,p)}${secN(t,p)}</span>`}).join('')+ph}
 function nextPhrase(t){const nx=phrases(t).find(b=>barTime(t,b)>P.pos+.05);return nx==null?null:{bar:nx,sec:barTime(t,nx)-P.pos}}
 function phraseShort(t){const n=nextPhrase(t);return n?`Phrase in ${fmt(n.sec)}`:'Last phrase'}
 const timeHTML=t=>`<b>${fmt(P.pos)}</b><small>-${fmt(Math.max(0,durOf(t)-P.pos))}</small>`;

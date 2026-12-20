@@ -14,7 +14,9 @@ Every bar of track A is scored against every bar of track B (what you hear where
 
 From the bar pairs:
 - section colour (strips): Normal = share of the two sections' bar pairs that are green, yellow counting half; Strict =
-  share that are green. Wherever you drop B inside the section, that's how much of the time it fits;
+  share that are green. Wherever you drop B inside the section, that's how much of the time it fits. Bars without
+  notes (drums only) are left out; a section pair with no bar pair that has notes on both sides gets no score (nan),
+  not the old safe 90 (agreed 20 Dec 2026: drum-only sections are marked, not shown as green);
 - best drop points: for each section pair, the bars of A's section where B's section start fits best (bar by bar);
 - Harmony filter: the longest run of green bars, following both tracks forward bar by bar from any drop point;
   Normal: bars of 70-80 keep the run going with partial credit, 80+ count fully, one 80+ needed; Strict: every bar 80+.
@@ -121,8 +123,8 @@ def _sections(V, TE, a0, an, b0, bn, safe):
     """Normal / Strict share per section pair, and the 2 best drop points (bar offset into A's section, score)"""
     nx = a0.shape[0]
     ny = b0.shape[0]
-    sN = np.full((nx, ny), safe)
-    sS = np.full((nx, ny), safe)
+    sN = np.full((nx, ny), np.nan)                     # nan: no bar pair with notes on both sides (drums only)
+    sS = np.full((nx, ny), np.nan)
     bd = np.full((nx, ny, 2), -1, np.int64)
     bs = np.zeros((nx, ny, 2))
     for x in range(nx):
