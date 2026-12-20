@@ -290,6 +290,22 @@ def _run_fused(kind, I):
         n = b.shape[0]
         _k_badd(b, x.reshape(-1, n), y.reshape(-1, n), out.reshape(-1, n))
         return out
+    if kind == 'attn':
+        # softmax(a @ b) @ v one head at a time: the same matrix products (numpy's stacked matmul makes the same call per
+        # head) and the same row softmax, but the 500 x 500 score matrix of one head (1 MB) stays in cache instead of
+        # all heads' scores (up to 32 MB) going out to memory and back three times
+        a, b, v = I
+        if (a.ndim < 3 or a.ndim != b.ndim or a.ndim != v.ndim or a.shape[:-2] != b.shape[:-2] or a.shape[:-2] != v.shape[:-2]
+                or a.shape[-1] != b.shape[-2] or b.shape[-1] != v.shape[-2]
+                or a.dtype != np.float32 or b.dtype != np.float32 or v.dtype != np.float32):
+            return None
+        out = np.empty(a.shape[:-1] + (v.shape[-1],), np.float32)
+        S = np.empty((a.shape[-2], b.shape[-1]), np.float32)
+        for idx in np.ndindex(a.shape[:-2]):
+            np.matmul(a[idx], b[idx], out=S)
+            _softmax_rows(S)
+            np.matmul(S, v[idx], out=out[idx])
+        return out
     return None
 
 
@@ -351,6 +367,13 @@ def _fuse(steps, consts, nuses):
                 if ([t[0] for t in st] == ['Mul', 'Add'] and scalar(other(st[0][2], o[0]))
                         and other(st[1][2], st[0][3][0]) not in consts):
                     found[k2] = ('rot', [ins[0], ins[1], other(st[0][2], o[0]), other(st[1][2], st[0][3][0])], [k, k1, k2])
+                    used.update([k, k1, k2])
+                    continue
+            if op == 'MatMul' and ins[0] not in consts and ins[1] not in consts:            # attention
+                k1 = nxt(k); k2 = nxt(k1)
+                if (steps[k1][0] == 'Softmax' and steps[k1][1].get('axis', -1) == -1 and steps[k2][0] == 'MatMul'
+                        and steps[k2][2][0] == steps[k1][3][0] and steps[k2][2][1] not in consts):
+                    found[k2] = ('attn', [ins[0], ins[1], steps[k2][2][1]], [k, k1, k2])
                     used.update([k, k1, k2])
                     continue
             if op == 'Add' and ins[0] in consts and ins[1] not in consts and consts[ins[0]].ndim == 1:   # bias + residual

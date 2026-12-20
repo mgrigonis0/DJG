@@ -23,6 +23,18 @@ def _sysctl(name):
 
 
 def default_workers():
+    """DJG_WORKERS in the environment overrides the count below (for trying other counts on a given Mac:
+    launchctl setenv DJG_WORKERS 3, then reopen the app; launchctl unsetenv DJG_WORKERS to go back)."""
+    try:
+        n = int(os.environ.get('DJG_WORKERS', ''))
+        if n > 0:
+            return n
+    except ValueError:
+        pass
+    return _auto_workers()
+
+
+def _auto_workers():
     """One worker per core, more on a Mac with spare memory.
     Physical cores, or every hardware thread (Intel Hyper-Threading: two per core) when there are at least 3 GB of RAM
     per thread: a second worker on a core adds throughput as long as nothing swaps, and the largest tracks need up to
@@ -63,16 +75,41 @@ def _worker_init(cache_dir):
 
 
 def _analyse(path):
-    """Runs in a worker process."""
+    """Runs in a worker process. Returns the app records and how long each step took (written to the log)."""
     from . import postprocess
     import djg_fast
-    return postprocess.build(djg_fast.analyse_track(path))
+    t0, c0 = time.perf_counter(), time.process_time()
+    r = djg_fast.analyse_track(path)
+    out = postprocess.build(r)
+    stats = dict(wall=time.perf_counter() - t0, cpu=time.process_time() - c0, steps=r.get('timings') or {},
+                 audio_min=(r.get('raw') or {}).get('dur', 0) / 60, pid=os.getpid())
+    try:
+        import resource
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        stats['peak_gb'] = rss / (1 << 30) if sys.platform == 'darwin' else rss / (1 << 20)     # bytes on macOS, KB on Linux
+    except Exception:
+        pass
+    return out, stats
+
+
+def _log_track(path, st):
+    """One line per analysed track in the background process's log (~/Library/Logs/SHP-Harmo/backend.log on a Mac):
+    the time it took and where it went, so a slow machine can be diagnosed from the log alone."""
+    try:
+        m = st.get('audio_min') or 0
+        steps = ', '.join(f'{k} {v:.1f}' for k, v in st['steps'].items())
+        print(f"analysed {os.path.basename(path)!r}: {m:.1f} min of audio in {st['wall']:.1f} s "
+              f"({st['wall'] / m if m else 0:.1f} s per audio minute, CPU {st['cpu'] / max(st['wall'], 1e-9):.0%}, "
+              f"peak {st.get('peak_gb', 0):.2f} GB, worker {st['pid']}) | {steps}", file=sys.stderr, flush=True)
+    except Exception:
+        pass
 
 
 class Runner:
     def __init__(self, lib, ana, workers=None, cache_dir=None):
         self.lib, self.ana = lib, ana
         self.workers = workers or default_workers()
+        print(f'analysis workers: {self.workers}', file=sys.stderr, flush=True)
         self.cache_dir = cache_dir
         self.state = dict(phase='idle', scan_done=0, scan_total=0, total=0, done=0, failed=0, current=[], last_scan=None,
                           harm_done=0, harm_total=0)
@@ -165,7 +202,8 @@ class Runner:
                         except ValueError:
                             pass
                     try:
-                        summary, keys, detail = f.result()
+                        (summary, keys, detail), stats = f.result()
+                        _log_track(path, stats)
                         self.ana.save_analysis(tid, VERSIONS, summary, keys, detail)
                         if summary.get('duration'):
                             self.lib.update_track_meta(tid, duration=summary['duration'])

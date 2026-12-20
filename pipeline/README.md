@@ -113,3 +113,24 @@ evidence is scaled so a heard downbeat counts 1. No extra slices. Check on 13 FM
 or 2 beats inserted, scored as the share of the network's whole-track downbeat peaks that a bar line hits within 70 ms:
 originals 55% -> 73%, +1 beat 53% -> 70%, +2 beats 50% -> 71%; no track worse. Not fixed: two tracks where the
 network hears a different beat level than librosa (swung hip-hop, 84 vs 126 BPM) keep librosa's grid.
+
+## Fifth pass (20 Dec 2026): for the 2-core 2015 MacBook Pro, outputs identical on all 51 test tracks
+Measured on the Mac (from its own analysis timestamps): one track every ~20 s with 2 workers, ~40 s per track per
+worker, about 4x slower per core than the cloud container. Not heat, swap, Rosetta or extra threads (checked there).
+- Network attention one head at a time (`beatthis._run_fused('attn')`): the same per-head matrix products numpy's
+  stacked matmul makes and the same row softmax, so values are identical, but the 500x500 scores of one head (1 MB)
+  stay in cache instead of all heads' scores (up to 32 MB) going to memory and back. Network 8-12% faster per slice
+  here, more where the cache is small; lower peak memory.
+- Each analysed track now writes one line to the background process's log (time, s per audio minute, CPU share, peak
+  memory, time per step), and `DJG_WORKERS` overrides the worker count, so a slow Mac can be diagnosed and other
+  worker counts tried without a new build.
+
+Tried and not kept:
+- STFT computed frame-major (FFTs along contiguous memory, big blocks): identical values, no faster.
+- Fewer downbeat slices. Quality check: 51 tracks + copies with 1 or 2 beats inserted (153 cases), share of the
+  network's whole-track downbeat peaks hit by a bar line within 70 ms. Now 2.96 slices per audio minute, 71.5 / 71.2 /
+  69.9%. Not bisecting both halves after an unsure slice: 2.76 slices/min, same quality, 146 of 153 identical (about 3%
+  of analysis time; changes results, so left out). Also skipping the gap fill: 2.07 slices/min but 15 cases lose up to
+  13 points. Coarser bisection (20 s): worse on 4-34 cases.
+- Under memory-bandwidth pressure (3 copy loops beside it) every step slowed alike (+15%): no step stands out as
+  cache-bound on this machine.
