@@ -116,7 +116,7 @@ class App:
             if c and c[0] == run['id']:
                 return c[1]
         det = self.ana.get_detail(tid)
-        t = scorer.Track(scorer.without_bass(det) if nobass else det)
+        t = scorer.Track(det, nobass=nobass)
         with self._lock:
             self._tracks[(tid, nobass)] = (run['id'], t)
             while len(self._tracks) > 16:

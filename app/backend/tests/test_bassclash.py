@@ -21,7 +21,7 @@ def det(bass, mid, high, bars=16):
 
 def track(*a, nobass=False):
     d = det(*a)
-    return H.Track(H.without_bass(d) if nobass else d, grids=(16,))
+    return H.Track(d, grids=(16,), nobass=nobass)
 
 
 def both(a, b):
@@ -58,3 +58,14 @@ def test_strip_hears_the_playing_bass_only_when_it_is_kept():
     full = barscore.pair_sections(track(['G'], ['F#', 'C#'], ['C#']), nxt, grids=(16,))[16][0][0, 0]
     cut = barscore.pair_sections(track(['G'], ['F#', 'C#'], ['C#'], nobass=True), nxt, grids=(16,))[16][0][0, 0]
     assert cut > full
+
+
+def test_track_over_itself_stays_perfect_with_the_bass_cut():
+    """A bass swap of a track with itself adds no new roughness: the chord fit's baseline must have the same shape as
+    the cut playing track against the whole incoming one (the 19 Dec build compared it with whole-bar self roughness,
+    which pulled every bass-heavy pair down)."""
+    a = (['A'], ['C#', 'E', 'G#'], ['E', 'B'])
+    full, cut = track(*a), track(*a, nobass=True)
+    F = barscore.bar_matrix(cut, full)[2]
+    assert np.allclose(F, 95)
+    assert barscore.pair_runs(cut, full, grids=(16,))[16] == barscore.pair_runs(full, full, grids=(16,))[16]

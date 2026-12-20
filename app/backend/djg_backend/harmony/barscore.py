@@ -7,7 +7,7 @@ Every bar of track A is scored against every bar of track B (what you hear where
 - chord fit: roughness between the two bars' notes beyond what each bar has on its own (so a track over itself is
   perfect), which the key score cannot see (two different chords of the same key). Anchored on chords: C major over C major = 95, C over Am (together Am7) = 70 (green starts here),
   C over Db = 5. Bass against bass is not counted (assumes basses are swapped with EQ), and the app passes the
-  playing track in with its bass cut (scorer.without_bass, agreed 19 Dec 2026), so the strips hear a bass swap; the cue
+  playing track in with its bass cut (scorer.Track nobass, agreed 19 Dec 2026), so the strips hear a bass swap; the cue
   view's bass meter (bassclash.py) covers the two basses together;
 - colour tiers: green needs both; if the chords clash, the bar can be yellow at most: the clash pulls it down to between
   70 and 55 by how bad it is, never lower on its own. Only a wrong key makes it red.
@@ -273,7 +273,10 @@ def _per_track(T):
 def bar_matrix(A, B):
     """grid-independent bar-pair parts (C, TE, F)"""
     d = anchors()
-    return _pairs(A.BK, A.Be, A.Bs, _per_track(B)['BvT'], B.Be, B.Bs, S.P['e0'], S.P['prop'], d[0], d[1], d[2])
+    # in a bass swap (A's bass cut) each side's baseline is its mids and highs against its whole self (Track.Bm), the
+    # same shape as the cross term; comparing with B's whole-bar self roughness made a track over itself look clashy
+    Bs = B.Bm if getattr(A, 'nobass', False) else B.Bs
+    return _pairs(A.BK, A.Be, A.Bs, _per_track(B)['BvT'], B.Be, Bs, S.P['e0'], S.P['prop'], d[0], d[1], d[2])
 
 
 def _grid_final(A, B, g, parts):

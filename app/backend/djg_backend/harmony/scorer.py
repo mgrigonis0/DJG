@@ -156,12 +156,14 @@ def _th(x):
     return np.where(x < 1e-4, 0, x)
 
 
-def without_bass(det):
+def without_bass(det, notes=True):
     """The track as heard with its low end cut (agreed 19 Dec 2026: the playing track is scored without its bass, against
     the whole incoming track, as in a bass swap). Bass register zeroed, each section's notes (chroma) recomputed the way
-    postprocess.merge() does, from mids and highs only."""
+    postprocess.merge() does, from mids and highs only (notes=False skips that). The scores use Track(det, nobass=True)."""
     R = np.asarray(det['R'], float).reshape(-1, 3, 12).copy()
     R[:, 0, :] = 0
+    if not notes:
+        return dict(det, R=R.tolist())
     ph = {}
     for L, ps in (det.get('phrases') or {}).items():
         out = []
@@ -179,12 +181,18 @@ def without_bass(det):
 class Track:
     """Everything about one track that the scores need, made once from its analysis detail (R and phrases)."""
 
-    def __init__(self, det, grids=GRIDS, loader=None):
+    def __init__(self, det, grids=GRIDS, loader=None, nobass=False):
         """loader: if given, the per-beat vectors are dropped after setup (memory) and loader() gives the detail again
-        in the rare case a section shorter than 2 bars needs them."""
+        in the rare case a section shorter than 2 bars needs them.
+        nobass: the playing track with its bass cut, as in a bass swap (agreed 19 Dec 2026): bass register zeroed and
+        section notes recomputed (without_bass); the whole track is still read for the chord fit's baseline (Bm)."""
         K = kernels()
         W = P['win']
-        self.V = vecs(det['R'])
+        self.nobass = nobass
+        Vk = vecs(det['R'])                                # the whole track, for the bars' own roughness (Bm)
+        if nobass:
+            det = without_bass(det)
+        self.V = vecs(det['R']) if nobass else Vk
         self.n = len(self.V)
         self.vmean = _th(self.V.mean(0)) if self.n else np.zeros(36)    # the whole track, for bassclash.py
         self.phrases = det.get('phrases') or {}
@@ -225,6 +233,19 @@ class Track:
         self.Be = Bv.sum(1)
         with np.errstate(divide='ignore', invalid='ignore'):        # each bar against itself, per unit energy
             self.Bs = np.nan_to_num(np.einsum('iz,iz->i', Bv @ K[1], Bv) / self.Be ** 2) if nbars else np.zeros(0)
+        # each bar's mids and highs against the whole bar (its own bass included), per unit energy: the chord fit's
+        # baseline in a bass swap, the same shape as what it is compared with (the cut playing track's mids and highs
+        # against the whole incoming track), so a track over itself still scores as perfect (fixed 20 Dec 2026)
+        if nbars:
+            Vf = Vk[:nbars * 4].reshape(nbars, 4, 36).mean(1)
+            Vc = (self.V if nobass else vecs(without_bass(det, notes=False)['R']))[:nbars * 4].reshape(nbars, 4, 36).mean(1)
+            Vf, Vc = _th(Vf), _th(Vc)
+            with np.errstate(divide='ignore', invalid='ignore'):
+                self.Bm = np.nan_to_num(np.einsum('iz,iz->i', Vc @ K[1], Vf) / (Vc.sum(1) * Vf.sum(1)))
+        else:
+            self.Bm = np.zeros(0)
+        if nobass:
+            self.Bs = self.Bm
         self.BK = np.ascontiguousarray(np.stack([Bv @ K[0], Bv @ K[1]])) if nbars else np.zeros((2, 0, 36))
         self.secs_bars = {}
         for g in grids:
@@ -243,7 +264,8 @@ class Track:
     def beats(self):
         if 'V' in self.__dict__:
             return self.V
-        return vecs(self._loader()['R'])
+        d = self._loader()
+        return vecs(without_bass(d)['R'] if self.nobass else d['R'])
 
     def secs(self, g):
         """(first beat, beats) of each section at grid g; None if the grid is missing"""
