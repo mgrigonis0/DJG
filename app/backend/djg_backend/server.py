@@ -134,17 +134,19 @@ class App:
             return None
         from .harmony import bassclash
         bass = bassclash.pair_bass(A, B)                 # needs a's bass
+        rnd = lambda m: [[None if np.isnan(v) else int(np.floor(v + .5)) for v in row] for row in m]   # None: no notes to compare
         out = {}
         for g, r in barscore.pair_sections(An, B).items():
-            out[str(g)] = None if r is None else dict(s=np.floor(r[0] + .5).astype(int).tolist(), st=np.floor(r[1] + .5).astype(int).tolist(),
-                                                      bass=bass.get(g))
+            out[str(g)] = None if r is None else dict(s=rnd(r[0]), st=rnd(r[1]), bass=bass.get(g))
         return out
 
     def detail(self, track_id):
         d = self.ana.get_detail(track_id)
         if d is None:
             return None
-        return dict(d, keys=self.ana.get_key_candidates(track_id))
+        T = self._prepared(track_id)
+        drums = {str(g): v for g, v in T.drums.items()} if T is not None else {}    # drums-only sections per grid
+        return dict(d, keys=self.ana.get_key_candidates(track_id), drums=drums)
 
     def audio_path(self, track_id):
         t = self.lib.get_track(track_id)

@@ -246,12 +246,17 @@ class Track:
             self.Bm = np.zeros(0)
         if nobass:
             self.Bs = self.Bm
+        # drums only (agreed 20 Dec 2026): sections where no bar of the whole track has notes (every bar below e0, the
+        # level at which a bar is scored at all). Marked in the strips and left out of the harmony scores.
+        Bef = _th(Vk[:nbars * 4].reshape(nbars, 4, 36).mean(1)).sum(1) if nbars else np.zeros(0)
+        self.drums = {}
         self.BK = np.ascontiguousarray(np.stack([Bv @ K[0], Bv @ K[1]])) if nbars else np.zeros((2, 0, 36))
         self.secs_bars = {}
         for g in grids:
             ps = self.phrases.get(str(g))
             if ps is not None:
                 self.secs_bars[g] = [(min(p['b0'], nbars), max(0, min(p['b1'], nbars) - min(p['b0'], nbars))) for p in ps]
+                self.drums[g] = [bool(n == 0 or (Bef[a:a + n] < P['e0']).all()) for (a, n) in self.secs_bars[g]]
         WB = np.vstack(WBl)
         self.eB = WB.sum(1)
         self.WB = np.ascontiguousarray(_th(WB))

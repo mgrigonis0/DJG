@@ -69,3 +69,27 @@ def test_track_over_itself_stays_perfect_with_the_bass_cut():
     F = barscore.bar_matrix(cut, full)[2]
     assert np.allclose(F, 95)
     assert barscore.pair_runs(cut, full, grids=(16,))[16] == barscore.pair_runs(full, full, grids=(16,))[16]
+
+
+def test_drums_only_sections_are_marked_and_get_no_score():
+    """agreed 20 Dec 2026: a section with no notes in any bar is drums only; against it there is nothing to compare,
+    so the strips get no score (nan) instead of the old safe 90 (green)"""
+    drums = H.Track(det([], [], [], bars=16), grids=(16,))
+    tonal = track(['A'], ['C#', 'E', 'G#'], ['E'])
+    assert drums.drums[16] == [True] and tonal.drums[16] == [False]
+    for a, b in ((track(['A'], ['C#', 'E', 'G#'], ['E'], nobass=True), drums), (H.Track(det([], [], [], bars=16), grids=(16,), nobass=True), tonal),
+                 (H.Track(det([], [], [], bars=16), grids=(16,), nobass=True), drums)):
+        sN, sS, _, _ = barscore.pair_sections(a, b, grids=(16,))[16]
+        assert np.isnan(sN[0, 0]) and np.isnan(sS[0, 0])
+    sN = barscore.pair_sections(track(['A'], ['C#', 'E', 'G#'], ['E'], nobass=True), tonal, grids=(16,))[16][0]
+    assert sN[0, 0] == 100
+
+
+def test_a_section_with_some_notes_is_scored_from_those_bars():
+    d = det(['A'], ['C#', 'E', 'G#'], ['E'], bars=16)
+    for k in range(8, 16 * 4):
+        d['R'][k] = np.zeros((3, 12)).tolist()                   # bars 3..16 drums only, bars 1-2 with notes
+    t = H.Track(d, grids=(16,))
+    assert t.drums[16] == [False]
+    sN = barscore.pair_sections(H.Track(d, grids=(16,), nobass=True), track(['A'], ['C#', 'E', 'G#'], ['E']), grids=(16,))[16][0]
+    assert sN[0, 0] == 100
