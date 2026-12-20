@@ -4,7 +4,7 @@ looks them up. A new track adds its own pairs (about 1 ms each on an older Mac);
 import os
 import sqlite3
 
-SCORER_VERSION = 'bar by bar 3 (section key score, chord fit, 4 scales, playing track without bass, key and chord-fit baseline fixed)'
+SCORER_VERSION = 'bar by bar 3 (section key score, chord fit, 4 scales, playing track without bass, chord-fit baseline fixed)'
 
 _conn = None
 _cache = {}        # (track_id, without bass) -> (run, Track), kept for the life of the worker
