@@ -102,12 +102,82 @@ def segment(bc, be, bf, o8):
     return sorted(int(x) for x in b), nov
 
 
+# --- phrase changes, second version (20 Dec 2026) --------------------------------------------------------------------
+# segment() above (score.py's) gave double marks on one fade, marks a few bars off the change and marks where nothing
+# changes. Its causes: sections of 4 bars allowed anywhere, a single 8-bar grid fixed for the whole track (picked from a
+# different, chroma-only measure), a forced cut after 32 bars, and loudness counting little next to chroma and timbre.
+# On the 51 free test tracks, against where the lo/mid/high waveform visibly jumps (3 dB and up, 4 bars either side):
+# marks on a visible change 59% -> 76%, strong (5 dB+) changes with a mark 60% -> 72%, marks under 8 bars apart 17 -> 0,
+# strong changes marked on the exact bar 104 -> 155. Parameters tuned on half the tracks, the other half held out
+# (55% -> 74% and 58% -> 70% there).
+PH_LAM, PH_MIN, PH_MIN_EDGE, PH_P4, PH_P1, PH_WJ, PH_SNAP, PH_MARGIN = 1.2, 8, 4, .1, .3, .4, 1, .2
+
+
+def _ph_novelty(X):
+    """How different the bars after each bar line are from the bars before it: 2-, 4- and 8-bar windows each side
+    (the 2-bar one puts the peak on the bar where the change starts, not in the middle of a fade)."""
+    n = len(X); nov = np.zeros(n)
+    for K, wt in ((2, .5), (4, 1.0), (8, 1.0)):
+        for i in range(1, n):
+            a = X[max(0, i - K):i]; b = X[i:i + K]
+            if len(a) < 2 or len(b) < 2: continue
+            nov[i] += wt * np.linalg.norm(a.mean(0) - b.mean(0)) / (0.5 * (a.std(0).mean() + b.std(0).mean()) + 0.5)
+    pos = nov[nov > 0]
+    return nov / (np.percentile(pos, 90) + 1e-9) if len(pos) else nov
+
+
+def phrase_starts(bc, be, bf):
+    """Start bars of the phrases (0 first), from per-bar chroma `bc`, energy `be` and timbre + band levels `bf`
+    (13 MFCCs, then log energy in 20-150, 150-600, 600-3000, 3000-11025 Hz).
+      - a change scores its novelty plus how much a band's level jumps (6 dB = 1, capped at 3);
+      - marks are at least 8 bars apart (4 for the first and last phrase), so one fade or build is one mark;
+      - no longest phrase: a long unchanging stretch gets no mark (the 4/8/16/32-bar sections still split it);
+      - the 8-bar grid is counted from the previous mark, so it re-fits after every change (an odd-length intro or a
+        stray half phrase moves it): a phrase that isn't a whole number of 8 bars costs a little, 4 bars less so;
+      - each mark then moves by one bar if the band levels clearly jump there instead."""
+    n = len(bc)
+    if n < 2: return [0]
+    C = bc / (np.linalg.norm(bc, axis=1, keepdims=True) + 1e-9)
+    F = (bf - bf.mean(0)) / (bf.std(0) + 1e-9)
+    E = np.log(be + 1e-4)[:, None]; E = (E - E.mean()) / (E.std() + 1e-9)
+    nov = _ph_novelty(np.hstack([C * 2.5, F * 0.6, E * 1.2]))
+    band = bf[:, -4:]                                            # natural log of band power
+    def jump(K):
+        j = np.zeros(n)
+        for i in range(1, n):
+            k = min(K, i, n - i); j[i] = np.abs(band[i:i + k].mean(0) - band[i - k:i].mean(0)).max()
+        return j
+    g = nov + PH_WJ * np.clip(jump(4) * 4.343 / 6, 0, 3)          # 4.343: natural log -> dB
+    best = np.full(n + 1, -1e9); prev = np.zeros(n + 1, int); best[0] = 0
+    for e in range(1, n + 1):
+        for s0 in range(e):
+            L = e - s0
+            if L < (PH_MIN_EDGE if s0 == 0 or e == n else PH_MIN) and not (s0 == 0 and e == n): continue
+            v = best[s0]
+            if e < n:
+                v += g[e] - PH_LAM
+                if s0 > 0: v -= 0 if L % 8 == 0 else PH_P4 if L % 4 == 0 else PH_P1
+            if v > best[e]: best[e] = v; prev[e] = s0
+    b = []; e = n
+    while e > 0: e = prev[e]; b.append(e)
+    d1 = jump(2); out = []
+    for x in sorted(b):
+        if x > 0:
+            lo, hi = max(1, x - PH_SNAP), min(n - 1, x + PH_SNAP)
+            j = lo + int(np.argmax(d1[lo:hi + 1]))
+            if d1[j] > d1[x] + PH_MARGIN: x = j
+        if out and x - out[-1] < (PH_MIN_EDGE if out[-1] == 0 else PH_MIN): continue
+        out.append(int(x))
+    return out
+
+
 def phrases_score(t, lens=LENS_APP, fixed_grid=False):
     """score.py's per-track loop: phrase boundaries at each length (chroma etc. are recomputed by merge below).
 
     Change from score.py (agreed 18 Dec 2026): the 4/8/16/32-bar sections are cut at the detected phrase changes
     first, then split into that length inside each phrase, so no section straddles two phrases. score.py laid a
-    fixed grid over the whole track from one offset; fixed_grid=True keeps that, for comparison."""
+    fixed grid over the whole track from one offset; fixed_grid=True keeps that, for comparison.
+    The phrase changes come from phrase_starts() (20 Dec 2026); fixed_grid=True keeps score.py's segment() too."""
     bars = np.array(t['bars']); bc = np.array(t['barC']); be = np.array(t['barE'])
     nov = np.zeros(len(bars))
     for i in range(4, len(bars) - 4):
@@ -118,7 +188,7 @@ def phrases_score(t, lens=LENS_APP, fixed_grid=False):
     for L in lens:
         if L in ('auto', 'auto4') or not fixed_grid:
             SPL = 16 if L == 'auto' else 4 if L == 'auto4' else L
-            det, _ = segment(bc, be, bf, o8); starts = []
+            det = segment(bc, be, bf, o8)[0] if fixed_grid else phrase_starts(bc, be, bf); starts = []
             for k, s0 in enumerate(det):
                 e0 = det[k + 1] if k + 1 < len(det) else len(bars)
                 x = s0

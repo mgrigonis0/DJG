@@ -21,10 +21,9 @@ def test_matches_original_scripts():
         s, keys, det = P.build(dict(raw=r, beats_stable=bst[path], energy=en[os.path.basename(path)]))
         assert (s['key'], s['camelot']) == (t['key'], t['camelot']) == (keys[0]['name'], keys[0]['camelot'])
         assert det['R'] == t['R']
-        for L in ('auto', 'auto4'):
-            assert det['phrases'][str(L)] == t['phrases'][str(L)]
-    # the fixed 4/8/16-bar grid of score.py is still reproducible (the app now cuts those at phrase changes)
+    # score.py's phrase changes and fixed 4/8/16-bar grid are still reproducible (the app now finds phrase changes
+    # with phrase_starts() and cuts the 4/8/16/32-bar sections at them)
     for (path, r), t in zip(raw.items(), d9['tracks']):
         ph, _ = P.merge(P.phrases_score(r, fixed_grid=True), bst[path])
-        for L in (4, 8, 16):
+        for L in ('auto', 'auto4', 4, 8, 16):
             assert ph[str(L)] == t['phrases'][str(L)]
