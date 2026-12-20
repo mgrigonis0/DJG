@@ -116,7 +116,12 @@ def segment(bc, be, bf, o8):
 # phrase lengths in that set 75% -> 100%, of which 8/16/32/64 68% (sections between clear marks); clear marks within a
 # bar of a visible change (3 dB+ in a band) 77% -> 59%; strong (5 dB+) changes with a clear mark within a bar 70% -> 70%;
 # harmony changes with a mark of either kind 56% -> 55%. Most strong changes that now miss a mark are 2 bars from one.
-PH_LAM, PH_WJ, PH_CAP, PH_WE, PH_SUB, PH_FLOOR, PH_TAIL, PH_MAXL = 1.1, .4, 3, 1.2, .9, 20, 12, 64
+# Tried on top and not kept, since none of them did better on those measures: drums coming in or out as evidence of
+# their own (the 3k-11k band already carries it), repetition (time-lag self-similarity), moving a break's evidence to
+# the drop after it, and one 8-bar phase for the whole track (more 8/16/32 sections, 3-6 points less recall).
+# Lowering PH_LAM from 1.1 to 1.0 did: strong changes caught 69% -> 72%, 8/16/32/64 68% -> 73%, precision unchanged
+# (on the half of the tracks not used to choose it).
+PH_LAM, PH_WJ, PH_CAP, PH_WE, PH_SUB, PH_FLOOR, PH_TAIL, PH_MAXL = 1.0, .4, 3, 1.2, .9, 20, 12, 64
 PH_LEN = {8: 0., 16: 0., 32: 0., 64: 0., 24: 0., 4: .6, 2: 2.5, 1: 4., 3: 4., 40: .8, 48: .8, 56: .8}
 PH_FIRST, PH_LAST = .5, .3      # an intro of another length; the last phrase = a phrase plus a tail under 8 bars
 
