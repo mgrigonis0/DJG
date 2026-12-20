@@ -4,7 +4,7 @@ looks them up. A new track adds its own pairs (about 1 ms each on an older Mac);
 import os
 import sqlite3
 
-SCORER_VERSION = 'bar by bar 2 (section key score, chord fit, 4 scales, playing track without bass)'
+SCORER_VERSION = 'bar by bar 3 (section key score, chord fit, 4 scales, playing track without bass, key and chord-fit baseline fixed)'
 
 _conn = None
 _cache = {}        # (track_id, without bass) -> (run, Track), kept for the life of the worker
@@ -18,7 +18,7 @@ def worker_init(cache_dir, ana_path):
 
 
 def _track(tid, nobass=False):
-    """nobass: as the playing track, with its bass cut (scorer.without_bass)"""
+    """nobass: as the playing track, with its bass cut (scorer.Track nobass)"""
     from ..storage.sqlite_store import read_latest_detail
     from . import scorer
     r = _conn.execute('SELECT MAX(id) FROM analysis WHERE track_id=? AND ok=1', (tid,)).fetchone()
@@ -28,8 +28,7 @@ def _track(tid, nobass=False):
     run, det = read_latest_detail(_conn, tid)
     if det is None:
         return None
-    f = scorer.without_bass if nobass else (lambda d: d)
-    t = scorer.Track(f(det), loader=lambda: f(read_latest_detail(_conn, tid)[1]))
+    t = scorer.Track(det, loader=lambda: read_latest_detail(_conn, tid)[1], nobass=nobass)
     _cache[(tid, nobass)] = (run, t)
     return t
 
