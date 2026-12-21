@@ -154,8 +154,9 @@ function zbars(t,h){const [a,b]=zoomRange(t);U.zr=[a,b];return zwave(t,a,b,h,1,`
 function nzbars(t,h){const [a,b]=nzRange(t);return zwave(t,a,b,h,0,'')}
 const zoomBtn=()=>`<button class="npb ${U.npZoom?'on':''}" data-act="npzoom" aria-label="${U.npZoom?'Hide close-ups':'Show close-ups'}" title="${U.npZoom?'Hide the close-ups':'Show a close-up of the section playing now and of Next\'s section'}">${U.npZoom?ICON.zoomOut:ICON.zoomIn}</button>`;
 /* bars in a section, shown on its button: faint when it is the full grid length, white when a phrase change cut it short.
-   Left out where the button is too narrow for the number (its tooltip still says the bars). */
-function secN(t,p){const n=p.b1-p.b0,px=(p.t1-p.t0)/durOf(t)*410,need=String(n).length*6+2;return px<need?'':`<b class="sn${n<S.harm.grid?' cut':''}${px<need+6?' c':''}">${n}</b>`}
+   Left out where the button is too narrow for the number (its tooltip still says the bars), and on a lead-in or tail
+   (bars before the first full phrase or after the last one, which aren't a phrase). */
+function secN(t,p){if(p.edge)return '';const n=p.b1-p.b0,px=(p.t1-p.t0)/durOf(t)*410,need=String(n).length*6+2;return px<need?'':`<b class="sn${n<S.harm.grid?' cut':''}${px<need+6?' c':''}">${n}</b>`}
 
 /* ---------- suggestions ---------- */
 const {camRaw}=DJGScoring;
