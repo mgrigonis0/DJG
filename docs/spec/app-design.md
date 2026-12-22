@@ -1,6 +1,6 @@
 # SHP-Harmo: app design spec
 
-**Status:** living document, not final. Started 16 Dec 2026, last updated 16 Dec 2026 (22:35).
+**Status:** living document, not final. Started 16 Dec 2026, last updated 17 Dec 2026 (10:03).
 
 This records the app's functional design as Martynas described it in the project chat. It is meant to be safe and
 retraceable, so it keeps his own terms and does not merge, simplify or add functions he has not decided on.
@@ -233,7 +233,9 @@ The app "will have to have history" to remember (19:38):
 15. **Filter presets with graphs**: a graph does not remember which preset was used, for now (21:08); could come later.
 16. **Logging plays from a pre-made graph**: not for now (21:08), so possibly later.
 17. **Track rating scale**: assumed 1 to 5 (20:58).
-18. Anything Martynas "might've missed": "as we build, I can always come back to It" (19:44).
+18. **Going off-script while playing from a pre-made graph**: when you add a track that isn't in the graph, is that
+    step added to the graph, or not saved at all? Parked for later (17 Dec, 10:03).
+19. Anything Martynas "might've missed": "as we build, I can always come back to It" (19:44).
 
 ## 12. Not adopted (Claude suggestions, kept for the record)
 
@@ -261,6 +263,7 @@ The app "will have to have history" to remember (19:38):
   different branches but not played twice in a set (3.2); a saved play is a workspace graph like any other (4).
   Saved filter presets (5, 20:59). Playing from a pre-made graph logs nothing for now, and a graph doesn't remember
   its filter preset for now (4, 21:08). Open items 15 to 17 added.
+- **17 Dec 2026, 10:03**: open item 18 added (going off-script while playing a graph), parked for later.
 - **16 Dec 2026, 22:35**: on-the-fly play saves the graph alone; logging plays moved to later (4, 10). Data model: [`data-model.md`](data-model.md).
 - **16 Dec 2026**: first version, from the project chat discussion of 16 Dec 2026 (17:12 to 20:09 UTC), plus
   background from 10 and 11 Dec.
