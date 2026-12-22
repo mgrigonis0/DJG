@@ -145,14 +145,12 @@ def _ph_body(bf):
     return int(head[0]), max(int(tail[-1]) + 1, int(head[0]) + 2)
 
 
-def phrase_starts(bc, be, bf, edges_out=None):
-    """Phrase changes from per-bar chroma `bc`, energy `be` and timbre + band levels `bf` (13 MFCCs, then log energy
-    in 20-150, 150-600, 600-3000, 3000-11025 Hz). Returns (clear, subtle): start bars, clear starting with 0.
-    Evidence at a bar line: its novelty plus how much a band's level jumps (6 dB = 1, capped at PH_CAP).
-    The start bars of a lead-in and of a tail (sections that aren't phrases, see above) go to `edges_out`."""
-    N = len(bc); s, e = _ph_body(bf)
+def _ph_evidence(bc, be, bf):
+    """Evidence of a phrase change at each bar line (0 outside the track's body): novelty of chroma, timbre and energy
+    plus how much a band's level jumps (6 dB = 1, capped at PH_CAP)."""
+    N = len(bc); s, e = _ph_body(bf); ev = np.zeros(N)
     bc, be, bf = bc[s:e], be[s:e], bf[s:e]; n = len(bc)
-    if n < 2: return [0], []
+    if n < 2: return ev
     C = bc / (np.linalg.norm(bc, axis=1, keepdims=True) + 1e-9)
     F = (bf - bf.mean(0)) / (bf.std(0) + 1e-9)
     E = np.log(be + 1e-4)[:, None]; E = (E - E.mean()) / (E.std() + 1e-9)
@@ -161,8 +159,108 @@ def phrase_starts(bc, be, bf, edges_out=None):
     for i in range(2, n - 1):
         k = min(4, i, n - i)
         if k >= 2: jd[i] = np.abs(band[i:i + k].mean(0) - band[i - k:i].mean(0)).max()
-    ev = np.zeros(e); ev[s:] = nov + PH_WJ * np.clip(jd * 4.343 / 6, 0, PH_CAP)    # 4.343: natural log -> dB
+    ev[s:e] = nov + PH_WJ * np.clip(jd * 4.343 / 6, 0, PH_CAP)    # 4.343: natural log -> dB
+    return ev
+
+
+# --- the 16-beat grid, with anomalies (22 Dec 2026) -------------------------------------------------------------------
+# A track has one main 16-beat (4-bar) grid. The grid's phase is followed bar by bar (Viterbi over the 4 phases: a
+# strong change earns its evidence when it sits on a grid line, a phase change costs GR_SWITCH x the track's typical
+# strong change; the first and last GR_EDGE bars of the body are ignored, and a new phase needs GR_NEED strong changes).
+# Each phase change is then one of:
+#   cancelled - the grid later comes back to the main phase (the shifts add up to whole 16-beat steps, as on Mutsumi
+#            2:00 to about 3:28). For mixing these don't matter: the main grid simply runs straight through, unchanged.
+#   insert - no return: k = 1-3 extra bars (k x 4 beats) and the grid carries on after them. The extra bars sit just
+#            before the first line of the new grid that best splits the strong changes into "on the old grid" before
+#            and "on the new grid" after, plus the change on that line itself (Jam El Mar 5:07-5:11, Miss Kittin
+#            3:40-3:43, both confirmed by ear). It needs twice the change evidence on the new grid as on the old
+#            after the insert; otherwise the main grid is kept and the spot is reported as "unsure".
+# Tried on the 14 tracks in the project's phrase-detection/stem-vs-filters/grid folder; no hand-marked tuning.
+GR_SWITCH, GR_EDGE, GR_NEED = 1.5, 4, 2
+
+
+def _gr_peaks(ev):
+    n = len(ev)
+    return [i for i in range(1, n - 1) if ev[i] > 0 and ev[i] >= ev[max(0, i - 2):i + 3].max()]
+
+
+def _gr_viterbi(w, cost):
+    n = len(w); score = np.zeros(4); back = np.zeros((n, 4), int)
+    for b in range(n):
+        gain = np.array([w[b] if b % 4 == o else 0. for o in range(4)])
+        if b:
+            j = int(np.argmax(score)); sw = score[j] - cost
+            back[b] = [o if score[o] >= sw else j for o in range(4)]
+            score = np.maximum(score, sw)
+        score = score + gain
+    o = int(np.argmax(score)); ph = np.zeros(n, int)
+    for b in range(n - 1, -1, -1): ph[b] = o; o = back[b, o]
+    return ph
+
+
+def grid16(bc, be, bf):
+    """The track's 16-beat grid: dict(phase=bar phase (0-3) of the grid line at every bar, main=main grid's phase
+    per bar, inserts=[(first, end) bars of each insert], anomalies=[dict(kind, a, b, ...)])."""
+    bc, be, bf = np.asarray(bc), np.asarray(be), np.asarray(bf)
+    n = len(bc); ev = _ph_evidence(bc, be, bf); s, e = _ph_body(bf)
+    e2 = ev.copy(); e2[:s + GR_EDGE] = 0; e2[max(0, e - GR_EDGE):] = 0
+    pk = _gr_peaks(e2)
+    if len(pk) < 2: return dict(phase=np.zeros(n, int), main=np.zeros(n, int), inserts=[], anomalies=[])
+    w = np.zeros(n); w[pk] = e2[pk]
+    ph = _gr_viterbi(w, GR_SWITCH * np.median(sorted(e2[pk])[-10:]))
+    strong = sorted(sorted(pk, key=lambda i: -e2[i])[:max(10, len(pk) // 2)])
+    runs = [0] + [b for b in range(1, n) if ph[b] != ph[b - 1]] + [n]
+    for k in range(1, len(runs) - 1):                   # a run backed by too few strong changes keeps the phase before
+        r0, r1 = runs[k], runs[k + 1]
+        if sum(1 for i in strong if r0 - 2 <= i < r1 and (i - ph[r0]) % 4 == 0) < GR_NEED: ph[r0:r1] = ph[r0 - 1]
+    cuts = [0] + [b for b in range(1, n) if ph[b] != ph[b - 1]] + [n]
+    segs = [(cuts[k], cuts[k + 1], int(ph[cuts[k]])) for k in range(len(cuts) - 1)]
+    cur = segs[0][2]; main = np.full(n, cur); phase = main.copy(); inserts = []; an = []; k = 1
+    while k < len(segs):
+        a, b, o = segs[k]
+        back = next((j for j in range(k + 1, len(segs)) if segs[j][2] == cur), None)
+        if back is not None:                           # comes back to the main grid: the shifts cancel, grid stays
+            an.append(dict(kind='cancelled', a=a, b=segs[back][0], phase=o)); k = back + 1; continue
+        q0, q1, ins = _gr_place(ev, strong, cur, o, a, e)
+        after = [i for i in strong if q1 <= i < e - GR_EDGE]
+        new_w = sum(ev[i] for i in after if (i - o) % 4 == 0); old_w = sum(ev[i] for i in after if (i - cur) % 4 == 0)
+        if new_w > 0 and new_w >= 2 * old_w:
+            cur = o; main[q1:] = o; phase[q1:] = o; inserts.append((q0, q1))
+            an.append(dict(kind='insert', a=q0, b=q1, bars=ins, phase=o))
+        else:
+            an.append(dict(kind='unsure', a=q0, b=q1, bars=ins, phase=o))
+        k += 1
+    return dict(phase=phase, main=main, inserts=inserts, anomalies=an)
+
+
+def _gr_place(ev, strong, old, new, a, end):
+    """Where the extra bars of a shift from phase `old` to `new` sit: just before the new-grid line q that best
+    splits the strong changes into on-the-old-grid before q and on-the-new-grid from q on, plus the change at q."""
+    k = (new - old) % 4
+    last_old = max([i for i in strong if i < a + 4 and (i - old) % 4 == 0] or [a - 1])
+    w = {i: ev[i] for i in strong if last_old < i < end}
+    fit = lambda q: (sum(v for i, v in w.items() if i < q and (i - old) % 4 == 0)
+                     + sum(v for i, v in w.items() if i >= q and (i - new) % 4 == 0) + ev[q])
+    cands = [q for q in range(last_old + 1, end - GR_EDGE) if (q - new) % 4 == 0 and q - k >= 0]
+    if not cands: return a, a + k, k
+    q = max(cands, key=lambda q: (round(fit(q), 6), -q))
+    return q - k, q, k
+
+
+def phrase_starts(bc, be, bf, edges_out=None, grid=None):
+    """Phrase changes from per-bar chroma `bc`, energy `be` and timbre + band levels `bf` (13 MFCCs, then log energy
+    in 20-150, 150-600, 600-3000, 3000-11025 Hz). Returns (clear, subtle): start bars, clear starting with 0.
+    Evidence at a bar line: its novelty plus how much a band's level jumps (6 dB = 1, capped at PH_CAP).
+    The start bars of a lead-in and of a tail (sections that aren't phrases, see above) go to `edges_out`.
+    Phrase starts (after a lead-in) only fall on the track's 16-beat grid from grid16() (pass `grid` to reuse one);
+    the extra bars of a grid anomaly are a phrase of their own, at no cost."""
+    N = len(bc); s, e = _ph_body(bf)
+    if e - s < 2: return [0], []
+    ev = _ph_evidence(bc, be, bf)[:e]
     n = e                                   # from here on, bars count from the track's start (the fade-in included)
+    if grid is None: grid = grid16(bc, be, bf)
+    gph, ins = grid['phase'], {(a, b) for a, b in grid['inserts']}
+    allowed = lambda x: (x - gph[x]) % 4 == 0 or any(x in ab for ab in ins)    # a phrase starts on the 16-beat grid
 
     def cost(L, first, last):
         """(cost, lead-in bars, tail bars) of a phrase of L bars, or None if L can't be one."""
@@ -181,7 +279,8 @@ def phrase_starts(bc, be, bf, edges_out=None):
     for x in range(1, n + 1):
         for s0 in range(max(0, x - PH_MAXL - s - 8), x):
             if best[s0] < -1e8: continue
-            c = cost(x - s0, s0 == 0, x == n)
+            if x < n and not allowed(x): break
+            c = (0., 0, 0) if (s0, x) in ins else cost(x - s0, s0 == 0, x == n)
             if c is None: continue
             v = best[s0] - c[0] + (ev[x] - PH_LAM if x < n else 0)
             if v > best[x]: best[x] = v; prev[x] = s0; info[x] = c
@@ -194,7 +293,8 @@ def phrase_starts(bc, be, bf, edges_out=None):
     marks = [lead] + clear; subtle = []
     for k, a in enumerate(marks):
         z = marks[k + 1] if k + 1 < len(marks) else n - tail
-        for i in range(a + 4, z - 3, 4):
+        for i in range(a + 1, z - 3):
+            if i - a < 4 or (i - gph[i]) % 4: continue
             if ev[i] >= PH_SUB and ev[i] >= ev[max(0, i - 2):i + 3].max() - 1e-9: subtle.append(i)
     # lead-in and tail; one that is itself 8/16/32/64 bars long is shown as a phrase
     out = list(clear)
