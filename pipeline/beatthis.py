@@ -548,7 +548,7 @@ def _peaks(x, have):
     return i + np.where(den < 0, .5 * (a - c) / np.where(den < 0, den, -1), 0)
 
 
-def grid_fit(bl, have, ibi0, span=.006):
+def _grid_fit1(bl, have, ibi0, span=.006):
     """One constant-tempo beat grid (time of beat 0, seconds per beat) through the network's beat peaks in the heard
     slices, or None. librosa's tempo is close but often off by 0.1-0.7% (it settles on round BPMs such as 126.19 for a
     126.0 track), which over a track slides its beats a beat or more. Search tempos within +-0.6% of librosa's for the
@@ -557,18 +557,31 @@ def grid_fit(bl, have, ibi0, span=.006):
     is unambiguous to about +-0.4%; the peaks inside each 10 s slice settle the rest."""
     f = _peaks(bl, have)
     if len(f) < 16:
-        return None
+        return None, 0.
     t = f / 50.
     w = 1 / (1 + np.exp(-bl[np.round(f).astype(int)]))
     cand = ibi0 * (1 + np.linspace(-span, span, 481))
     Z = (w[None, :] * np.exp(2j * np.pi * t[None, :] / cand[:, None])).sum(1) / w.sum()
     i = int(np.argmax(np.abs(Z)))
-    if np.abs(Z[i]) < .5:                              # the peaks do not sit on one grid near librosa's tempo
-        return None
     ibi = float(cand[i])
     a0 = float(np.angle(Z[i]) / (2 * np.pi) * ibi) % ibi   # beat 0 = the first beat at or after 0 s
-    return a0, ibi
+    return (a0, ibi), float(np.abs(Z[i]))
 
+
+
+RATIOS = (3 / 2, 2 / 3, 5 / 4, 4 / 5, 4 / 3, 3 / 4)   # tempo mix-ups of librosa's tracker to try when nothing fits near it
+
+
+def grid_fit(bl, have, ibi0, span=.006):
+    """The beat grid near librosa's tempo (see _grid_fit1), or None if the network's peaks do not sit on one grid there.
+    22 Dec 2026: librosa sometimes locks onto 2/3 or 4/5 of the tempo (84 BPM for a 126 track, 99 for a 124 one); the
+    search near it then finds nothing and its wrong tempo was kept. Its tempo times 3/2, 2/3, 5/4, 4/5, 4/3 and 3/4 is
+    now tried too, and the best grid is kept if the peaks clearly sit on it. Tracks that fit near librosa's tempo are
+    unchanged."""
+    g, z = _grid_fit1(bl, have, ibi0, span)
+    if z < .5:
+        g, z = max((_grid_fit1(bl, have, ibi0 / r, span) for r in RATIOS), key=lambda x: x[1])
+    return g if z >= .5 else None
 
 def downbeats(y, bt, ibi0=None):
     """y: 22050 Hz mono audio; bt: beat times (s) from the librosa tracker, ibi0 its seconds per beat. Returns (phase, bt, grid):
@@ -669,7 +682,30 @@ def downbeats(y, bt, ibi0=None):
     heard = p[have[bf]]
     ref = np.percentile(heard, 90) if len(heard) else 1.
     p = np.minimum(p / max(ref, .05), 1.5)             # a typical heard downbeat counts 1 against COST
-    return phase_path(p, COST)[0], bt, g
+    ph, _ = phase_path(p, COST)
+    # 22 Dec 2026: a tempo about 1 BPM off (slices a minute apart can't tell 125 from 126: one beat more per minute lines
+    # up the same) makes bar 1 drift, and the path moves it one beat at a time, always the same way, every minute or so
+    # (short bars in the app). Then try the tempo +-1 and +-2 BPM and keep one under which bar 1 moves at most once.
+    sh = [int((ph[i + 1] - ph[i]) % 4) for i in np.where(np.diff(ph) != 0)[0]]
+    if g is not None and len(sh) >= 2 and (all(v == 1 for v in sh) or all(v == 3 for v in sh)):
+        best = None
+        for dk in (-2, -1, 1, 2):
+            g2, z2 = _grid_fit1(bl, have, 60 / (60 / g[1] + dk), .002)
+            if g2 is None or z2 < .5:
+                continue
+            a0, ib = g2
+            bt2 = a0 + ib * np.arange(int(np.ceil(-a0 / ib - 1e-6)), int(np.floor((len(y) / 22050 - a0) / ib)) + 1)
+            bf2 = np.clip(np.round(bt2 * 50).astype(int), 0, n - 1)
+            p2 = ev_of(bf2)
+            p2[~have[bf2]] = 0
+            h2 = p2[have[bf2]]
+            p2 = np.minimum(p2 / max(np.percentile(h2, 90) if len(h2) else 1., .05), 1.5)
+            ph2, n2 = phase_path(p2, COST)
+            if n2 <= 1 and (best is None or n2 < best[0]):
+                best = (n2, g2, bt2, ph2)
+        if best is not None:
+            _, g, bt, ph = best
+    return ph, bt, g
 
 
 def downbeat_phases(y, bt):
