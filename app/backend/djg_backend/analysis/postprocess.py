@@ -168,8 +168,8 @@ def _ph_evidence(bc, be, bf):
 # strong change earns its evidence when it sits on a grid line, a phase change costs GR_SWITCH x the track's typical
 # strong change; the first and last GR_EDGE bars of the body are ignored, and a new phase needs GR_NEED strong changes).
 # Each phase change is then one of:
-#   offset - the grid later comes back to the main phase (the shifts add up to whole 16-beat steps): a stretch off the
-#            main grid (Mutsumi 2:00 to about 3:28, not yet checked by ear); the main grid is kept on both sides of it.
+#   cancelled - the grid later comes back to the main phase (the shifts add up to whole 16-beat steps, as on Mutsumi
+#            2:00 to about 3:28). For mixing these don't matter: the main grid simply runs straight through, unchanged.
 #   insert - no return: k = 1-3 extra bars (k x 4 beats) and the grid carries on after them. The extra bars sit just
 #            before the first line of the new grid that best splits the strong changes into "on the old grid" before
 #            and "on the new grid" after, plus the change on that line itself (Jam El Mar 5:07-5:11, Miss Kittin
@@ -219,12 +219,8 @@ def grid16(bc, be, bf):
     while k < len(segs):
         a, b, o = segs[k]
         back = next((j for j in range(k + 1, len(segs)) if segs[j][2] == cur), None)
-        if back is not None:                           # comes back to the main grid: an offset stretch
-            z = segs[back][0]; phase[a:z] = o; an.append(dict(kind='offset', a=a, b=z, phase=o))
-            f = a + (o - a) % 4; g = z + (cur - z) % 4           # first line of the stretch, first main line after it
-            for x, kk in ((f, (o - cur) % 4), (g, (cur - o) % 4)):
-                if kk and 0 <= x - kk and x < n: inserts.append((x - kk, x))   # the short bits that shift it, as phrases
-            k = back + 1; continue
+        if back is not None:                           # comes back to the main grid: the shifts cancel, grid stays
+            an.append(dict(kind='cancelled', a=a, b=segs[back][0], phase=o)); k = back + 1; continue
         q0, q1, ins = _gr_place(ev, strong, cur, o, a, e)
         after = [i for i in strong if q1 <= i < e - GR_EDGE]
         new_w = sum(ev[i] for i in after if (i - o) % 4 == 0); old_w = sum(ev[i] for i in after if (i - cur) % 4 == 0)
