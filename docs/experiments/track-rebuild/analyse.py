@@ -11,7 +11,10 @@ import sys, json, warnings, tempfile
 import numpy as np, librosa, scipy.signal as ss, scipy.ndimage as nd, scipy.optimize as so
 from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import pdist
-import onnxruntime as ort
+import onnxruntime as ort, os, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cancel import drums_out, notes_out, spec
+from lines import find_lines, lines_out, notes_of, overtones_out
 warnings.filterwarnings('ignore')
 SR = 44100
 EDGES = [20, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 12000, 20000]
@@ -283,38 +286,6 @@ def unmask(XX, m, n, hop, length):
     return np.stack([librosa.istft(X * m, hop_length=hop, window=np.hanning(n), length=length) for X in XX]) / (np.sqrt(2) / np.sqrt((np.hanning(n) ** 2).sum() * n))
 
 
-def background(y, drums, hits, notes):
-    """the track itself with every found drum and note turned down by what they claimed: (without drums, without drums and notes)"""
-    a = clean(y, drums, hits, only_found=True); n, hop = 8192, 512; X = stft(a, n, hop); m = np.ones(X[0].shape, np.float32)
-    for q in notes:
-        for b0, b1, i, j, g in q['took']: m[b0:b1, max(0, i):j] *= g
-    return a, unmask(X, np.sqrt(m), n, hop, y.shape[1])
-
-
-def clean(y, drums, hits, only_found=False):
-    """takes the drums out of the spectrum: first each drum's average spectrum, then whatever is short and wide"""
-    n, hop = 4096, 512; L, R = stft(y, n, hop); P = (abs(L) ** 2 + abs(R) ** 2) / 2; T = P.shape[1]; left = P.copy()
-    for k in range(len(drums)):
-        h = [(int(round(t * SR / hop)), 10 ** (g / 10)) for t, q, g, _ in hits if q == k]
-        h = [(i, g) for i, g in h if 6 < i < T - 40]
-        if len(h) < 4: continue
-        K = int(min(36, 4 + drums[k]['length_ms'] / 1000 * SR / hop + 4)); pick = h[::max(1, len(h) // 60)]
-        E = np.stack([np.maximum(0, left[:, i - 4:i - 4 + K] - left[:, i - 6:i - 4].mean(1, keepdims=True)) / g for i, g in pick])
-        tpl = np.percentile(E, 35, 0); nz = drums[k].get('noise')
-        if nz and k > 0:                                                 # only where this drum has sound of its own: a bass note that always comes with a hat stays
-            f_ = np.arange(n // 2 + 1) * SR / n; b_ = drums[k].get('body')
-            for (v, _, _), a, z in zip(nz, EDGES[:-1], EDGES[1:]):
-                if v < max(q[0] for q in nz) - 20 and not (b_ and a < b_['start_hz'] * 1.3 and z > b_['end_hz'] * .8): tpl[(f_ >= a) & (f_ < z)] = 0
-        for i, g in h:                                                   # what sounds both before and after a hit was held through it
-            held = np.minimum(P[:, max(0, i - 9):i - 4].mean(1), P[:, i - 4 + K:i + K + 2].mean(1) if i + K + 2 < T else 0)[:, None]
-            left[:, i - 4:i - 4 + K] = np.maximum(left[:, i - 4:i - 4 + K] - 1.6 * g * tpl, np.minimum(left[:, i - 4:i - 4 + K], held))
-    if only_found:                                                       # just the found drums, for listening to what is left: nothing that wasn't found is touched
-        m = np.sqrt(np.clip(left / (P + 1e-20), 0, 1)); return unmask((L, R), m, n, hop, y.shape[1])
-    A = np.sqrt(P); H = nd.median_filter(A, (1, 17)); V = nd.median_filter(A, (27, 1)); M = H ** 2 / (H ** 2 + V ** 2 + 1e-12); M[:12] = 1
-    m = np.sqrt(np.clip(left / (P + 1e-20), 0, 1)) * M
-    return unmask((L, R), m, n, hop, y.shape[1])
-
-
 def decode(note, ons, lo=.27, on=.45, minlen=6):
     out = []
     for p in range(88):
@@ -512,13 +483,15 @@ def split_levels(hits, n):
     return hits, apart
 
 
-def analyse(path, grid):
-    y, _ = librosa.load(path, sr=SR, mono=False); y = np.atleast_2d(y); y = np.vstack([y, y]) if len(y) == 1 else y
-    g = grid[0]; ib = 60 / g['bpm']; first = g['time']; log('grid', first, g['bpm'], g['sure'])
-    def pos(t):
-        b = (t - first) / ib; return int(np.floor((b + .02) / 4)) + 1, r1((b + .02) % 4 - .02 + 1, 3)
+def drop_wide(y):
+    """for listening to notes only: keeps what holds its pitch"""
+    n, hop = 4096, 512; X = stft(y, n, hop); A = np.sqrt((abs(X[0]) ** 2 + abs(X[1]) ** 2) / 2); H = nd.median_filter(A, (1, 17)); V = nd.median_filter(A, (27, 1)); M = H ** 2 / (H ** 2 + V ** 2 + 1e-12); M[:12] = 1
+    return unmask(X, M, n, hop, y.shape[1])
+
+
+def look(ya, g, first, ib, pos, late, known):
+    """one search: drums, then notes, in the recording or in what is left of it"""
     # 1 drums
-    late, alike = side_delay(y); ya = aligned(y, late); log('right side late by', late, 'samples; alike', round(alike, 2))
     D, kinds, hits = find_drums(ya); hits, apart = split_levels(hits, len(kinds)); kinds = range(max([h[1] for h in hits] + [0]) + 1); snd = []
     alltimes = np.array(sorted({h[0] for h in hits})); log('hits', len(hits), 'kinds', len(kinds))
     for k in range(len(kinds)):
@@ -547,15 +520,24 @@ def analyse(path, grid):
                 mid = [dB(sum(10 ** (v[0] / 10) for v in s_['noise'][3:7]) + 1e-9) - dB(sum(10 ** (v[0] / 10) for v in s_['noise'][7:]) + 1e-9) for s_ in (snd[k], snd[j])]
                 if np.std(d) < 2.5 and abs(d.mean()) < 14 and (abs(mid[0] - mid[1]) < 6 or snd[k]['hits'] < .3 * snd[j]['hits']):
                     log('same sound', k, '->', j); hits = [(t, j, g + d.mean(), i) if q == k else (t, q, g, i) for t, q, g, i in hits]; snd[j]['hits'] += snd[k]['hits']; snd[k] = None; break
-    cnt = {}; letters = iter('ABCDEFGHIJK')
-    order = {'kick': 0, 'snare or clap': 1, 'closed hat': 2, 'open hat': 3, 'cymbal': 4, 'tom': 5, 'percussion': 6}
-    for s in snd:
-        if s:
-            cnt[s['name']] = cnt.get(s['name'], 0) + 1; s['id'] = s['name'].replace(' ', '_') + ('' if cnt[s['name']] == 1 and s['name'] != 'percussion' else f"_{cnt[s['name']]}")
-    ok = [k for k, s in enumerate(snd) if s]
-    for k in ok: log(snd[k]['id'], json.dumps(snd[k]))
+    if known['hits'] or known['N']:                                      # searching what is left: a kind that mostly comes with known hits is their crumbs
+        kn_ = np.array(sorted(q['t'] for q in known['N']) or [-9.]); kh = np.array(sorted(h[0] for h in known['hits']) or [-9.])
+        for k in range(len(snd)):
+            t = np.array([h[0] for h in hits if h[1] == k])
+            if snd[k] is None: continue
+            on = np.mean([abs(kh - u).min() < .03 for u in t]); at = [(int(np.floor((u - first) / ib / 4)), round((u - first) / ib * 4) % 16) for u in t]; cnt = {}
+            for b, s_ in at: cnt.setdefault(s_, set()).add(b)
+            bars_ = len({b for b, _ in at}); again = np.mean([len(cnt[s_]) > max(2, .3 * bars_) for _, s_ in at])
+            on_note = np.mean([min(abs(kn_ - u).min(), abs(kh - u).min()) < .03 for u in t])
+            if on > .5 or on_note > .7 or len(t) < 12 or again < .6 or k == 0 and on > .2: log('crumbs or noise, not a new drum', k, len(t), round(float(on), 2), round(float(on_note), 2), round(float(again), 2)); snd[k] = None
+        for k in range(1, len(snd)):                                     # the missed hits of a drum that is known
+            if snd[k]:
+                for j, o in enumerate(known['snd']):
+                    if o and o['name'] != 'kick':
+                        d = up(snd[k]) - up(o)
+                        if np.std(d) < 3 and abs(d.mean()) < 14: log('more hits of', o['name'], snd[k]['hits']); snd[k]['same'] = j; snd[k]['shift'] = float(d.mean()); break
     # 2 notes
-    hh = [h for h in hits if snd[h[1]]]; yc = clean(ya, [s or dict(length_ms=100) for s in snd], hh)
+    hh = [h for h in hits if snd[h[1]]]; yn = drums_out(ya, [h[:3] for h in hh], {k: s['length_ms'] for k, s in enumerate(snd) if s}); yc = drop_wide(yn) if os.environ.get('WIDE', '1') == '1' else yn
     N, A4, res, con = find_notes(ya, yc, g['bpm'], late, [h[0] for h in hh]); log('notes', len(N), 'A4', round(A4, 2))
     bodies = [(t, snd[k]['body'], gn, k) for t, k, gn, _ in hh if snd[k]['body']]
     mono = [m_ for m_ in ya]; usual = {}
@@ -584,12 +566,75 @@ def analyse(path, grid):
     for q in N:
         near = set().union(*[P.get((q['p'], round(q['beat'] * 4) + d), set()) for d in (-1, 0, 1)]); q['rep'] = len([b for b in near if b != q['bar'] and (b - q['bar']) % 2 == 0]) + .5 * len([b for b in near if (b - q['bar']) % 2])
     drop = [q for q in N if not q['sure'] and q['rep'] < 2]; N = [q for q in N if q['sure'] or q['rep'] >= 2]; log('dropped as doubtful', len(drop))
+    if known['N']:                                                       # what is left of a known note is not a new one, nor are its overtones
+        new = []
+        for q in N:
+            ov = [k for k in known['N'] if min(k['e'] + .15, q['e']) - max(k['t'] - .05, q['t']) > .3 * (q['e'] - q['t'])]; ratio = [q['f0'] / k['f0'] for k in ov]
+            same = any(abs(12 * np.log2(v)) < .6 for v in ratio); over = [abs(k['t'] - q['t']) < .07 for k, v in zip(ov, ratio) if v > 1.5 and abs(12 * np.log2(v / round(v))) < .4]; under = any(1 / v > 1.5 and abs(12 * np.log2(1 / v / round(1 / v))) < .4 for v in ratio)
+            if same or any(over) or (over and q['conf'] < .5) or (under and not q['sure']) or q['lv'] < known['top'] * 1e-4 or not (q['sure'] and q['conf'] > .45 and q['oc'] > .35 and q['rise'] > .5): continue
+            new.append(q)
+        log('new notes', len(new), 'of', len(N)); N = new
+    return hh, snd, N, yn, A4, res, D
+
+
+def stage(name, z, known, ya, late, t0):
+    """a point on the cost curve; with --background also the sound that is left at this point"""
+    log('STAGE', name, 'seconds', round(time.time() - t0, 1), 'hits', len(known['hits']), 'notes', len(known['N']), 'left dB', round(float(dB((z ** 2).mean()) - dB((ya ** 2).mean())), 2))
     if '--background' in sys.argv:
-        import soundfile as sf
-        o = sys.argv[sys.argv.index('--background') + 1]
-        for nm, z in zip(('no_drums', 'background'), background(ya, [s_ or dict(length_ms=100) for s_ in snd], hh, N)):
-            sf.write(f'{o}_{nm}.wav', aligned(z, -late).T, SR, subtype='FLOAT')
-        sf.write(f'{o}_original.wav', y.T, SR, subtype='FLOAT')
+        import soundfile as sf, pickle
+        o = sys.argv[sys.argv.index('--background') + 1]; sf.write(f'{o}_{name}.wav', aligned(z, -late).T, SR, subtype='FLOAT')
+        pickle.dump(dict(hits=[(h[0], h[1], h[2]) for h in known['hits']], names=[s['name'] for s in known['snd']], N=[{k: q[k] for k in ('t', 'e', 'p', 'sure', 'stage')} for q in known['N']]), open(f'{o}_{name}.pk', 'wb'))
+
+
+def line_notes(z, L_, known, A4, pos):
+    """pitch lines as notes, only those that are not the rest of a note already known, or its octave or overtone"""
+    P = sum(abs(x) ** 2 for x in spec(z, 4096, 512)) / 2; out = []; df = SR / 4096
+    for q in [q for l in L_ for q in [dict(v, line=l) for v in notes_of([l])]]:
+        q['f0'] = f0 = A4 * 2 ** ((np.median(q['path']) - 69) / 12); ov = [k for k in known['N'] if min(k['e'] + .15, q['e']) - max(k['t'] - .05, q['t']) > .3 * (q['e'] - q['t'])]
+        if any(abs(12 * np.log2(v / max(1, round(v)))) < .5 for k in ov for v in (max(f0 / k['f0'], k['f0'] / f0),)): q['line']['ours'] = True; continue
+        a, b = int(q['t'] * SR / 512), max(int(q['t'] * SR / 512) + 3, int(q['e'] * SR / 512)); c = [h * f0 / df for h in range(1, 17) if h * f0 < 16000]
+        band = lambda i, j: np.stack([P[int(v - 2):int(v + 3), i:j].sum(0) for v in c]); x = np.median(band(a, b), 1)
+        beside = np.median(np.stack([P[max(0, int(v - 7)):max(1, int(v - 3)), a:b].sum(0) + P[int(v + 4):int(v + 8), a:b].sum(0) for v in c]), 1) * 5 / 8; there = x > 6 * beside
+        if len(there) < 6 or not there[0] or there[[2, 4]].sum() < 2 or there[:6].sum() < 4 or x[0] < .02 * x.sum(): continue     # it must be heard at its own pitch and in its odd overtones, or it is an octave out
+        k = np.argsort(-x[:6])[:3]; pre = min(3, a)
+        q.update(x=x, lv=float(x.sum()), env=np.repeat(band(a - pre, min(P.shape[1], b + 40))[k].sum(0), 4), pre=pre * 4, sure=bool(q['s'] > 8 and q['e'] - q['t'] > .15), conf=min(.9, q['s'] / 15), oc=0., rise=1., jump=0., rep=0, pan=0., corr=1., corr0=1., corr_late=1., f0=f0)
+        if q['lv'] < known['top'] * 1e-4: continue
+        q.pop('line')['ours'] = True; q['bar'], q['beat'] = pos(q['t']); out.append(q)
+    return out
+
+
+def analyse(path, grid):
+    y, _ = librosa.load(path, sr=SR, mono=False); y = np.atleast_2d(y); y = np.vstack([y, y]) if len(y) == 1 else y
+    g = grid[0]; ib = 60 / g['bpm']; first = g['time']; log('grid', first, g['bpm'], g['sure'])
+    def pos(t):
+        b = (t - first) / ib; return int(np.floor((b + .02) / 4)) + 1, r1((b + .02) % 4 - .02 + 1, 3)
+    late, alike = side_delay(y); ya = aligned(y, late); log('right side late by', late, 'samples; alike', round(alike, 2))
+    z = ya; known = dict(hits=[], snd=[], N=[], top=0.); rounds = int(os.environ.get('ROUNDS', 1)); t0 = time.time()
+    for r in range(rounds):
+        hh, snd, N, yn, A4_, res, D_ = look(z, g, first, ib, pos, late, known); D = D if r else D_; A4 = A4 if r else A4_
+        z = notes_out(yn, N); new = {}
+        for k, s in enumerate(snd):
+            if s:
+                if 'same' in s: new[k] = (s['same'], s['shift'])
+                else: new[k] = (len(known['snd']), 0.); known['snd'].append(s)
+        known['hits'] += [(t, new[k][0], gn + new[k][1], i) for t, k, gn, i in hh]; known['N'] += N; known['top'] = known['top'] or np.percentile([q['lv'] for q in N] or [1], 95)
+        for q in N: q['stage'] = f'{r + 1}a'
+        stage(f'{r + 1}a', z, known, ya, late, t0)
+        if os.environ.get('LINES', '1') == '1':
+            L_ = find_lines(z); S_ = line_notes(z, L_, known, A4, pos); L_ = [l for l in L_ if l.get('ours')]; z = lines_out(z, L_); known['N'] += S_; log('pitch lines', len(L_), 'new notes', len(S_))
+            for q in S_: q['stage'] = f'{r + 1}b'
+            stage(f'{r + 1}b', z, known, ya, late, t0)
+            z, took, tones = overtones_out(z, known['N']); log('overtones of known sounds', took, 'of', tones, 'tones left'); stage(f'{r + 1}c', z, known, ya, late, t0)
+        if r and len(hh) + len(N) < 8: break
+    hh, snd, N = sorted(known['hits']), known['snd'], sorted(known['N'], key=lambda q: q['t'])
+    for s in snd: s.pop('same', None)
+    cnt = {}; letters = iter('ABCDEFGHIJK')
+    order = {'kick': 0, 'snare or clap': 1, 'closed hat': 2, 'open hat': 3, 'cymbal': 4, 'tom': 5, 'percussion': 6}
+    for s in snd:
+        if s:
+            cnt[s['name']] = cnt.get(s['name'], 0) + 1; s['id'] = s['name'].replace(' ', '_') + ('' if cnt[s['name']] == 1 and s['name'] != 'percussion' else f"_{cnt[s['name']]}")
+    ok = [k for k, s in enumerate(snd) if s]
+    for k in ok: log(snd[k]['id'], json.dumps(snd[k]))
     lab = group_sounds(N, ib); sounds = []; notes = []
     keep = []
     for c in sorted(set(lab), key=lambda c: np.median([q['p'] for q, l in zip(N, lab) if l == c])):
@@ -599,9 +644,10 @@ def analyse(path, grid):
         def some(k, other, pc):                                          # only from notes where it can be seen
             v = [q[k] for q in w if np.isfinite(q[k])]; return float(np.percentile(v, pc)) if len(v) > 5 else other
         sounds.append(dict(id='sound_' + 'ABCDEFGHIJ'[len(sounds)], harmonics='few' if strong <= 3 else 'some' if strong <= 7 else 'many', recipe_db=[r1(v) for v in rec], fall_db_s=r1(med('fall')), release_ms=r1(some('rel', 80, 40), 0)))
-        for q in Q: notes.append(dict(sound=sounds[-1]['id'], time=r1(q['t'], 4), held=r1(q['e'] - q['t'], 3), attack_ms=r1(q['att']) if np.isfinite(q['att']) and q['att'] < 500 * (q['e'] - q['t']) else None, pitch=q['p'], hz=r1(q['f0'], 2), note=f"{NAMES[q['p'] % 12]}{q['p'] // 12 - 1}", db=r1(dB(q['lv']) + max(0, med('fall')) * min(q['e'] - q['t'], 1.) / 2), sure=q['sure']))
+        for q in Q: notes.append(dict(sound=sounds[-1]['id'], time=r1(q['t'], 4), held=r1(q['e'] - q['t'], 3), attack_ms=r1(q['att']) if np.isfinite(q['att']) and q['att'] < 500 * (q['e'] - q['t']) else None, pitch=q['p'], hz=r1(q['f0'], 2), **(dict(path=[r1(v, 1) for v in q['path']]) if q.get('slide', 0) > .7 else {}), note=f"{NAMES[q['p'] % 12]}{q['p'] // 12 - 1}", db=r1(dB(q['lv']) + max(0, med('fall')) * min(q['e'] - q['t'], 1.) / 2), sure=q['sure']))
     notes.sort(key=lambda q: (q['time'], q['pitch']))
     # 3 what is still unaccounted for: clear hits without a drum, steady notes without a name
+    left_ = stft(z, 8192, 512); res = (abs(left_[0]) ** 2 + abs(left_[1]) ** 2) / 2
     ht = np.array(sorted([h[0] for h in hh] + [q['time'] for q in notes]) or [-9.]); pk, d_ = D.onsets(); tk = pk * D.HOP / SR; lv_ = np.array([D.patch(i).sum(0).max() for i in pk]); big = lv_ > np.percentile(lv_, 90) * .1
     log('left over: clear hits', int(sum(abs(ht - t).min() > .035 for t in tk[big])), 'of', int(big.sum()))
     tot_ = (y ** 2).mean(1).mean(); log('left over: pitched share', round(float(res[8:].mean(1).sum() / tot_), 3))

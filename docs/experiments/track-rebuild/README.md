@@ -12,9 +12,33 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 | `play.py` | representation -> audio. Reads only the JSON |
 | `run_isolated.py` | runs `play.py` and refuses any other file |
 | `compare.py` | scores a rebuild against its original; feeds nothing back |
+| `cancel.py`, `lines.py` | used by `analyse.py` |
 | `made_up.py`, `score.py` | a made-up track with known answers, and how much of it the analyser finds |
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
+
+## Version 3: cleaner cancelling
+
+`analyse.py` now uses `cancel.py` (each drum hit and note followed over time) and `lines.py` (held or gliding pitches, and leftover
+overtones of sounds already found). `ROUNDS=2` or more searches again in what is left; the default is 1 because more hardly pays.
+`made_with_background.py` makes tracks with a known background, `judge.py` scores against them, `left.py` measures a real clip,
+`time_stages.py` timed version 2. Version 2's analyser is in `v2/`. `play.py` still ignores the new `path` of gliding notes.
+
+dB taken out, and seconds for the whole track on 4 cores (one run each, alone):
+
+| Step (added up) | I Felt Love 0:30-0:45 | Loos 1:20-1:40 | Made-up track e, sounds only | Notes found | Invented |
+|---|---|---|---|---|---|
+| Version 2 | 5.4, 102 s | 3.4, 233 s | 9.7, 32 s | 274/394 | 27 |
+| Better cancelling | 10.1, 124 s | 6.9, 265 s | 12.8, 38 s | 272 | 21 |
+| + gliding pitches | 10.4, 138 s | 7.1, 295 s | 13.0, 42 s | 272 | 21 |
+| + leftover overtones | 12.1, 145 s | 8.6, 311 s | 14.6, 44 s | 272 | 21 |
+| + second search | 12.4, 283 s | 8.7, 596 s | 14.8, 83 s | 273 | 28 |
+| + third search | 12.4, 411 s | 8.7, 861 s | 14.8, 114 s | 273 | 29 |
+
+Track c was used for tuning, d partly, e not. All three share one recipe, so real tracks will differ.
+Weak spots: on e the true background loses 2.2 dB where it is the loudest thing (0.6 before), bass found falls from 121 to 109 of 128, only
+7 of 56 hidden quiet notes are found (5 before), and the leftover-overtone step can remove a quiet note that was never listed. In Loos
+the low end below 120 Hz is 15 dB down, 19 dB in version 2. Lowrider and Theme K have not been rerun with version 3.
 
 ## Version 2 (format 0.2)
 
