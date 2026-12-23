@@ -1,0 +1,65 @@
+track,one,sure,reason
+fma00,0,1,sections
+fma35,0,1,sections
+fma43,0,1,sections
+fma24,1,1,sections
+fma25,3,1,sections
+fma42,3,1,2-beat pickup; network and sections agree after it
+fma37,1,1,sections
+fma48,2,1,sections
+fma18,0,1,sections
+fma30,,0,191 or 95.5 BPM; unclear
+fma46,2,1,10-beat intro; 2 fits the bulk of the track
+own_bfa5f4ce,2,0,chords enter at beats 14 and 22; needs an ear
+x009429,0,1,sections
+x033246,0,1,sections; kick pattern flips
+x033248,0,1,sound start; drums enter at beat 16
+x039539,0,1,sections
+x052628,0,1,sections
+x010018,3,0,network only; noisy
+x009388,,0,noise
+x056923,,0,unclear
+x056924,0,1,network and sound start
+x056927,0,1,sections
+x062671,2,0,snare on 6 and 14; network
+x071288,0,0,sections
+x071299,0,1,sections
+x072067,0,1,sections
+x074359,2,1,new sounds at beats 6 14 22; network
+x074361,2,1,8-beat pattern from beats 6 14 22; network
+x074363,0,1,network after the intro
+x091951,,0,two halves disagree
+x103554,0,1,sections at 0 and 32
+x103555,3,1,network throughout; bars of 8 fast beats
+x113451,0,1,2-beat pickup; network throughout
+x129079,0,0,layers enter at 0 and 20
+x131064,,0,no steady bar
+x131471,,0,1 or 3
+x131474,2,0,network first half only
+x137051,,0,unclear
+x137053,,0,no steady bar
+x137289,0,1,pattern of 4; drop at 16
+x137598,0,1,new sounds at beats 16 and 32
+x137920,0,1,sound start and sections
+x137921,0,1,sound start and sections
+x137922,0,0,sound start and sections; network split
+x137925,,0,unclear
+x139647,,0,unclear
+x141619,0,1,network and entries at 16 24 32
+x141952,0,1,entries at beats 8 20 24; network
+x141953,0,1,network; pattern of 4
+x141954,0,1,sound start; new layer at 32
+x143049,0,1,sound start; sections at 16 and 36
+x143057,0,1,sections at 12; blocks start on 0; network flips midway
+x148805,0,1,sound start; drums at 32
+x150234,0,1,sound start; sweep of 8 beats; sections
+x150236,,0,unclear
+x152325,0,1,sound start; bass at 32
+x152330,0,0,sound start; network says 2
+x154701,0,0,network second half
+x154921,1,1,sound start at 1; bass at 17
+x154922,0,1,chords at 4 12 20 28
+x154924,0,0,sound start; two-beat pattern
+x155142,3,1,network; sections
+x074365,3,1,network; sections
+x074364,,0,phase looks half a beat off

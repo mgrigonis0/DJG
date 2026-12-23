@@ -1,0 +1,173 @@
+# Module one: the grid (first marker and BPM)
+
+23 Dec 2026. The code is [`pipeline/grid.py`](../../../pipeline/grid.py), one function: `find_grid(y)`. Its tests are in
+`app/backend/tests/test_grid.py`. **The app does not use it yet.**
+
+## What was asked
+
+Martynas, 22 Dec: "finding the definite first beat (beat not meaning a drum, beat meaning the very start of the grid) of the
+grid of the track and the bpm as accurately as possible". Only 4-beat bars, no anomaly detection for now. "Landing that
+first grid marker where it's supposed to be is crucial."
+
+## What "first marker" means here
+
+**The first bar line (the "1" of a 4-beat bar) at which the music is playing.**
+
+- One, two or three pickup beats before the first full bar are left out. So is silence.
+- A track that opens on an off-beat hi-hat, or fades in, still starts at the bar line just before that sound.
+- Steady noise before the music (vinyl) doesn't count as music.
+- If the count shifts by half a bar later on, the grid is the one that fits most of the track.
+
+Why this one: in 4,609 tracks gridded for DJs (EDM-CUE metadata, MIT) the grid starts within one beat of the start of the
+file in about 100%, the first bar line is within the first half second in about 95%, and the tempo is a whole number in
+about 98%. In our test tracks the sound starts exactly on a beat in about 210 of 310, and in 93% of those that beat is the
+"1"; most of the rest are pickups.
+
+## Results
+
+BPM, timing and which beat is the "1" are scored apart, because they fail for different reasons. These are the numbers of the
+second version (23 Dec, later the same night).
+
+| Test | Result |
+|---|---|
+| The "1" on real tracks with a clear answer, all sets | **399 of 403 right (99.0%)** |
+| - 232 tracks used while building | 230. The app's present grid: 196 (84%); 15 of its 36 misses are a wrong tempo |
+| - fresh set 1 (150 tracks, unseen by version 1 only) | 94 of the 95 with a clear answer |
+| - **fresh set 2 (120 tracks, unseen by the final version)** | **75 of the 76 with a clear answer (98.7%)** |
+| Of those, the ones marked `sure=True` | **379 of 379 right.** 24 are flagged, among them all 4 misses |
+| **216 made-up tracks with exact answers, unseen by the final version**, half of them built to be confusing | **208 right (96.3%)**: 108 of 108 plain, 100 of 108 confusing. Within 0.9 ms when right |
+| - marked `sure=True` | 192 of 195 right. The 3 misses are also counted at double speed (86 as 172), so their marker is on a bar line of that faster grid, just not the first one |
+| - BPM on those | 192 exact to within 0.002; 20 at double, 3 at three quarters and 1 at half the true tempo |
+| 36 real tracks with silence added in front (version 1) | Marker moved by exactly the silence: 36 of 36, within 0.2 ms |
+| App's present marker against this one | Off by 8 ms in the middle case, by more than 20 ms on 25% of tracks |
+
+Made-up tracks have a harsher mix of openings than real ones: a third start with a pickup of 1 to 3 beats.
+
+### The steady tracks without a clear answer
+
+The scores above leave out tracks where the sources conflict or are too weak for an answer: 76 of the first set, about 37 in fresh
+set 1 and 32 in fresh set 2. They are the harder ones, so **on an arbitrary track the module is worse than 99%**. What can
+be measured on the 76:
+
+| Check | Clear answer | No clear answer |
+|---|---|---|
+| Marked `sure` | 220 of 232 | 50 of 76 |
+| Sure, and the sound starts right on a beat: is that beat the "1"? | 174 of 179 (97%) | 19 of 21 (90%) |
+| Two different starts cut off: is the same "1" found again? (tracks marked sure) | 149 of 152 | 97 of 100 |
+| Same, when the cut version is marked sure too | 138 of 138 | 86 of 87 |
+| Same, tracks marked not sure | 2 of 4 | 35 of 52 |
+
+The second row is evidence of its own, but it can't reach 100%: some tracks really start with a pickup. A fair guess is 90 to
+95% on the hard tracks marked sure, and about two in three on those marked not sure. The cut test shows that the answer is
+stable, not that it is right.
+
+Time: 1 to 4 s for most tracks on one cloud core, up to about 13 s when the sources disagree and it listens to the whole
+track. Not timed on Martynas's Mac.
+
+### How far to trust this
+
+- **There is no outside answer key.** No free set of dance tracks with audio and hand-placed first bars was found. Most real
+  answers are where independent sources agree (the large network over the whole track, plus where sections change or where
+  the sound starts); the rest were judged by eye from pictures. The module uses the small version of the same network, so the
+  two can share a mistake. The made-up tracks don't have this problem, but they are simpler than music.
+- **The rules were adjusted on the first 232 tracks and the first 432 made-up ones.** Fresh set 2 and the last 216 made-up
+  tracks were only run afterwards.
+- Tracks with no single steady grid (live, ambient, drifting) give nothing or `steady=False`: 32, 18 and 9 in the three sets.
+
+### What is still wrong
+
+| Track | Problem | Flagged `sure=False`? |
+|---|---|---|
+| x137598 | half a bar off; the network changes its mind halfway | yes |
+| x141952 | one beat off; ambient opening | yes |
+| x071104 | half a bar off; the network is split | yes |
+| x113450 | one beat off; the network hears the "1" a beat late | yes |
+| Blue Hawaii (Martynas's) | "1" at 0.00 s or at 0.90 s; the file seems to start in mid-bar | yes, needs an ear |
+| made-up tracks | 2-beat pickups are the weak spot (5 of the 8 misses are pickups of 2 or 3 beats at half a bar off) | mostly |
+| 9 of 648 made-up tracks with a broken kick | tempo heard at three quarters (129.75 for 173) | not always |
+
+Clips with clicks for the first five: `/mnt/project-files/module-one-grid/listen/`. A is the module's answer, B the other one.
+Each has the opening, a second of silence, then the middle. The high click is the "1".
+
+**Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
+140); if the network marks only every other beat, the tempo is halved. The first marker is
+the same either way, except after a pickup. The 83 BPM made-up track that comes out at 166 is **not fixed, on purpose**: 20 of
+216 made-up tracks (true tempo 80 to 91) do this, because a slow four-to-the-floor beat with a clap on 2 and 4 is the same
+pattern as drum & bass at double speed, and the network hears it so in both its beats and its bars. DJs also write it the
+fast way: of 4,609 DJ grids, none is under 95 BPM and most are 170 to 180 (that set is mostly drum & bass). A "half/double" button would settle it.
+
+## How it works
+
+The steps are listed at the top of `grid.py`. The reasons:
+
+- **Tempo from the whole track.** Slices a minute apart can't tell 125 from 126. The repetition of the onsets over the whole
+  track can, to about 0.0005 BPM.
+- **A tempo within 0.0015 of a whole number becomes that number.** Not more: several real tracks sit at 155.009, 128.019 or
+  131.064 (a vinyl rip), and rounding those would drift by several ms over the track.
+- **The marker sits on the attack.** The network marks beats 6 to 26 ms late. The peak of the average onset curve is a steady
+  1.6 ms early on made-up drums, so 1.6 ms is added back (`LATE`).
+- **The "1" from three sources**: the network's downbeats, the beats where the music changes for good, and the start of the
+  sound. Weights are 1, 1 and 0.3. The start counted 0.45 at first; that pulled tracks with a 2-beat pickup half a bar off.
+  On both real and made-up tracks the result barely changes for section weights from 0.8 to 1.3 and start weights from 0.15
+  to 0.3 (`w.py`).
+- **When the sources disagree it listens to the whole track** instead of one 10 s slice a minute. This fixed x009429.
+
+### Mistakes found and fixed on the way
+
+- The marker was **one or more bars late on 38 tracks** (Muk FM: 2.03 s, now 0.09 s): the bar was skipped if its first sound came a
+  little after the bar line. Found with the made-up tracks.
+- 9 tracks were counted at double speed (180 for 90).
+- **Beats landing between the drum hits** (made-up tracks, 5 of 216, some marked sure): the position in the beat was the average
+  of the network's beats, which off-beat hits pull sideways. It is now the spot most of them share.
+- `sure` was too generous: the lead of the best beat must now be 0.4, not 0.3, and at least 40% of the network's beats must sit
+  on the grid.
+- An earlier tempo search picked odd ratios (198 for 132) on about 10 hard tracks.
+
+## Tried or considered, and not used
+
+- **The large network (final0) instead of the small one.** On the same slices it got 1 of the 232 wrong where the small one
+  got 4 at that point (now 2). It is 190 MB instead of 9, several times slower, and part of the answer key
+  comes from it, so the gain is overstated. Worth another look only if real errors turn up.
+- **osu! beatmaps** (hand-timed grids): the audio is copyrighted and offered for research only.
+- **Raveform, EDM-CUE**: no audio. EDM-CUE's metadata was used for the definition above.
+- Rounding every tempo to a whole number: wrong on real tracks, see above.
+
+## Test tracks
+
+`licences.csv` lists the Free Music Archive tracks with artist, title and licence. Only licences that allow commercial use
+were picked, at most 5 tracks an artist (2 or 8 in the fresh set). The audio is not in the repo. `x<number>` is the FMA track id;
+`fma00` to `fma50` are the older 51 tracks (`/mnt/project-files/energy/test_tracks_fma/`, in name order); `own_...` are
+Martynas's own files, which can't be shared.
+
+`answers-by-eye.csv` holds the by-eye answers: `one` is the beat (0 to 3, counted from the first beat of the file) that is the
+"1", empty where it can't be told; `sure` is 1 when the answer is clear. `answers.csv` has all of them, and `answers-fresh.csv` those of the
+first fresh set, `answers-fresh2.csv` those of the second.
+
+## Running it again
+
+The scripts have fixed paths (`/home/user/work`, `/home/user/data`). In order:
+
+| Script | What it does |
+|---|---|
+| `select_tracks.py`, `fetch.py` | pick the tracks and download each from the big FMA zip by byte range |
+| `feats.py PART N` | decode, and run both networks over whole tracks (about 40 s a track and core; set `OMP_NUM_THREADS=1`) |
+| `ship.py PART N OUT` | run `grid.py` on those saved network outputs (all 372 tracks in a minute on 4 cores) |
+| `fetch_fresh.py`, `feats_fresh.py`, `sheet_fresh.py` | the same for the fresh set |
+| `ref.py PART N OUT`, then `cons.py` | whole-track evidence; the tracks where the sources agree |
+| `sheet.py` | the pictures used to judge the rest by eye |
+| `final.py OUT` | the scores above |
+| `app.py`, `appcmp.py` | the app's present grid on the same tracks |
+| `synth.py`, `syn_e2e.py PART N` | made-up tracks |
+| `shift.py PART N` | silence added, start cut off |
+| `syn_big.py PART N FROM TO OUT`, `sb.py OUT` | the large made-up set (0 to 431 used while building, 432 to 647 unseen) |
+| `cut2.py`, `nonet.py` | the checks on tracks without a clear answer |
+| `clicks.py`, `clipmk.py` | the clips with clicks |
+
+`pipeline/grid.py` alone needs only what the app already ships: numpy, scipy, librosa, numba and the small network (MIT).
+
+## Next steps
+
+1. Martynas listens to Blue Hawaii (and any track of theirs where the marker looks wrong).
+2. Put it in the app in place of `beatthis.downbeats` in `djg_fast.analyze_part`, raise `VERSIONS` in `runner.py`, and time it
+   on the Mac. Phrases, harmony and the open PRs 18 and 19 all count bars, so they need a check at the same time.
+3. Module two. Anomalies come back later, on top of this grid.
