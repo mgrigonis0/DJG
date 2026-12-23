@@ -1,0 +1,32 @@
+diff --git a/pipeline/djg_fast.py b/pipeline/djg_fast.py
+index b8747d1..13f1539 100644
+--- a/pipeline/djg_fast.py
++++ b/pipeline/djg_fast.py
+@@ -89,10 +89,17 @@ def analyze_part(y, mag, yh, yp, path):
+     Sm = P2; fr = librosa.fft_frequencies(sr=SR)
+     bands = np.vstack([np.log(Sm[(fr >= lo) & (fr < hi)].sum(0) + 1e-6) for lo, hi in [(20, 150), (150, 600), (600, 3000), (3000, 11025)]])
+     TF = np.vstack([MF, bands])
+-    barC = []; barE = []; barF = []
++    # drums per bar (20 Dec 2026, phrase finder): kick and hi-hat activity from the percussive part's onsets, and its
++    # low (<150 Hz) and high (>5 kHz) log energy
++    fp = librosa.fft_frequencies(sr=SR)
++    hi = librosa.onset.onset_strength(S=librosa.amplitude_to_db(S[fp > 5000]), sr=SR, hop_length=HOP)
++    PD = np.vstack([low[:S.shape[1]], hi[:S.shape[1]], np.log((S[fp < 150] ** 2).sum(0) + 1e-6), np.log((S[fp > 5000] ** 2).sum(0) + 1e-6)])
++    tp = librosa.frames_to_time(np.arange(PD.shape[1]), sr=SR, hop_length=HOP)
++    barC = []; barE = []; barF = []; barD = []
+     edges = list(bars) + [dur]
+     for i in range(len(bars)):
+         m = (ft >= edges[i]) & (ft < edges[i + 1])
++        mp = (tp >= edges[i]) & (tp < edges[i + 1]); barD.append(PD[:, mp].mean(1) if mp.any() else np.zeros(4))
+         if m.sum() == 0: barC.append(np.zeros(12)); barE.append(0); barF.append(np.zeros(TF.shape[0])); continue
+         barF.append(TF[:, m[:TF.shape[1]]].mean(1))
+         w = rms[m] + 1e-6
+@@ -106,7 +113,7 @@ def analyze_part(y, mag, yh, yp, path):
+     N = 1600; seg = len(y) // N
+     pk = np.abs(y[:seg * N]).reshape(N, seg).max(1); pk = (pk / pk.max()).round(3).tolist()
+     gw = rms + 1e-6; G = (C * gw).sum(1) / gw.sum()
+-    return dict(dur=dur, bpm=bpm, bars=bars.tolist(), barC=barC.tolist(), barE=barE.tolist(), barF=barF.tolist(), phase8=phase8, peaks=pk, G=G.tolist())
++    return dict(dur=dur, bpm=bpm, bars=bars.tolist(), barC=barC.tolist(), barE=barE.tolist(), barF=barF.tolist(), barD=np.round(np.array(barD), 4).tolist(), phase8=phase8, peaks=pk, G=G.tolist())
+ 
+ def key_notes_part(y, yh, t):
+     """beats.py (tuning + beat grid; its R is unused downstream), beats_final.py (bass band, kick;

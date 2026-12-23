@@ -1,5 +1,8 @@
 # SHP-Harmo
 
+> **Picking this project up? Start with [`docs/STATUS.md`](docs/STATUS.md)** (22 Dec 2026): the Mac app in [`app/`](app/),
+> open pull requests, what is next and what was decided. The rest of this page describes the analysis code as of 16 Dec.
+
 Audio analysis for DJ mixing: **key / harmonic compatibility** between tracks and a **1-10 energy rating** with an
 energy curve per track. This repo holds the code, benchmarks, small results and research notes as they stood on
 16 Dec 2026. Nothing was changed when moving it here: the scripts are byte-for-byte the project versions.
@@ -12,6 +15,7 @@ energy curve per track. This repo holds the code, benchmarks, small results and 
 | [`harmonic-meshing/`](harmonic-meshing/) | Key detection and harmonic-compatibility scoring. Original step-by-step scripts (`analyze.py` -> `beats.py` -> `beats_final.py` -> `beats_stable.py`), the scorer (`score.py`, JS ports `score.js` / `score2.js`), `merge_*.py` (phrase notes, scale, chord), and the **UI mockup** `index.html` with its `data.json`. Older iterations (`beats3.py`, `merge.py`, `merge3.py`, `merge_final.py`) are kept for history. |
 | [`energy/`](energy/) | Energy rating. `energy.py` is **v3.1** (current). Earlier versions: `energy_v1.py`, `energy_v2_1.py`, `energy_v2_2.py`, `energy_v3.py`. Results JSON, `report.html` (+ `make_report.py`, `report_template.html`), and benchmarks: `benchmark_merp/` (listener ratings), `benchmark_house/` (Echo Nest / Mixed In Key on CC house tracks), `benchmark_v4_checks/`, `benchmark_v5_checks/` (v3.1 behaviour tests). `prototype_essentia_reference/` is a cross-check only, never shipped (Essentia is AGPL). Full history in [`energy/README.md`](energy/README.md). |
 | [`benchmarks/runtime/`](benchmarks/runtime/) | Runtime measurements of the original scripts and the 1000-track estimate for a 2015 MacBook Pro. |
+| [`docs/experiments/`](docs/experiments/) | One-off experiment scripts and notes (phrases, 16-beat grid, tempo, speed, harmony). Not part of the app. |
 | [`docs/research/`](docs/research/) | Research write-ups: harmonic compatibility for DJ mixing (why roughness + harmonicity instead of Camelot), and energy rating research (club music evidence and datasets; copy of the [Claude Doc](https://claude.ai/artifact/6S2apXVJxti6Q7bnenpU5f), exported 16 Dec 2026, the Doc is the live version). |
 
 ## Running the pipeline
