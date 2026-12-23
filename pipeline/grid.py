@@ -1,22 +1,27 @@
 """Module one: the grid of a track. One tempo and one first marker, from audio samples alone.
 
-    find_grid(y) -> dict(first, bpm, ...)       y: 22050 Hz mono float audio
+    find_grid(y) -> dict(first, bpm, sure, steady, ...)       y: 22050 Hz mono float audio
 
 first   time (s) of the first grid marker: the first bar line ("1" of a bar of 4 beats) at which the music is playing.
         Beats before it (a pickup) are left out, and so is silence at the start of the file.
+        Can be a few ms below 0 when the file starts on the attack of the first beat.
 bpm     the tempo, one value for the whole track. Beat k of the grid is at first + k * 60 / bpm.
+steady  False if the music does not keep to one grid (played by hand, tempo changes, no beat): don't trust the result.
+sure    False if not steady, or if two beats of the bar are nearly as likely to be the "1": worth a listen.
 
 How it works
 1. Onsets: how suddenly each part of the spectrum gets louder, 689 times a second.
 2. Rough beats: the small Beat This! network (beatthis.py) listens to a few 10 s slices and marks beats and downbeats.
-3. Tempo: every tempo from 65 to 200 is tried against those beats and against the repetition of the onsets over the whole
+3. Tempo: every tempo from 65 to 184 is tried against those beats and against the repetition of the onsets over the whole
    track. A track of 5 minutes pins the tempo down to about 0.001 BPM.
 4. Fine fit: the average onset pattern of one beat is lined up with every stretch of 16 beats; a straight line through
    the offsets corrects tempo and position (robustly: stretches that disagree lose their say).
 5. Position: the beat is put on the attack of the drum, the steepest rise of the average beat, not on the middle of the
    hit where the network puts it (6-25 ms later).
-6. Bar line: which beat of four is the "1" is decided from three independent sources: the network's downbeats, the beats
-   on which sections start or end, and the start of the sound (producers export from the first bar).
+6. Half or double speed: if the network marks only every other beat the tempo is halved; below 78 BPM it is doubled.
+7. Bar line: which beat of four is the "1" is decided from three independent sources: the network's downbeats, the beats
+   on which sections start or end, and the start of the sound (producers export from the first bar). If they disagree the network listens to the
+   whole track first.
 
 Only numpy, scipy, librosa's mel filters and the MIT-licensed network are used."""
 import numpy as np
@@ -31,6 +36,9 @@ NFFT = 256
 LATE = .0016                  # s: the onset peak comes this much before the true attack (measured on synthetic drums)
 SNAP = .0015                  # BPM: a tempo this close to a whole number is that number (when the fit can't tell)
 GROUPS = (slice(0, 3), slice(3, 9), slice(9, 18), slice(18, 32))      # bass, low mid, high mid, treble of 32 mel bands
+CLEAR = .3                    # the best beat must lead the next by this much, or the network listens to all of it (and then: not sure)
+SLOW = 78.                    # BPM: slower than this is counted at double speed. Every bar line stays a bar line
+EARLY = .9                    # beats: a bar still counts as the first if its sound starts this late (an off-beat hi-hat)
 W_NET, W_SEC, W_START = 1., .8, .45                                   # say of the three sources for the "1"
 
 
@@ -65,6 +73,17 @@ def sound_start(y, db):
     return float(np.argmax(r > np.percentile(r, 95) * 10 ** (db / 20)) * 55 / SR)
 
 
+def music_start(y):
+    """when the music starts: the first sound, or, if that is only a steady noise (vinyl, tape), the end of the noise"""
+    a, b = sound_start(y, -50), sound_start(y, -35)
+    if b - a > .5:
+        x = y[int(a * SR):int(b * SR)]
+        r = np.sqrt((x[:len(x) // 1102 * 1102].reshape(-1, 1102).astype(np.float64) ** 2).mean(1))[1:-1]    # 50 ms
+        if len(r) and np.percentile(r, 95) < 2 * np.percentile(r, 5):
+            return b
+    return a
+
+
 # ---- network slices -------------------------------------------------------------------------------------------------
 class Listener:
     """beat and downbeat logits (50 a second) in the slices heard so far"""
@@ -79,12 +98,12 @@ class Listener:
     def net(self, st):
         return B.network(B.spect_slice(self.y, st))
 
-    def listen(self, st):
+    def listen(self, st, enough=.8):
         n, FR, BD = self.n, B.FR, B.BORDER
         st = int(max(-BD, min(st, n - FR + BD)))
         a = max(0, st) + (BD if st > 0 else 0)
         b = min(n, st + FR) - (BD if st + FR < n else 0)
-        if self.have[a:b].mean() > .8:
+        if self.have[a:b].mean() > enough:
             return
         ob, od = self.net(st)
         self.beat[a:b] = ob[a - st:b - st]
@@ -195,6 +214,16 @@ def attack(on, t0, ibi, reach=.05):
     return (j - L + (.5 * (m[j - 1] - m[j + 1]) / den if den < 0 else 0) + (i[ok] - c[ok]).mean()) / FPS + LATE
 
 
+def half_time(L, t0, ibi):
+    """True if the network marks only every other beat of this grid: the tempo is half of it"""
+    t, w = _peaks(L.beat)
+    x = (t - t0) / ibi
+    k = np.round(x).astype(int)
+    on = np.abs(x - k) < .15
+    a, b = w[on & (k % 2 == 0)].sum(), w[on & (k % 2 == 1)].sum()
+    return min(a, b) < .45 * max(a, b), int(b > a)
+
+
 # ---- which beat is the "1" -------------------------------------------------------------------------------------------
 def beat_levels(y, t0, ibi):
     """32-band log-mel level of every beat; the first row is beat 0 (t0 is the first beat of the file)"""
@@ -258,9 +287,11 @@ def bar_evidence(L, X, t0, ibi, starts):
 
 def find_grid(y, listener=None, every=3000):
     """The grid of a track, or None if no steady beat was found."""
+    if len(y) < 10 * SR:
+        return None
     on = onsets(y)
     L = listener or Listener(y)
-    s0 = sound_start(y, -40)
+    s0 = music_start(y)
     for st in sorted(set(range(0, max(1, L.n - B.FR), every)) | {int(s0 * 50) - 25, L.n - B.FR}):
         L.listen(st)
     g = rough_grid(on, L)
@@ -273,6 +304,11 @@ def find_grid(y, listener=None, every=3000):
     if g is None:
         return None
     t0, ibi, z, rival = g
+    half, odd = half_time(L, t0, ibi)
+    if half and 30 / ibi >= SLOW:
+        t0, ibi = t0 + odd * ibi, 2 * ibi
+    elif 60 / ibi < SLOW:                                               # 70 -> 140: DJs count these at the double
+        ibi /= 2
     t0, ibi, off, w = fine_fit(on, t0, ibi)
     t0 += attack(on, t0, ibi)
     bpm = 60 / ibi
@@ -285,12 +321,19 @@ def find_grid(y, listener=None, every=3000):
     X = beat_levels(y, max(t0, 0), ibi)
     starts = [sound_start(y, d) for d in (-50, -40, -30, -20)]
     net, sec, st = bar_evidence(L, X, t0, ibi, starts)
+    other = W_SEC * sec + W_START * st
+    if np.argmax(net) != np.argmax(other) or np.ptp(np.sort(W_NET * net + other)[-2:]) < CLEAR:
+        for st0 in range(0, L.n, B.FR - 2 * B.BORDER):                  # the sources disagree: listen to all of it
+            L.listen(st0 - B.BORDER, .97)
+        net, sec, st = bar_evidence(L, X, t0, ibi, starts)
     score = W_NET * net + W_SEC * sec + W_START * st
     one = int(np.argmax(score))
     o = np.sort(score)
-    m = np.ceil((s0 - .03 - (t0 + one * ibi)) / (4 * ibi))
+    m = np.ceil((s0 - EARLY * ibi - (t0 + one * ibi)) / (4 * ibi))      # the first bar whose first beat has sound in it
     first = t0 + one * ibi + max(0, m) * 4 * ibi
-    return dict(first=float(first), bpm=float(bpm), one=one, beat0=float(t0), start=s0, margin=float(o[-1] - o[-2]),
-                fit=z, rival=rival, spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(),
-                net=net.round(3).tolist(), sections=sec.round(3).tolist(), sound=st.round(3).tolist(), slices=L.slices,
-                offsets=off, weights=w)
+    margin = float(o[-1] - o[-2])
+    steady = len(off) > 0 and bool(np.mean((np.abs(off) < .006) & (w > .08)) >= .4)
+    return dict(first=float(first), bpm=float(bpm), sure=steady and margin >= CLEAR, steady=steady, one=one,
+                beat0=float(t0), start=s0, margin=margin, fit=z, rival=rival,
+                spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(), net=net.round(3).tolist(), sections=sec.round(3).tolist(),
+                sound=st.round(3).tolist(), slices=L.slices, offsets=off, weights=w)
