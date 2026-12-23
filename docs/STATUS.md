@@ -91,13 +91,26 @@ Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 
 Martynas: "we're building architecture now", apart from the app. The detector is one module with fixed ins and outs.
 
-- **In:** a track's audio. **Out:** a list of info points in time order, `{ time, bpm, sure }`. `time` is the first "1" of that BPM; it holds
-  until the next point or the end of the track. Beats and bars are worked out from the points, not stored.
+- **In:** a track's audio. **Out:** a list of points in time order, `{ time, bpm, sure }`. Each holds until the next point or the end of the
+  track. Beats and bars are worked out from the points, not stored.
+- **Where a change goes** (Martynas, 23 Dec): "put the bpm change on the first beat where you're sure and leave the anomalous part marked as
+  anomalous". So the old grid stops at the first beat it misses; from there an entry with `bpm: null` marks the stretch as anomalous, with
+  no beats; the new BPM starts on the first "1" where its grid is locked.
 - **A change must be clear.** Tempo that drifts back and forth, as in live playing, adds no points.
 - What reads the points: Martynas will say. Don't ask or guess.
-- **Example, epsilon not** (x114559), measured by hand: 2.028 s at 108, 90.810 s at 124, 178.170 s at 96. The third is unsure: the BPM is
-  clear, but nothing fits from about 176 to 178 s and the drums lock in near 180.67 s, one bar later. The network's downbeat at 88.87 s is false: the
-  108 grid still fits the hits until about 90 s. The browser mockup is an artifact in the Claude project.
+- **Example, epsilon not** (x114559), measured by hand:
+
+  | time | bpm | why |
+  |---|---|---|
+  | 2.028 | 108 | first full bar |
+  | 90.361 | null | first beat 108 misses; the drum comes 32 ms early, already at 124 |
+  | 90.810 | 124 | first "1" on 124 |
+  | 175.973 | null | the 124 bar before it ends in time, its next "1" never comes |
+  | 180.670 | 96 | first "1" on 96; eight bars stay within 2 ms |
+
+  The BPM and beats of the last part are clear, but today's `find_grid` is borderline on it: sure or not depending on where the
+  part is cut, because it is short and fades out. A real build needs a test that works on short parts. The browser mockup is an artifact
+  in the Claude project.
 
 ## Module one: the grid
 
