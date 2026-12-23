@@ -118,7 +118,7 @@ flags above; checked by whether the hits keep a grid at one tempo and not the ot
 | x115685 ZAIRE, "Las lluvias de Ranchipur" | 120, 140 at about 3:00 |
 | x095711 The Kollaborator, "A Taste Of The Old Country" | 180 to about 2:35, slows, 168 from about 3:07 |
 | x132439 Nihilore, "Support Me in This Moment..." | probably 110, 85.5 at about 2:40; quiet opening |
-| x093519 Moon Veil (093520 to 093523 are the same file) | slows bit by bit, 205 to 185, 6:00 to 8:00: no step |
+| x093519 (093520 to 093523 are the same file; listed as Moon Veil, but the file's own tags say Blue Prostitutes, "Fractured Cogs") | slows bit by bit, 205 to 185, 6:00 to 8:00: no step |
 | x137051 S-B-J, "Be As Terror - Beast Error" | wanders between about 120 and 125: no step |
 
 The network alone also reported false changes, mostly 3:2 readings (120 heard as 180), and x071804 (heard as 180, the hits keep 160).
@@ -197,6 +197,7 @@ The scripts have fixed paths (`/home/user/work`, `/home/user/data`). In order:
 | `cut2.py`, `nonet.py` | the checks on tracks without a clear answer |
 | `clicks.py`, `clipmk.py` | the clips with clicks |
 | `rescore.py PART N WORK OUT`, then `rescore.py OUT...` | downloads the 350 `x` tracks with a clear answer and scores `grid.py` on them from the audio; about 10 minutes on 4 cores |
+| `points.py FILE...` | **trial** detector with tempo changes: prints the points of each file. Not in `pipeline/` |
 | `auditions.py OUT WORK` | 10 random tracks with the metronome, from download to clip; no fixed paths |
 
 `pipeline/grid.py` alone needs only what the app already ships: numpy, scipy, librosa, numba and the small network (MIT).

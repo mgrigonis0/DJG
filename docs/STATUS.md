@@ -87,7 +87,7 @@ Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 2. **Review and merge PRs 18, 19 and 20.**
 3. **Say whether to make a Mac build with all three.** This was offered and not answered.
 
-## Architecture: the grid detector as a module (agreed idea, 23 Dec; not built)
+## Architecture: the grid detector as a module (23 Dec; a trial version exists)
 
 Martynas: "we're building architecture now", apart from the app. The detector is one module with fixed ins and outs.
 
@@ -111,6 +111,9 @@ Martynas: "we're building architecture now", apart from the app. The detector is
   The BPM and beats of the last part are clear, but today's `find_grid` is borderline on it: sure or not depending on where the
   part is cut, because it is short and fades out. A real build needs a test that works on short parts. The browser mockup is an artifact
   in the Claude project.
+- **Trial version:** `docs/experiments/module-one-grid/points.py` finds such points by itself. Martynas asked for it to be run on the
+  tempo-changing tracks (list in that folder's README); the result is the mockup "Tempo points on ten tracks". On epsilon not it matches the hand-measured points,
+  but ends the 124 grid at 174.04 s instead of 175.97. `pipeline/grid.py` is unchanged.
 
 ## Module one: the grid
 
