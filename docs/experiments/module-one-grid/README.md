@@ -81,7 +81,7 @@ track. Not timed on Martynas's Mac.
 | x137598 | half a bar off; the network changes its mind halfway | yes |
 | x141952 | one beat off; ambient opening | yes |
 | x071104 | half a bar off; the network is split | yes |
-| x114559 (epsilon not, "space funk systems 199X") | found by Martynas's ear, 23 Dec: three tempos in one file, 108 BPM to 88 s, 124 to about 175 s, then about 96. The grid fits only the first part | was marked sure; **flagged since** |
+| x114559 (epsilon not, "space funk systems 199X") | found by Martynas's ear, 23 Dec: three tempos in one file, 108 BPM to about 90 s, 124 to about 176 s, then 96. The grid fits only the first part | was marked sure; **flagged since** |
 | x113450 | one beat off; the network hears the "1" a beat late | yes |
 | Blue Hawaii (Martynas's) | **Right**: Martynas confirmed by ear on 23 Dec that the "1" is at 0.00 s, not 0.90 s | yes, though the pick was right |
 | made-up tracks | 2-beat pickups are the weak spot (5 of the 8 misses are pickups of 2 or 3 beats at half a bar off) | mostly |

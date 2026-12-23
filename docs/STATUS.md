@@ -74,7 +74,7 @@ New, for module one:
   check against, so Martynas's ear counts most there.
   **Number 6 (epsilon not) is wrong**: Martynas heard it, and the track changes tempo twice, yet was marked sure. Nothing said
   about the other nine yet. The module now flags such tracks as unsure (branch
-  `claude/project-thread-y2u454`, on top of PR 22, not merged). Whether to grid each part separately is Martynas's call.
+  `claude/project-thread-y2u454`, on top of PR 22, not merged). The info points below are the plan for gridding each part.
 
 Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 
@@ -86,6 +86,18 @@ Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
    If they hold, the silence-plus-pickup rule below goes into PR 19.
 2. **Review and merge PRs 18, 19 and 20.**
 3. **Say whether to make a Mac build with all three.** This was offered and not answered.
+
+## Architecture: the grid detector as a module (agreed idea, 23 Dec; not built)
+
+Martynas: "we're building architecture now", apart from the app. The detector is one module with fixed ins and outs.
+
+- **In:** a track's audio. **Out:** a list of info points in time order, `{ time, bpm, sure }`. `time` is the first "1" of that BPM; it holds
+  until the next point or the end of the track. Beats and bars are worked out from the points, not stored.
+- **A change must be clear.** Tempo that drifts back and forth, as in live playing, adds no points.
+- What reads the points: Martynas will say. Don't ask or guess.
+- **Example, epsilon not** (x114559), measured by hand: 2.028 s at 108, 90.810 s at 124, 178.170 s at 96. The third is unsure: the BPM is
+  clear, but nothing fits from about 176 to 178 s and the drums lock in near 180.67 s, one bar later. The network's downbeat at 88.87 s is false: the
+  108 grid still fits the hits until about 90 s. The browser mockup is an artifact in the Claude project.
 
 ## Module one: the grid
 
