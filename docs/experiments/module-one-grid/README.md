@@ -123,6 +123,15 @@ flags above; checked by whether the hits keep a grid at one tempo and not the ot
 
 The network alone also reported false changes, mostly 3:2 readings (120 heard as 180), and x071804 (heard as 180, the hits keep 160).
 
+**The trial detector on all 577 test tracks** (`points.py`, results in `points-all.jsonl`; 23 Dec; one file is broken):
+
+- 350 tracks with a clear answer: 339 get one grid. ZAIRE's change is real. Three get a BPM step that looks false (x071104, x039804, x071507) and seven
+  restart at the same BPM (not checked: some may be real edits).
+- 226 other tracks: 13 get a BPM step, 7 of them the real ones above and 6 that look false (x131474, x131473, x039540, x009415, x132297, x071804); 10
+  restart at the same BPM.
+- **All 9 false-looking steps are simple ratios** (4:3 mostly, also 5:4 and 9:8): the same beat counted another way, not a new tempo. Next fix: for
+  such a ratio, ask for proof that the old grid really stops fitting. Real steps can be simple ratios too (150 to 180 is 6:5).
+
 **Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
 140); if the network marks only every other beat, the tempo is halved. The first marker is
 the same either way, except after a pickup. The 83 BPM made-up track that comes out at 166 is **not fixed, on purpose**: 20 of
