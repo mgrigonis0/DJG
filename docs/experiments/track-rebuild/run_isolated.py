@@ -1,6 +1,6 @@
 """Runs the player with every file access watched: anything that is not Python itself, the representation or the output is refused."""
 import sys, os, runpy
-here = os.path.dirname(os.path.abspath(__file__)); seen = set(); ok_in = os.path.join(here, 'themek.json'); outs = (os.path.join(here, 'out'),)
+here = os.path.dirname(os.path.abspath(__file__)); seen = set(); ok_in = os.path.join(here, 'representation.json'); outs = (os.path.join(here, 'out'),)
 def hook(ev, args):
     if ev in ('subprocess.Popen', 'os.system', 'socket.connect', 'os.exec', 'os.posix_spawn'): raise PermissionError(ev)
     if ev == 'open' and isinstance(args[0], (str, bytes)):
