@@ -101,36 +101,40 @@ def _peaks(x):
 
 
 # ---- tempo ----------------------------------------------------------------------------------------------------------
-def rough_grid(on, L, lo=65., hi=200.):
-    """best (time of a beat, seconds per beat) for the network's beats and the whole track's onset repetition"""
+def rough_grid(on, L, lo=65., hi=184.):
+    """best (time of a beat, seconds per beat) for the network's beats and the whole track's onset repetition.
+    Also returns how well the network's beats fit it (0-1) and the best other tempo's score relative to it"""
     t, w = _peaks(L.beat)
-    if len(t) < 12:
+    if len(t) < 8:
         return None
     e = on[:len(on) // 4 * 4].reshape(-1, 4).mean(1)
+    e = e - e.mean()
     n = sfft.next_fast_len(len(e) * 4)
-    S = np.abs(sfft.rfft(e - e.mean(), n))
-    c = np.concatenate([[0], np.cumsum(S ** 2)])
-    k = np.arange(len(S))
-    a, b = np.maximum(0, k - 1000), np.minimum(len(S), k + 1001)
-    S = S / np.sqrt((c[b] - c[a]) / (b - a) + 1e-12)                    # strength against the surrounding 5 Hz
+    S = np.abs(sfft.rfft(e, n)) ** 2 / ((e ** 2).sum() * len(e) / 2 + 1e-9)      # share of the onsets' variance
     df = FPS / 4 / n
     f = np.arange(lo / 60, hi / 60, df / 2)
-    z = np.empty(len(f))
-    for i in range(0, len(f), 512):
-        z[i:i + 512] = np.abs(np.exp(-2j * np.pi * f[i:i + 512, None] * t[None]) @ w)
-    z /= w.sum()                                                       # 1 = the network's beats sit on one grid
+    run = np.concatenate([[0], np.cumsum(np.diff(t) > 3)])              # which stretch of listening each beat is from
+    Z = np.zeros((run[-1] + 1, len(f)), complex)
+    for r in range(run[-1] + 1):
+        m = run == r
+        for i in range(0, len(f), 512):
+            Z[r, i:i + 512] = np.exp(-2j * np.pi * f[i:i + 512, None] * t[None, m]) @ w[m]
+    # 1 = the network's beats sit on one grid: across the whole track, and within each stretch
+    z = (np.abs(Z.sum(0)) + np.abs(Z).sum(0)) / 2 / w.sum()
     s = np.zeros(len(f))
-    for h in (1, 2, 4):
-        j = np.minimum(np.round(f * h / df).astype(int), len(S) - 2)
-        s += np.maximum(np.maximum(S[j - 1], S[j]), S[j + 1]) / 3
+    for h in range(1, 9):                                               # the beat and its divisions, over the whole track
+        j = np.round(f * h / df).astype(int)
+        s += np.maximum(np.maximum(S[j - 1], S[j]), S[j + 1])
     heard = L.have.sum() / 50.
     fill = np.minimum(1, w.sum() * z / (heard * f))                      # share of the grid's beats the network marked
     over = np.minimum(1, heard * f / w.sum())                            # fewer grid beats than marked: too slow
-    q = z * np.sqrt(np.minimum(s, 25)) * np.sqrt(fill) * over
+    q = z * np.sqrt(s * fill) * over
     i = int(np.argmax(q))
+    r = f / f[i]
+    far = (np.abs(r - 1) > .01) & (np.abs(r - 2) > .02) & (np.abs(r - .5) > .005)
     ibi = 1 / f[i]
-    t0 = -np.angle((w * np.exp(-2j * np.pi * t * f[i])).sum()) / (2 * np.pi) * ibi
-    return t0 % ibi, ibi, float(z[i])
+    t0 = -np.angle(Z[:, i].sum()) / (2 * np.pi) * ibi
+    return t0 % ibi, ibi, float(np.abs(Z[:, i].sum()) / w.sum()), float(q[far].max() / q[i])
 
 
 def fine_fit(on, t0, ibi, chunk=16, maxlag=.045):
@@ -260,9 +264,15 @@ def find_grid(y, listener=None, every=3000):
     for st in sorted(set(range(0, max(1, L.n - B.FR), every)) | {int(s0 * 50) - 25, L.n - B.FR}):
         L.listen(st)
     g = rough_grid(on, L)
+    for off in (every // 2, every // 4, every * 3 // 4):                 # unsure of the tempo: listen to more of it
+        if g is not None and g[2] > .6 and g[3] < .5:
+            break
+        for st in range(off, L.n - B.FR, every):
+            L.listen(st)
+        g = rough_grid(on, L)
     if g is None:
         return None
-    t0, ibi, z = g
+    t0, ibi, z, rival = g
     t0, ibi, off, w = fine_fit(on, t0, ibi)
     t0 += attack(on, t0, ibi)
     bpm = 60 / ibi
@@ -281,6 +291,6 @@ def find_grid(y, listener=None, every=3000):
     m = np.ceil((s0 - .03 - (t0 + one * ibi)) / (4 * ibi))
     first = t0 + one * ibi + max(0, m) * 4 * ibi
     return dict(first=float(first), bpm=float(bpm), one=one, beat0=float(t0), start=s0, margin=float(o[-1] - o[-2]),
-                fit=z, spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(),
+                fit=z, rival=rival, spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(),
                 net=net.round(3).tolist(), sections=sec.round(3).tolist(), sound=st.round(3).tolist(), slices=L.slices,
                 offsets=off, weights=w)
