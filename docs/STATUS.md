@@ -14,7 +14,8 @@ check. Times are track positions unless they are dates.
   and score lower. The marker is good to about 1 ms and the BPM to about 0.002 on made-up tracks. Code in
   `pipeline/grid.py`; the app doesn't use it yet. Read
   [`docs/experiments/module-one-grid/README.md`](experiments/module-one-grid/README.md).
-- **Next step is Martynas's**: listen to one track (Blue Hawaii), then say whether to put module one in the app.
+- **Martynas, 23 Dec:** the "1" in Blue Hawaii is A (0.00 s), the module's pick. And: "dont worry about the app now, we're
+  building architecture now", so module one stays out of the app for the time being.
 - **The 16-beat grid with anomalies (PRs 18, 19) is paused**, not thrown away.
 
 ## Where the project is going
@@ -67,9 +68,8 @@ check. Times are track positions unless they are dates.
 
 New, for module one:
 
-- **Listen to Blue Hawaii.** Is the "1" at 0.00 s or at 0.90 s? The module says 0.00, unsure. Clips with clicks for
-  it and four other tracks: `/mnt/project-files/module-one-grid/listen/`.
-- **Say whether to put module one in the app.** It replaces the present beat and bar finder, so every track is analysed again.
+- **Listen to 10 random tracks** with module one's metronome (asked for on 23 Dec; made by
+  `docs/experiments/module-one-grid/auditions.py`).
 
 Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 

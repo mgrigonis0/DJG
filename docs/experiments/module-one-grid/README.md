@@ -82,7 +82,7 @@ track. Not timed on Martynas's Mac.
 | x141952 | one beat off; ambient opening | yes |
 | x071104 | half a bar off; the network is split | yes |
 | x113450 | one beat off; the network hears the "1" a beat late | yes |
-| Blue Hawaii (Martynas's) | "1" at 0.00 s or at 0.90 s; the file seems to start in mid-bar | yes, needs an ear |
+| Blue Hawaii (Martynas's) | **Right**: Martynas confirmed by ear on 23 Dec that the "1" is at 0.00 s, not 0.90 s | yes, though the pick was right |
 | made-up tracks | 2-beat pickups are the weak spot (5 of the 8 misses are pickups of 2 or 3 beats at half a bar off) | mostly |
 | 9 of 648 made-up tracks with a broken kick | tempo heard at three quarters (129.75 for 173) | not always |
 
@@ -162,12 +162,13 @@ The scripts have fixed paths (`/home/user/work`, `/home/user/data`). In order:
 | `syn_big.py PART N FROM TO OUT`, `sb.py OUT` | the large made-up set (0 to 431 used while building, 432 to 647 unseen) |
 | `cut2.py`, `nonet.py` | the checks on tracks without a clear answer |
 | `clicks.py`, `clipmk.py` | the clips with clicks |
+| `auditions.py OUT WORK` | 10 random tracks with the metronome, from download to clip; no fixed paths |
 
 `pipeline/grid.py` alone needs only what the app already ships: numpy, scipy, librosa, numba and the small network (MIT).
 
 ## Next steps
 
-1. Martynas listens to Blue Hawaii (and any track of theirs where the marker looks wrong).
-2. Put it in the app in place of `beatthis.downbeats` in `djg_fast.analyze_part`, raise `VERSIONS` in `runner.py`, and time it
+1. Martynas listens to 10 random tracks with the metronome (`auditions.py`).
+2. On hold (Martynas, 23 Dec: architecture first, not the app). Put it in the app in place of `beatthis.downbeats` in `djg_fast.analyze_part`, raise `VERSIONS` in `runner.py`, and time it
    on the Mac. Phrases, harmony and the open PRs 18 and 19 all count bars, so they need a check at the same time.
 3. Module two. Anomalies come back later, on top of this grid.
