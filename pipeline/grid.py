@@ -8,7 +8,7 @@ first   time (s) of the first grid marker: the first bar line ("1" of a bar of 4
 bpm     the tempo, one value for the whole track. Beat k of the grid is at first + k * 60 / bpm.
 steady  False if the music does not keep to one grid (played by hand, tempo changes, no beat): don't trust the result.
 sure    False if not steady, or if two beats of the bar are nearly as likely to be the "1", or if the network
-        hears its beats elsewhere: worth a listen.
+        hears its beats elsewhere, or if its tempo leaves the grid for a long stretch: worth a listen.
 
 How it works
 1. Onsets: how suddenly each part of the spectrum gets louder, 689 times a second.
@@ -39,6 +39,7 @@ SNAP = .0015                  # BPM: a tempo this close to a whole number is tha
 GROUPS = (slice(0, 3), slice(3, 9), slice(9, 18), slice(18, 32))      # bass, low mid, high mid, treble of 32 mel bands
 CLEAR = .4                    # the best beat must lead the next by this much, or the network listens to all of it (and then: not sure)
 HEARD = .4                    # share of the network's beats that must sit on the grid, or: not sure
+AWAY = 3                      # stretches of 8 s in a row at another tempo than the grid's, or: not sure
 SLOW = 78.                    # BPM: slower than this is counted at double speed. Every bar line stays a bar line
 EARLY = .9                    # beats: a bar still counts as the first if its sound starts this late (an off-beat hi-hat)
 W_NET, W_SEC, W_START = 1., 1., .3                                    # say of the three sources for the "1"
@@ -227,6 +228,36 @@ def on_grid(L, t0, ibi):
     return float(w[np.abs(x - np.round(x)) < .12].sum() / w.sum())
 
 
+def off_tempo(L, ibi, span=8., tol=.03):
+    """longest run of `span` s stretches in which the network's beats are regular but at another tempo than the grid's.
+    Half and double speed count as the same tempo; stretches without a regular beat end a run. A tempo that differs in
+    what was heard so far makes the network listen to the whole track first"""
+    def away(a):
+        x = t[(t >= a) & (t < a + span)]
+        if len(x) < 8:
+            return False
+        d = np.diff(x)
+        if np.mean(np.abs(d - np.median(d)) < .04) < .8:
+            return False
+        d = np.polyfit(np.arange(len(x)), x, 1)[0] if np.all(np.abs(d - np.median(d)) < .04) else np.median(d)
+        return min(abs(ibi * m / d - 1) for m in (.5, 1, 2)) > tol
+
+    n = int(span * 50)
+    t, w = _peaks(L.beat)
+    t = t[w > .3]
+    if not any(L.have[a:a + n].all() and away(a / 50) for a in range(0, L.n - n, 50)):
+        return 0
+    for st in range(0, L.n, B.FR - 2 * B.BORDER):
+        L.listen(st - B.BORDER, .97)
+    t, w = _peaks(L.beat)
+    t = t[w > .3]
+    best = run = 0
+    for a in range(0, L.n - n, n):
+        run = run + 1 if away(a / 50) else 0
+        best = max(best, run)
+    return best
+
+
 def half_time(L, t0, ibi):
     """True if the network marks only every other beat of this grid: the tempo is half of it"""
     t, w = _peaks(L.beat)
@@ -347,9 +378,10 @@ def find_grid(y, listener=None, every=3000):
     margin = float(o[-1] - o[-2])
     heard = on_grid(L, t0, ibi)
     steady = len(off) > 0 and bool(np.mean((np.abs(off) < .006) & (w > .08)) >= .4)
-    sure = steady and margin >= CLEAR and heard >= HEARD
+    away = off_tempo(L, ibi)
+    sure = steady and margin >= CLEAR and heard >= HEARD and away < AWAY
     return dict(first=float(first), bpm=float(bpm), sure=sure, steady=steady, one=one,
-                beat0=float(t0), start=s0, margin=margin, fit=z, on_grid=heard, rival=rival,
+                beat0=float(t0), start=s0, margin=margin, fit=z, on_grid=heard, away=away, rival=rival,
                 spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(),
                 net=net.round(3).tolist(), sections=sec.round(3).tolist(), sound=st.round(3).tolist(), slices=L.slices,
                 offsets=off, weights=w)

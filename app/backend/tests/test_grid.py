@@ -45,3 +45,11 @@ def test_no_beat_gives_no_grid():
     for y in (np.zeros(0), np.zeros(22050 * 40), .1 * r.standard_normal(22050 * 40), r.standard_normal(22050 * 3)):
         g = grid.find_grid(y.astype(np.float32))
         assert g is None or not g['sure']
+
+
+def test_tempo_change_is_not_sure():
+    a, t = synth.make(918, 'kick', bpm=108., bars=48)
+    b, _ = synth.make(918, 'kick', bpm=124., bars=48)
+    assert grid.find_grid(a)['away'] == 0
+    g = grid.find_grid(np.concatenate([a, b]))
+    assert g['away'] >= grid.AWAY and not g['sure']

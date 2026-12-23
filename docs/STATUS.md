@@ -73,7 +73,8 @@ New, for module one:
   `/mnt/project-files/module-one-grid/auditions/`. Numbers 1, 3 and 9 are marked unsure; 3, 6, 8 and 10 have no answer to
   check against, so Martynas's ear counts most there.
   **Number 6 (epsilon not) is wrong**: Martynas heard it, and the track changes tempo twice, yet was marked sure. Nothing said
-  about the other nine yet. A check that flags such tracks is proposed in the module's README, not built.
+  about the other nine yet. The module now flags such tracks as unsure (branch
+  `claude/project-thread-y2u454`, on top of PR 22, not merged). Whether to grid each part separately is Martynas's call.
 
 Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 

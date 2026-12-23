@@ -81,7 +81,7 @@ track. Not timed on Martynas's Mac.
 | x137598 | half a bar off; the network changes its mind halfway | yes |
 | x141952 | one beat off; ambient opening | yes |
 | x071104 | half a bar off; the network is split | yes |
-| x114559 (epsilon not, "space funk systems 199X") | found by Martynas's ear, 23 Dec: three tempos in one file, 108 BPM to 88 s, 124 to about 175 s, then about 96. The grid fits only the first part | **no, marked sure** |
+| x114559 (epsilon not, "space funk systems 199X") | found by Martynas's ear, 23 Dec: three tempos in one file, 108 BPM to 88 s, 124 to about 175 s, then about 96. The grid fits only the first part | was marked sure; **flagged since** |
 | x113450 | one beat off; the network hears the "1" a beat late | yes |
 | Blue Hawaii (Martynas's) | **Right**: Martynas confirmed by ear on 23 Dec that the "1" is at 0.00 s, not 0.90 s | yes, though the pick was right |
 | made-up tracks | 2-beat pickups are the weak spot (5 of the 8 misses are pickups of 2 or 3 beats at half a bar off) | mostly |
@@ -90,10 +90,20 @@ track. Not timed on Martynas's Mac.
 Clips with clicks for the first five: `/mnt/project-files/module-one-grid/listen/`. A is the module's answer, B the other one.
 Each has the opening, a second of silence, then the middle. The high click is the "1".
 
-**Tempo changes can pass as sure.** `steady` needs only 40% of the 16-beat stretches to sit on the grid, and `sure` only 40% of
-the network's beats; epsilon not had 11 of 24 stretches and 57%. A possible check, **not built**: flag the track when the network's own tempo is more than
-3% off the grid's for several 8 s stretches in a row. In a trial on 44 random tracks (41 with a steady grid) epsilon not had 14
-in a row, one other track (already marked unsure) had 2, and the rest 1 or 0.
+**Tempo changes: flagged since 23 Dec, not gridded.** `steady` needs only 40% of the 16-beat stretches on the grid and `sure`
+only 40% of the network's beats, so epsilon not passed with 11 of 24 stretches and 57%. Now `off_tempo()` also looks at the network's own tempo in
+8 s stretches: 3 or more in a row that are over 3% off the grid's (half and double speed allowed) make the track `sure=False`.
+It listens to the whole track only when a stretch heard so far is off. It misses changes that fall between the
+10 s slices a minute apart, and changes under 3%. The limit was picked on 44 random tracks, then run on the rest:
+
+| Test (`rescore.py`, `syn_big.py`) | Sure before | Sure now |
+|---|---|---|
+| 350 real tracks with a clear answer (all but the 53 that can't be downloaded) | 324, all right | 323, all right |
+| 216 made-up tracks | 195, 192 right | 195, 192 right |
+
+The one that changed, x115685, does change tempo (120 to 140 BPM near 3:00), though its first marker was right. The "1" itself is unaffected: `first` and
+`bpm` are the same with and without the check. Run from the audio alone, 344 of the 350 are right; the scores above fed `grid.py`
+saved network output, and two near-ties (x154922, x117286, both marked unsure) fall the other way without it.
 
 **Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
 140); if the network marks only every other beat, the tempo is halved. The first marker is
@@ -168,6 +178,7 @@ The scripts have fixed paths (`/home/user/work`, `/home/user/data`). In order:
 | `syn_big.py PART N FROM TO OUT`, `sb.py OUT` | the large made-up set (0 to 431 used while building, 432 to 647 unseen) |
 | `cut2.py`, `nonet.py` | the checks on tracks without a clear answer |
 | `clicks.py`, `clipmk.py` | the clips with clicks |
+| `rescore.py PART N WORK OUT`, then `rescore.py OUT...` | downloads the 350 `x` tracks with a clear answer and scores `grid.py` on them from the audio; about 10 minutes on 4 cores |
 | `auditions.py OUT WORK` | 10 random tracks with the metronome, from download to clip; no fixed paths |
 
 `pipeline/grid.py` alone needs only what the app already ships: numpy, scipy, librosa, numba and the small network (MIT).
