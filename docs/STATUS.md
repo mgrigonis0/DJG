@@ -9,10 +9,11 @@ check. Times are track positions unless they are dates.
   the 20 Dec build installed.
 - **The app is being split into modules** (Martynas, 22 Dec: "change of plan, we're modularizing"). **Module one is the
   grid**: the definite first beat and the BPM. 4-beat bars only, and **no anomaly detection for now**.
-- **Module one works and is measured**: the first bar line is right on 229 of 232 test tracks (the app now: 196)
-  and on 94 of 95 fresh ones, the BPM is
-  good to about 0.002, the marker to about 1 ms on made-up tracks. Code in `pipeline/grid.py`; the app doesn't use it yet.
-  Read [`docs/experiments/module-one-grid/README.md`](experiments/module-one-grid/README.md).
+- **Module one works and is measured**: the first bar line is right on 399 of 403 real tracks with a clear answer (the app now:
+  84%) and on 208 of 216 made-up tracks. All 4 real misses are flagged as unsure. Tracks without a clear answer are harder
+  and score lower. The marker is good to about 1 ms and the BPM to about 0.002 on made-up tracks. Code in
+  `pipeline/grid.py`; the app doesn't use it yet. Read
+  [`docs/experiments/module-one-grid/README.md`](experiments/module-one-grid/README.md).
 - **Next step is Martynas's**: listen to one track (Blue Hawaii), then say whether to put module one in the app.
 - **The 16-beat grid with anomalies (PRs 18, 19) is paused**, not thrown away.
 
@@ -66,7 +67,8 @@ check. Times are track positions unless they are dates.
 
 New, for module one:
 
-- **Listen to Blue Hawaii.** Is the "1" at 0.00 s or at 0.90 s? The module says 0.00.
+- **Listen to Blue Hawaii.** Is the "1" at 0.00 s or at 0.90 s? The module says 0.00, unsure. Clips with clicks for
+  it and four other tracks: `/mnt/project-files/module-one-grid/listen/`.
 - **Say whether to put module one in the app.** It replaces the present beat and bar finder, so every track is analysed again.
 
 Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
@@ -85,7 +87,7 @@ Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 - **First marker** = the first bar line at which the music is playing. Pickup beats and silence before it are left out.
 - `find_grid(y)` returns `first`, `bpm`, `sure` (False: worth a listen) and `steady` (False: no single grid, such as live
   playing).
-- Checked on 372 tracks plus 150 fresh ones, made-up tracks with an exact grid, and tracks with silence added or the start cut off. Results,
+- Checked on 372 tracks plus 270 fresh ones, made-up tracks with an exact grid, and tracks with silence added or the start cut off. Results,
   limits, what was tried, and how to run it all again: [`module-one-grid/README.md`](experiments/module-one-grid/README.md).
 - There is no outside answer key for the "1", so the scores are against agreement between sources and answers judged by eye.
 

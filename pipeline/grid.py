@@ -348,6 +348,8 @@ def find_grid(y, listener=None, every=3000):
     heard = on_grid(L, t0, ibi)
     steady = len(off) > 0 and bool(np.mean((np.abs(off) < .006) & (w > .08)) >= .4)
     sure = steady and margin >= CLEAR and heard >= HEARD
-    return dict(first=float(first), bpm=float(bpm), sure=sure, steady=steady, one=one, beat0=float(t0), start=s0, margin=margin, fit=z, on_grid=heard, rival=rival,
+    return dict(first=float(first), bpm=float(bpm), sure=sure, steady=steady, one=one,
+                beat0=float(t0), start=s0, margin=margin, fit=z, on_grid=heard, rival=rival,
                 spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(),
-                net=net.round(3).tolist(), sections=sec.round(3).tolist(), sound=st.round(3).tolist(), slices=L.slices, offsets=off, weights=w)
+                net=net.round(3).tolist(), sections=sec.round(3).tolist(), sound=st.round(3).tolist(), slices=L.slices,
+                offsets=off, weights=w)
