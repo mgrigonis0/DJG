@@ -4,7 +4,7 @@
 
 Rule: never invent. A note must be heard by a small note network (Basic Pitch, 230 KB) AND still have energy of its own after
 louder notes have claimed their overtones. What passes only half of that is kept with sure=false or left out."""
-import sys, json, warnings
+import sys, json, warnings, tempfile
 import numpy as np, librosa, scipy.signal as ss, scipy.ndimage as nd, scipy.optimize as so
 from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import pdist
@@ -311,6 +311,13 @@ def decode(note, ons, lo=.27, on=.45, minlen=6):
     return out
 
 
+def on_disk(f, *a, block=64):
+    """f(*a), worked out in blocks of rows and kept in a file, so that long tracks fit in memory"""
+    q = f(*[v[:1] for v in a]); o = np.memmap(tempfile.TemporaryFile(), q.dtype, 'w+', shape=a[0].shape)
+    for i in range(0, len(o), block): o[i:i + block] = f(*[v[i:i + block] for v in a])
+    return o
+
+
 def find_notes(y, yc, bpm, late=0):
     r = [librosa.resample(c, orig_sr=SR, target_sr=22050) for c in yc]; g = .5 / (np.percentile(abs(np.concatenate(r)), 99.5) + 1e-9)
     o = [note_net(c * g) for c in (r[0], r[1], (r[0] + r[1]) / 2)]
@@ -318,8 +325,9 @@ def find_notes(y, yc, bpm, late=0):
     fps = 22050 / 256; cand = decode(note, ons); log('candidates', len(cand))
     # tuning: where the note network's fine pitch sits between the keys
     c = con.sum(0).reshape(-1, 3).sum(0); cents = 33.3 * (c[2] - c[0]) / c.sum()
-    n, hop = 8192, 512; L, R = stft(yc, n, hop); PL, PR = abs(L) ** 2, abs(R) ** 2; X = L * R.conj(); turn = np.exp(-2j * np.pi * np.arange(n // 2 + 1) / n * late); P = (PL + PR) / 2; nb = P.shape[0]; res = P.copy(); df = SR / n
-    n2, hop2 = 2048, 128; LC, RC = stft(yc, n2, hop2); PC = (abs(LC) ** 2 + abs(RC) ** 2) / 2; L2, R2 = stft(y, n2, hop2); P2 = (abs(L2) ** 2 + abs(R2) ** 2) / 2; df2 = SR / n2
+    n, hop = 8192, 512; L, R = stft(yc, n, hop); X = on_disk(lambda l, r: l * r.conj(), L, R); PL, PR = on_disk(lambda l: abs(l) ** 2, L), on_disk(lambda r: abs(r) ** 2, R); del L, R
+    turn = np.exp(-2j * np.pi * np.arange(n // 2 + 1) / n * late); P = on_disk(lambda l, r: (l + r) / 2, PL, PR); nb = P.shape[0]; res = on_disk(np.copy, P); df = SR / n
+    n2, hop2 = 2048, 128; power = lambda l, r: (abs(l) ** 2 + abs(r) ** 2) / 2; PC = on_disk(power, *stft(yc, n2, hop2)); P2 = on_disk(power, *stft(y, n2, hop2)); df2 = SR / n2
     # fine tuning from the strongest peaks
     m = P.mean(1); dev = []
     for i in ss.find_peaks(dB(m), prominence=8)[0]:
