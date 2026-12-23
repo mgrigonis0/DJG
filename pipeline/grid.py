@@ -7,7 +7,8 @@ first   time (s) of the first grid marker: the first bar line ("1" of a bar of 4
         Can be a few ms below 0 when the file starts on the attack of the first beat.
 bpm     the tempo, one value for the whole track. Beat k of the grid is at first + k * 60 / bpm.
 steady  False if the music does not keep to one grid (played by hand, tempo changes, no beat): don't trust the result.
-sure    False if not steady, or if two beats of the bar are nearly as likely to be the "1": worth a listen.
+sure    False if not steady, or if two beats of the bar are nearly as likely to be the "1", or if the network
+        hears its beats elsewhere: worth a listen.
 
 How it works
 1. Onsets: how suddenly each part of the spectrum gets louder, 689 times a second.
@@ -36,10 +37,11 @@ NFFT = 256
 LATE = .0016                  # s: the onset peak comes this much before the true attack (measured on synthetic drums)
 SNAP = .0015                  # BPM: a tempo this close to a whole number is that number (when the fit can't tell)
 GROUPS = (slice(0, 3), slice(3, 9), slice(9, 18), slice(18, 32))      # bass, low mid, high mid, treble of 32 mel bands
-CLEAR = .3                    # the best beat must lead the next by this much, or the network listens to all of it (and then: not sure)
+CLEAR = .4                    # the best beat must lead the next by this much, or the network listens to all of it (and then: not sure)
+HEARD = .4                    # share of the network's beats that must sit on the grid, or: not sure
 SLOW = 78.                    # BPM: slower than this is counted at double speed. Every bar line stays a bar line
 EARLY = .9                    # beats: a bar still counts as the first if its sound starts this late (an off-beat hi-hat)
-W_NET, W_SEC, W_START = 1., .8, .45                                   # say of the three sources for the "1"
+W_NET, W_SEC, W_START = 1., 1., .3                                    # say of the three sources for the "1"
 
 
 # ---- onsets ---------------------------------------------------------------------------------------------------------
@@ -152,7 +154,11 @@ def rough_grid(on, L, lo=65., hi=184.):
     r = f / f[i]
     far = (np.abs(r - 1) > .01) & (np.abs(r - 2) > .02) & (np.abs(r - .5) > .005)
     ibi = 1 / f[i]
-    t0 = -np.angle(Z[:, i].sum()) / (2 * np.pi) * ibi
+    # where in the beat: the spot most of the network's beats share. Their average would be pulled to the off-beats
+    x = np.exp(2j * np.pi * (t / ibi - np.arange(0, 1, .005)[:, None]))
+    j = int(np.argmax(np.exp(40 * (x.real - 1)) @ w))
+    m = x[j].real > .8                                                   # within a tenth of a beat
+    t0 = (j * .005 + np.angle((x[j] * w)[m].sum()) / (2 * np.pi)) * ibi
     return t0 % ibi, ibi, float(np.abs(Z[:, i].sum()) / w.sum()), float(q[far].max() / q[i])
 
 
@@ -212,6 +218,13 @@ def attack(on, t0, ibi, reach=.05):
     j = 1 + int(np.argmax(m[1:-1]))
     den = m[j - 1] - 2 * m[j] + m[j + 1]
     return (j - L + (.5 * (m[j - 1] - m[j + 1]) / den if den < 0 else 0) + (i[ok] - c[ok]).mean()) / FPS + LATE
+
+
+def on_grid(L, t0, ibi):
+    """share of the network's beats that sit on the grid (0-1)"""
+    t, w = _peaks(L.beat)
+    x = (t - t0) / ibi
+    return float(w[np.abs(x - np.round(x)) < .12].sum() / w.sum())
 
 
 def half_time(L, t0, ibi):
@@ -332,8 +345,9 @@ def find_grid(y, listener=None, every=3000):
     m = np.ceil((s0 - EARLY * ibi - (t0 + one * ibi)) / (4 * ibi))      # the first bar whose first beat has sound in it
     first = t0 + one * ibi + max(0, m) * 4 * ibi
     margin = float(o[-1] - o[-2])
+    heard = on_grid(L, t0, ibi)
     steady = len(off) > 0 and bool(np.mean((np.abs(off) < .006) & (w > .08)) >= .4)
-    return dict(first=float(first), bpm=float(bpm), sure=steady and margin >= CLEAR, steady=steady, one=one,
-                beat0=float(t0), start=s0, margin=margin, fit=z, rival=rival,
-                spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(), net=net.round(3).tolist(), sections=sec.round(3).tolist(),
-                sound=st.round(3).tolist(), slices=L.slices, offsets=off, weights=w)
+    sure = steady and margin >= CLEAR and heard >= HEARD
+    return dict(first=float(first), bpm=float(bpm), sure=sure, steady=steady, one=one, beat0=float(t0), start=s0, margin=margin, fit=z, on_grid=heard, rival=rival,
+                spread=float(np.median(np.abs(off))) if len(off) else None, score=score.round(3).tolist(),
+                net=net.round(3).tolist(), sections=sec.round(3).tolist(), sound=st.round(3).tolist(), slices=L.slices, offsets=off, weights=w)
