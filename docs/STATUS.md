@@ -9,7 +9,8 @@ check. Times are track positions unless they are dates.
   the 20 Dec build installed.
 - **The app is being split into modules** (Martynas, 22 Dec: "change of plan, we're modularizing"). **Module one is the
   grid**: the definite first beat and the BPM. 4-beat bars only, and **no anomaly detection for now**.
-- **Module one works and is measured**: the first bar line is right on 229 of 232 test tracks (the app now: 196), the BPM is
+- **Module one works and is measured**: the first bar line is right on 229 of 232 test tracks (the app now: 196)
+  and on 94 of 95 fresh ones, the BPM is
   good to about 0.002, the marker to about 1 ms on made-up tracks. Code in `pipeline/grid.py`; the app doesn't use it yet.
   Read [`docs/experiments/module-one-grid/README.md`](experiments/module-one-grid/README.md).
 - **Next step is Martynas's**: listen to one track (Blue Hawaii), then say whether to put module one in the app.
@@ -59,7 +60,7 @@ check. Times are track positions unless they are dates.
   scoring tests). The combination has **not** been run on real tracks or built for the Mac.
 - PR 20 makes the app re-analyse the whole library, at about 20 seconds a track per worker on Martynas's Mac.
 
-**Module one's pull request** (@@PR@@, into `harmonic-mixing`) contains PR 20 and PR 21, so merging it covers both.
+**Module one's pull request** ([22](https://github.com/mgrigonis0/djg/pull/22), into `harmonic-mixing`) contains PR 20 and PR 21, so merging it covers both.
 
 ## Waiting on Martynas
 
@@ -84,9 +85,9 @@ Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 - **First marker** = the first bar line at which the music is playing. Pickup beats and silence before it are left out.
 - `find_grid(y)` returns `first`, `bpm`, `sure` (False: worth a listen) and `steady` (False: no single grid, such as live
   playing).
-- Checked on 372 tracks, made-up tracks with an exact grid, and tracks with silence added or the start cut off. Results,
+- Checked on 372 tracks plus 150 fresh ones, made-up tracks with an exact grid, and tracks with silence added or the start cut off. Results,
   limits, what was tried, and how to run it all again: [`module-one-grid/README.md`](experiments/module-one-grid/README.md).
-- There is no outside answer key for the "1", so 98.7% is against agreement between sources and answers judged by eye.
+- There is no outside answer key for the "1", so the scores are against agreement between sources and answers judged by eye.
 
 ## The 16-beat grid (paused on 22 Dec)
 

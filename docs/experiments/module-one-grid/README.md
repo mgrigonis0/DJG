@@ -31,7 +31,8 @@ BPM, timing and which beat is the "1" are scored apart, because they fail for di
 |---|---|
 | The "1", 232 real tracks with a clear answer | **229 right (98.7%)**. The app's present grid, given the same tracks: 196 (84%); 15 of its 36 misses are a wrong tempo |
 | Same, by group | dev 110 of 111, held out 66 of 68, old 51-track set 44 of 44, Martynas's 9 of 9 |
-@@FRESH@@
+| **The "1", 150 fresh tracks**, picked and run after the code was finished, nothing changed since | 95 have a clear answer: **94 right (98.9%)**. The miss (x071104, half a bar) is flagged `sure=False` |
+| All 327 together, only where the module says `sure=True` | 314 of 315 right. The other 12 are flagged for a listen, 3 of them wrong |
 | 36 made-up tracks with an exactly known grid, 9 kinds of opening | First marker right on 35, all 35 within 0.8 ms. BPM within 0.002 on 35; one (83 BPM) came out at double, 166, with the right first marker |
 | 36 real tracks with silence added in front | Marker moved by exactly the silence: 36 of 36, within 0.2 ms |
 | Same 36 with the start cut off in mid-bar | The same "1" found again: 36 of 36, within 0.2 ms (1.5 ms on one that also switched between 82.5 and 165 BPM) |
@@ -46,7 +47,9 @@ track. Not timed on Martynas's Mac.
   the 232 the answer is where independent sources agree (the large network over the whole track, plus where sections change
   or where the sound starts). The other 42 were judged by eye from pictures. The module uses the small version of the same
   network, so the two can share a mistake.
-- **The rules were adjusted while looking at all of these tracks**, held-out ones included. That is why the fresh set exists.
+- **The rules were adjusted while looking at the 232 tracks**, held-out ones included. That is why the fresh set exists: 90
+  tracks by artists not used before (46 of 47 right) and 60 more dance tracks by known artists (48 of 48). The other 55
+  fresh tracks have no steady grid (18) or no clear answer (37), and are not scored.
 - 68 more tracks have a steady grid and no conflict, but too little evidence to call the answer certain. They are not scored.
 - 32 tracks have no single steady grid (live, ambient, drifting). The module returns nothing or `steady=False` for all of them.
 - 10 more have a doubtful answer; the module disagrees with the doubtful answer on 2 (Blue Hawaii, x131474).
@@ -58,6 +61,7 @@ track. Not timed on Martynas's Mac.
 | x137598 | half a bar off; the network changes its mind halfway | no |
 | x141952 | one beat off; ambient opening | yes |
 | x154922 | 3-beat pickup taken as the first bar | yes |
+| x071104 | half a bar off; the network is split (fresh set) | yes |
 | Blue Hawaii (Martynas's) | "1" at 0.00 s or at 0.90 s; the file seems to start in mid-bar | no, needs an ear |
 
 **Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
@@ -102,7 +106,8 @@ were picked, at most 5 tracks an artist (2 or 8 in the fresh set). The audio is 
 Martynas's own files, which can't be shared.
 
 `answers-by-eye.csv` holds the by-eye answers: `one` is the beat (0 to 3, counted from the first beat of the file) that is the
-"1", empty where it can't be told; `sure` is 1 when the answer is clear. `answers.csv` has all of them.
+"1", empty where it can't be told; `sure` is 1 when the answer is clear. `answers.csv` has all of them, and `answers-fresh.csv` those of the
+fresh set.
 
 ## Running it again
 
@@ -113,6 +118,7 @@ The scripts have fixed paths (`/home/user/work`, `/home/user/data`). In order:
 | `select_tracks.py`, `fetch.py` | pick the tracks and download each from the big FMA zip by byte range |
 | `feats.py PART N` | decode, and run both networks over whole tracks (about 40 s a track and core; set `OMP_NUM_THREADS=1`) |
 | `ship.py PART N OUT` | run `grid.py` on those saved network outputs (all 372 tracks in a minute on 4 cores) |
+| `fetch_fresh.py`, `feats_fresh.py`, `sheet_fresh.py` | the same for the fresh set |
 | `ref.py PART N OUT`, then `cons.py` | whole-track evidence; the tracks where the sources agree |
 | `sheet.py` | the pictures used to judge the rest by eye |
 | `final.py OUT` | the scores above |
