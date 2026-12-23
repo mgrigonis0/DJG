@@ -69,7 +69,9 @@ check. Times are track positions unless they are dates.
 New, for module one:
 
 - **Listen to 10 random tracks** with module one's metronome (asked for on 23 Dec; made by
-  `docs/experiments/module-one-grid/auditions.py`).
+  `docs/experiments/module-one-grid/auditions.py`, listed in `auditions.csv` beside it). Clips:
+  `/mnt/project-files/module-one-grid/auditions/`. Numbers 1, 3 and 9 are marked unsure; 3, 6, 8 and 10 have no answer to
+  check against, so Martynas's ear counts most there.
 
 Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 
