@@ -81,6 +81,7 @@ track. Not timed on Martynas's Mac.
 | x137598 | half a bar off; the network changes its mind halfway | yes |
 | x141952 | one beat off; ambient opening | yes |
 | x071104 | half a bar off; the network is split | yes |
+| x114559 (epsilon not, "space funk systems 199X") | found by Martynas's ear, 23 Dec: three tempos in one file, 108 BPM to 88 s, 124 to about 175 s, then about 96. The grid fits only the first part | **no, marked sure** |
 | x113450 | one beat off; the network hears the "1" a beat late | yes |
 | Blue Hawaii (Martynas's) | **Right**: Martynas confirmed by ear on 23 Dec that the "1" is at 0.00 s, not 0.90 s | yes, though the pick was right |
 | made-up tracks | 2-beat pickups are the weak spot (5 of the 8 misses are pickups of 2 or 3 beats at half a bar off) | mostly |
@@ -88,6 +89,11 @@ track. Not timed on Martynas's Mac.
 
 Clips with clicks for the first five: `/mnt/project-files/module-one-grid/listen/`. A is the module's answer, B the other one.
 Each has the opening, a second of silence, then the middle. The high click is the "1".
+
+**Tempo changes can pass as sure.** `steady` needs only 40% of the 16-beat stretches to sit on the grid, and `sure` only 40% of
+the network's beats; epsilon not had 11 of 24 stretches and 57%. A possible check, **not built**: flag the track when the network's own tempo is more than
+3% off the grid's for several 8 s stretches in a row. In a trial on 44 random tracks (41 with a steady grid) epsilon not had 14
+in a row, one other track (already marked unsure) had 2, and the rest 1 or 0.
 
 **Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
 140); if the network marks only every other beat, the tempo is halved. The first marker is

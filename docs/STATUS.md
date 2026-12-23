@@ -72,6 +72,8 @@ New, for module one:
   `docs/experiments/module-one-grid/auditions.py`, listed in `auditions.csv` beside it). Clips:
   `/mnt/project-files/module-one-grid/auditions/`. Numbers 1, 3 and 9 are marked unsure; 3, 6, 8 and 10 have no answer to
   check against, so Martynas's ear counts most there.
+  **Number 6 (epsilon not) is wrong**: Martynas heard it, and the track changes tempo twice, yet was marked sure. Nothing said
+  about the other nine yet. A check that flags such tracks is proposed in the module's README, not built.
 
 Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 
