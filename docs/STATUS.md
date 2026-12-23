@@ -1,4 +1,4 @@
-# Project status, 22 Dec 2026
+# Project status, 23 Dec 2026
 
 Written so that someone with none of the chats can carry on. "Martynas" is the owner and the DJ whose ear is the final
 check. Times are track positions unless they are dates.
@@ -7,10 +7,13 @@ check. Times are track positions unless they are dates.
 
 - **The app works.** SHP-Harmo is a Mac app that suggests what to mix next by harmony, key, BPM and energy. Martynas has
   the 20 Dec build installed.
-- **The work now is the 16-beat grid**: splitting any track into 16-beat blocks as reliably as possible.
-  Martynas: "the grid is our top priority now".
-- **Three pull requests (18, 19, 20) are finished and waiting for review.** None is in a build yet.
-- **Next step is Martynas's**: listen to two tracks, and say whether to merge and build. See "Waiting on Martynas".
+- **The app is being split into modules** (Martynas, 22 Dec: "change of plan, we're modularizing"). **Module one is the
+  grid**: the definite first beat and the BPM. 4-beat bars only, and **no anomaly detection for now**.
+- **Module one works and is measured**: the first bar line is right on 229 of 232 test tracks (the app now: 196), the BPM is
+  good to about 0.002, the marker to about 1 ms on made-up tracks. Code in `pipeline/grid.py`; the app doesn't use it yet.
+  Read [`docs/experiments/module-one-grid/README.md`](experiments/module-one-grid/README.md).
+- **Next step is Martynas's**: listen to one track (Blue Hawaii), then say whether to put module one in the app.
+- **The 16-beat grid with anomalies (PRs 18, 19) is paused**, not thrown away.
 
 ## Where the project is going
 
@@ -21,6 +24,8 @@ check. Times are track positions unless they are dates.
 3. **21 Dec, the current aim: algorithmic mixing.** Tracks become strings of 16-beat blocks. Later each block gets tags
    (drums or not, harmonic complexity, thickness) and blocks are matched between tracks. Tags are parked until the grid
    is right. Martynas describes this as "just one part of much bigger project".
+4. **22 Dec, change of plan: modules.** One function at a time, each made as reliable as it can be before the next.
+   Module one is the grid. Module two has not been named.
 
 ## Branches
 
@@ -32,6 +37,7 @@ check. Times are track positions unless they are dates.
 | `claude/project-thread-ycrr26` | PR 18 |
 | `claude/project-thread-mz1r6s` | PR 19, built on `claude/phrase-grid-16-beats` (same commit as PR 18) |
 | `claude/beat-tempo-fix` | PR 20 |
+| `claude/project-thread-9m8ons` | **Module one.** Contains PR 20 and PR 21 |
 | `claude/project-thread-8yqicp` | PR 4 |
 
 ## Open pull requests
@@ -53,7 +59,16 @@ check. Times are track positions unless they are dates.
   scoring tests). The combination has **not** been run on real tracks or built for the Mac.
 - PR 20 makes the app re-analyse the whole library, at about 20 seconds a track per worker on Martynas's Mac.
 
+**Module one's pull request** (@@PR@@, into `harmonic-mixing`) contains PR 20 and PR 21, so merging it covers both.
+
 ## Waiting on Martynas
+
+New, for module one:
+
+- **Listen to Blue Hawaii.** Is the "1" at 0.00 s or at 0.90 s? The module says 0.00.
+- **Say whether to put module one in the app.** It replaces the present beat and bar finder, so every track is analysed again.
+
+Older, from the 16-beat grid. Only 2 still matters while anomalies are paused:
 
 1. **Listen to two tracks.** Are there really extra beats here?
    - Pierlo, "Deleuze": 8 extra beats at 0:10–0:15 and 8 more at about 2:26. Doubtful: with both, the middle of the
@@ -64,7 +79,16 @@ check. Times are track positions unless they are dates.
 2. **Review and merge PRs 18, 19 and 20.**
 3. **Say whether to make a Mac build with all three.** This was offered and not answered.
 
-## The 16-beat grid
+## Module one: the grid
+
+- **First marker** = the first bar line at which the music is playing. Pickup beats and silence before it are left out.
+- `find_grid(y)` returns `first`, `bpm`, `sure` (False: worth a listen) and `steady` (False: no single grid, such as live
+  playing).
+- Checked on 372 tracks, made-up tracks with an exact grid, and tracks with silence added or the start cut off. Results,
+  limits, what was tried, and how to run it all again: [`module-one-grid/README.md`](experiments/module-one-grid/README.md).
+- There is no outside answer key for the "1", so 98.7% is against agreement between sources and answers judged by eye.
+
+## The 16-beat grid (paused on 22 Dec)
 
 ### Rules Martynas set
 

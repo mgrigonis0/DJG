@@ -9,6 +9,7 @@ before re-running one.
 
 | Folder | What it holds | Read first |
 |---|---|---|
+| `module-one-grid/` | **23 Dec, the newest work:** the first marker and BPM (`pipeline/grid.py`), its tests, answers and licences | `README.md` |
 | `phrase-detection/` | Phrase finder rework, 20 Dec (the final `seg*.py` became PR 14/16; drop and outro markers were not adopted) | `README.md` |
 | `phrase-detection/grid16/` | Prototypes of the 16-beat grid in PR 19 | |
 | `phrase-detection/beat-fix/` | Tempo ratio and drift fixes in PR 20 | `results.md` |
