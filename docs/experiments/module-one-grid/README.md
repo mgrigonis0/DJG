@@ -105,6 +105,24 @@ The one that changed, x115685, does change tempo (120 to 140 BPM near 3:00), tho
 `bpm` are the same with and without the check. Run from the audio alone, 344 of the 350 are right; the scores above fed `grid.py`
 saved network output, and two near-ties (x154922, x117286, both marked unsure) fall the other way without it.
 
+**Test tracks that change tempo** (23 Dec; found by listening to 227 of the 228 test tracks without a clear answer from end to end, plus the
+flags above; checked by whether the hits keep a grid at one tempo and not the other. None checked by ear yet but epsilon not):
+
+| Track | What it does |
+|---|---|
+| x114559 epsilon not, "space funk systems 199X" | 108, 124 at 1:31, 96 at 3:01 |
+| x058341 Immortal Beats, "Oh Wee" | 88 and 84 in turn, five changes: about 0:55, 1:19, 2:03, 2:25, 3:08 |
+| x022457 Henry Homesweet, "Okiirobo Navigation System" | 150, 180 at about 2:14 |
+| x129845 Boni Clyde, "Deal With My Swag" | 77.6, 83.5 at about 1:56 |
+| x062671 Jahzzar, "Striped blue vinyl" | 70, 90 at about 0:25, 70 at about 4:40 |
+| x115685 ZAIRE, "Las lluvias de Ranchipur" | 120, 140 at about 3:00 |
+| x095711 The Kollaborator, "A Taste Of The Old Country" | 180 to about 2:35, slows, 168 from about 3:07 |
+| x132439 Nihilore, "Support Me in This Moment..." | probably 110, 85.5 at about 2:40; quiet opening |
+| x093519 Moon Veil (093520 to 093523 are the same file) | slows bit by bit, 205 to 185, 6:00 to 8:00: no step |
+| x137051 S-B-J, "Be As Terror - Beast Error" | wanders between about 120 and 125: no step |
+
+The network alone also reported false changes, mostly 3:2 readings (120 heard as 180), and x071804 (heard as 180, the hits keep 160).
+
 **Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
 140); if the network marks only every other beat, the tempo is halved. The first marker is
 the same either way, except after a pickup. The 83 BPM made-up track that comes out at 166 is **not fixed, on purpose**: 20 of
