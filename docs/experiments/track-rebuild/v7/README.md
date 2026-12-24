@@ -29,3 +29,10 @@ stopped early), 77.4 at the end of the fifth, 78.4 a third of the way in. Differ
 
 **Whole tracks, true notes not known.** I Felt Love: 640 to 878 notes, sound left -6.9 to -8.7 dB. Loos: 2,364 to 3,081 notes, sound left -10.8 to -9.3 dB, because fewer bass notes are written.
 Notes near a sixteenth of the grid: I Felt Love 69% to 88%, Loos 80% to 97%.
+
+**Fixed after the first run.** A note wholly hidden under louder ones got a share of nothing: its loudness was written as about -120 dB, and one such note made the overtone recipe of its sound empty (NaN). Older versions had this too. It now gets a quarter of what sounds there.
+
+**Harmony, 1,048 bars of the 37 songs** (`rebuild/harm.py`). A note name that fills 30% or more of the notes in a bar is missing from the file in 2.3% of cases, 5.4% for names that fill 15 to 30%. 9.1% of bars lack a name of 15% or more, 17 songs have no such bar.
+3.2% of bars hold an invented name of 10% or more. With only the notes marked sure, 27% of bars lack a prominent name, so all notes should be used, the unsure ones with less weight.
+
+**Rebuild** (`../play.py`, `rebuild/spots.py`, `rebuild/make.py`): three spots of 20 seconds per track, chosen and played from the file only.

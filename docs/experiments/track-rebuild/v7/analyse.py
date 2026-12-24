@@ -403,8 +403,9 @@ def find_notes(y, yc, yn, hits, ib, late=0):
             nb_ = [x[k] for k in (h - 1, h + 1, h + 2) if k < len(x)]; c[h] = min(x[h], 4 * np.exp(np.mean(np.log(np.array(nb_) + 1e-14))), usual[reg(q['p'])][h] * x[0])
         i, j = span(q)
         for (a, b), y_, c_ in zip(q['bins'], x, c): res[a:b, i - 3:j + 3] *= max(0, 1 - c_ / (y_ + 1e-20))
+        if c.sum() < .1 * q['raw'].sum(): c = np.maximum(c, .25 * q['raw'])      # wholly hidden under louder notes: its own share cannot be told, so a quarter of what sounds there
         q['x'] = c; q['lv'] = c.sum(); l = r_ = xx = x0 = 0
-        for (a, b), w in list(zip(q['bins'], c / (x + 1e-20)))[:8]:
+        for (a, b), w in list(zip(q['bins'], np.minimum(1, c / (x + 1e-20))))[:8]:
             l += PL[a:b, i:j].sum() * w; r_ += PR[a:b, i:j].sum() * w; xx += X[a:b, i:j].sum().real * w; x0 += (X[a:b, i:j] * turn[a:b, None].conj()).sum().real * w
         q['pan'] = float(np.clip(dB(r_ / (l + 1e-20)), -15, 15)); n_ = np.sqrt(l * r_ + 1e-20); q['corr_late'], q['corr0'] = float(xx / n_), float(x0 / n_); q['corr'] = q['corr_late']
         k = np.argsort(-c[:6])[:3]; a, b = int(q['t'] * SR / hop2), int(q['e'] * SR / hop2); ext = int(.5 * SR / hop2)      # movement over time, from its strongest partials
