@@ -17,6 +17,39 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
 
+## Version 5: notes and drums judged by trained models
+
+Hand-made checks are replaced by small LightGBM models that learned from tracks with known notes. `weigh.py` measures every place where a note
+could start, `notes.py` asks the model twice (alone, then knowing the neighbours), `pick.py` chooses, `holds.py` reads the length, `hits.py` finds
+drum hits and kicks. The scripts that prepared the material, trained and scored are in `training/` (paths are those of the work folder).
+
+A mistake present since version 2 is fixed: the "note" and "start" outputs of Basic Pitch were told apart by their sums, which swapped them on many tracks.
+
+Scored once with the final settings on 8 mshoxxDB songs never used for training or choices, one minute each. The kick family rule was changed after a
+first look at these songs, because of I Felt Love, and not tuned on them:
+
+| | Version 4 | Version 5 |
+|---|---|---|
+| note starts heard, by name | 41% | 62% |
+| note starts heard, exact octave | 14% | 26% |
+| written notes with no such start | 25.7% | 8.9% |
+| written notes whose name is not sounding | 6.1% | 1.4% |
+| drum hits caught | 68% | 81% |
+| written hits with no drum there | 7.6% | 6.8% |
+| kicks caught | 70% | 76% |
+| written kicks with no kick there | 5.9% | 14.0% |
+| made-up house track, starts heard / no such start | 76% / 13.6% | 94% / 2.9% |
+| time, that track (63 s) | 53 s | 59 s |
+
+Step back: on the two real house tracks without known notes, version 5 writes fewer notes (I Felt Love 1,014 to 760, Loos 782 to 424) and cancels less
+(clips: 12.5 to 6.7 dB and 9.2 to 6.6 dB). How many of the missing notes were real is not known.
+
+Tried and left out: averaging models, a fine look at the gap between repeated notes, listening again after cancelling, more training songs (worse on house),
+a lower threshold for bass (7 to 10% false starts, nothing more found), the drum-body filter. Most missed notes are the same key struck again at once.
+
+The model files are not in this repository. They learned from mshoxxDB, which is CC BY-NC-SA 4.0 (non-commercial), so check the licence, or train again on
+other material, before using them in a product. `analyse.py` expects them next to it. Needs `lightgbm`.
+
 ## Version 4 (format 0.3): glides left out, missed notes
 
 - Glides are cancelled along their path but never written down: no note, no path, no mark (`settle.py`). Only settled pitches become

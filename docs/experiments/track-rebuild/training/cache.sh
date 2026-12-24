@@ -1,0 +1,2 @@
+cd /home/user/w; . v5/sets.sh; export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+(for n in ${@:-$DEV $VAL}; do d=ref/ex; [[ $n == syn* ]] && d=syn; echo "$d/$n.wav|$d/$n.grid.json|v5/c/$n.npz"; done; [ -z "$1" ] && for v in c d e g; do echo "v3/d/$v.wav|v3/d/grid_$v.json|v5/c/made_$v.npz"; done) | xargs -P4 -I{} bash -c 'IFS="|" read a b c <<< "{}"; [ -f "$b" ] || python3 v2/grid_out.py "$a" "$b" 2>/dev/null; [ -f "$c" ] || CACHE="$c" python3 v5/analyse.py "$a" "$b" /dev/null 2>/dev/null; ls -la "$c" | cut -c20-'
