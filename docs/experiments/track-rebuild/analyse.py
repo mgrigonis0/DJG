@@ -280,9 +280,7 @@ def note_net(y22):
         for j, v in enumerate(s.run(None, {s.get_inputs()[0].name: W[i:i + 16]})): o[j].append(v)
     o = [np.concatenate(v) for v in o]; k = np.arange(len(y22) // 256 + 1) * 256 + ov * 128          # each frame from the window that holds it, at its true time
     w_ = np.clip((k - ov * 128) // hop, 0, len(W) - 1); j_ = np.clip(np.round((k - w_ * hop) / 256).astype(int), 0, o[0].shape[1] - 1); un = lambda v: v[w_, j_]
-    two = [un(v) for v in o if v.shape[2] == 88]; con = [un(v) for v in o if v.shape[2] == 264][0]
-    # which of the two 88-wide outputs is the note one: it is active for longer
-    a, b = two; note, ons = (a, b) if a.sum() > b.sum() else (b, a)
+    by = dict(zip(nm, map(un, o))); ons, note, con = [by[f'StatefulPartitionedCall:{k}'] for k in (2, 1, 0)]      # by name, as in Basic Pitch's own code
     return note, ons, con
 
 
