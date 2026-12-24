@@ -15,12 +15,17 @@ import onnxruntime as ort, os, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cancel import drums_out, notes_out, spec
 from lines import find_lines, lines_out, notes_of, overtones_out
+from settle import passing, DT
 warnings.filterwarnings('ignore')
 SR = 44100
 EDGES = [20, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 12000, 20000]
 BP = '/home/user/w/bp/x/basic_pitch/saved_models/icassp_2022/nmp.onnx'
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
+BASS = 48                                                                 # below C3 is searched first
+STEP = int(os.environ.get('STEP', 3))      # which of the later improvements are on, to measure what each one gives and costs
+LO, ON = [float(v) for v in os.environ.get('FAINT', '.27,.45').split(',')]
+DUMP = None; REJECTED = ('parent', 'claimed', 'octave ghost')
 dB = lambda p: 10 * np.log10(np.maximum(p, 1e-12))
 r1 = lambda v, n=1: round(float(v), n)
 log = lambda *a: print(*a, file=sys.stderr, flush=True)
@@ -305,11 +310,78 @@ def on_disk(f, *a, block=64):
     return o
 
 
-def find_notes(y, yc, bpm, late=0, drum_times=()):
-    r = [librosa.resample(c, orig_sr=SR, target_sr=22050) for c in yc]; g = .5 / (np.percentile(abs(np.concatenate(r)), 99.5) + 1e-9)
-    o = [note_net(c * g) for c in (r[0], r[1], (r[0] + r[1]) / 2)]
-    note, ons, con = [np.max([v[i] for v in o], 0) for i in range(3)]
-    fps = 22050 / 256; cand = decode(note, ons); log('candidates', len(cand))
+class Evidence:
+    """what speaks for a note apart from everything already found: only its partials that no other found note could have made, here and in the same place of other bars"""
+    def __init__(self, P2, P4, others, bar):
+        self.P2, self.P4, self.bar = P2, P4, bar; self.o = sorted(others, key=lambda k: k['t']); self.t = np.array([k['t'] for k in self.o]); self.e = np.array([k['e'] for k in self.o]); self.f = np.array([k['f0'] for k in self.o]); self.end = P2.shape[1] * 128 / SR
+
+    def free(self, f0, t, e, struck=False, H=8):
+        """struck: only notes that start together with it count against it, since an overtone that was already sounding does not come up by itself"""
+        on = ((abs(self.t - t) < .1) if struck else (self.t < e - .02) & (self.e > t - .05)) if len(self.t) else np.zeros(0, bool); f = self.f[on]; f = f[abs(12 * np.log2(f / f0)) > .5] if len(f) else f; out = []
+        for h in range(1, H + 1):
+            if h * f0 > 9000: break
+            r = h * f0 / f if len(f) else np.zeros(0); k = np.round(r); near = abs(r - k) * f < np.maximum(14, .02 * h * f0)
+            if not (near & (k >= 1) & (k <= 14)).any(): out.append(h)
+        return out
+
+    def see(self, f0, t, hs, held=.25):
+        """per free partial: dB it comes up at t, and dB it stands above what lies beside it"""
+        j = int(t * SR / 128); a, b = int(t * SR / 512) + 2, int((t + min(held, .3)) * SR / 512) + 1
+        if j < 60 or b + 2 >= self.P4.shape[1] or j + 80 > self.P2.shape[1]: return None
+        up, ab = [], []
+        for h in hs:
+            c = h * f0 * 2048 / SR; x = self.P2[int(c - 1):int(c + 3), j - 45:j + 60].sum(0); up.append(dB(np.median(x[55:95])) - dB(np.median(x[2:34])))
+            c = h * f0 * 4096 / SR; i = int(round(c)); w = 1 if h * f0 < 1200 else 2; q = self.P4[max(0, i - 9):i + 10, a:max(b, a + 2)].mean(1); m = min(i, 9); ab.append(dB(q[max(0, m - w):m + w + 1].max()) - dB(np.median(np.r_[q[:max(1, m - 3)], q[m + 4:]])))
+        return np.array(up), np.array(ab)
+
+    def starts(self, q, most=3):
+        """where inside a candidate do its low partials come up together: the network often puts the start of a quiet note at the chord before or behind it"""
+        a = max(60, int((q['t'] - .06) * SR / 128)); b = min(self.P2.shape[1] - 80, int((max(q['t'] + .1, q['e'] - .12)) * SR / 128)); 
+        if b - a < 4: return [q['t']]
+        L = []
+        for h in range(1, 6):
+            c = h * q['f0'] * 2048 / SR; x = dB(nd.uniform_filter1d(self.P2[int(c - 1):int(c + 3), a - 45:b + 70].sum(0), 24)); n = b - a; L.append(x[45 + 28:45 + 28 + n] - x[45 - 28:45 - 28 + n])
+        m = np.sort(np.array(L), 0)[2]; pk = ss.find_peaks(np.r_[-99, m, -99], height=2.5, distance=20)[0] - 1; pk = sorted(pk, key=lambda i: -m[i])[:most]
+        return [q['t']] + [float((a + i) * 128 / SR) for i in pk if abs((a + i) * 128 / SR - q['t']) > .03]
+
+    def again(self, q, hs, struck=False):
+        """best repeat period: in how many of the other bars at that distance does the same thing start in the same place"""
+        best = (0, 0)
+        for d in (1, 2, 4, 8):
+            n = m = 0
+            for k in [k for k in range(-6, 7) if k]:
+                t = q['t'] + k * d * self.bar
+                if t < .3 or t > self.end - .5: continue
+                h2 = [h for h in hs if h in self.free(q['f0'], t, t + .2, struck)] or hs; s = self.see(q['f0'], t, h2)
+                if s is None: continue
+                m += 1; n += np.median(s[0]) > 2.5 and np.median(s[1]) > 6 and (s[1] > 5).mean() > .6
+            if m >= 3 and n / m > best[0] / max(1, best[1]) - 1e-9 and n >= best[0] * (n / m > best[0] / max(1, best[1]) + .15): best = (n, m)
+        return best
+
+    def proof(self, q, repeats):
+        """accepted only if two or more of its lowest partials start with it, stand clear, and belong to nothing else that starts there"""
+        if any(k['p'] == q['p'] and min(k['e'], q['e']) - max(k['t'], q['t']) > .3 * min(q['e'] - q['t'], k['e'] - k['t']) for k in self.o): return None
+        hs = self.free(q['f0'], q['t'], q['e'], True, 5); s = self.see(q['f0'], q['t'], hs) if hs and min(hs) <= 3 else None
+        if s is None or np.median(s[1]) <= 5 or ((s[0] > 3) & (s[1] > 5)).sum() < 2: return None
+        u = float(np.median(s[0]))
+        if u <= (2 if repeats else 4): return None
+        if repeats:                                                      # the same thing starting in the same place of other bars
+            n, m = self.again(q, self.free(q['f0'], q['t'], q['e'], True), True); r = n / max(1, m)
+            if not (r >= .3 and n >= 2 or u > 10 and m < 3): return None
+        else: r = 0.
+        return dict(up=u, again=r, partials=dict(zip(hs, s[0])))
+
+
+def find_notes(y, yc, yn, bpm, late=0, drum_times=(), lo=0, hi=128, nets=None, seed=(), yo=None, rest=()):
+    r = [librosa.resample(c, orig_sr=SR, target_sr=22050) for c in (yc if yo is None else yo)]; g = .5 / (np.percentile(abs(np.concatenate(r)), 99.5) + 1e-9)
+    o = [note_net(c * g) for c in ((r[0], r[1], (r[0] + r[1]) / 2) if True else ((r[0] + r[1]) / 2,))]
+    note, ons, con = nets_ = [np.max([v[i] for v in o], 0) for i in range(3)]
+    fps = 22050 / 256; cand = [c for c in (decode(note, ons, LO, ON) if nets and STEP >= 4 else decode(note, ons)) if lo <= c[2] < hi]
+    if nets:                                                             # heard with the bass, plus what is only heard once the bass is gone
+        full = [c for c in decode(*nets[:2]) if lo <= c[2] < hi]; at = {}
+        for c in full: at.setdefault(c[2], []).append(c)
+        cand = [c + [1] for c in cand if not any(min(c[1], d[1]) - max(c[0], d[0]) > .2 * (c[1] - c[0]) for d in at.get(c[2], []))]
+    log('candidates', len(cand))
     # tuning: where the note network's fine pitch sits between the keys
     c = con.sum(0).reshape(-1, 3).sum(0); cents = 33.3 * (c[2] - c[0]) / c.sum()
     n, hop = 8192, 512; L, R = stft(yc, n, hop); X = on_disk(lambda l, r: l * r.conj(), L, R); PL, PR = on_disk(lambda l: abs(l) ** 2, L), on_disk(lambda r: abs(r) ** 2, R); del L, R
@@ -326,7 +398,8 @@ def find_notes(y, yc, bpm, late=0, drum_times=()):
         z = (np.exp(2j * np.pi * dev[:, 0]) * dev[:, 1] ** .5).sum() / (dev[:, 1] ** .5).sum(); tune = float(np.angle(z) / 2 / np.pi) if abs(z) > .5 else 0.
     A4 = 440 * 2 ** (tune / 12)
     N = []; end = y.shape[1] / SR - .15; dt_ = np.array(sorted(drum_times) or [-9.]); moved = 0
-    for u, v, p, conf, oc in cand:
+    trace = [] if os.environ.get('TRACE') else None; fate = lambda q, w: q.update(fate=w) or trace is not None and trace.append((w, q['t'], q['e'], q['p'], q.get('conf'), q.get('f1'), q.get('own'), q.get('rise')))
+    for u, v, p, conf, oc, *extra in cand:
         a, b = u / fps, min(v / fps, end)
         if b - a < .06: continue
         f0 = A4 * 2 ** ((p - 69) / 12); hs = [h for h in range(1, 17) if h * f0 < 16000]
@@ -345,12 +418,14 @@ def find_notes(y, yc, bpm, late=0, drum_times=()):
         j0 = int(st * SR / hop2); lev = lambda u, v: dB(np.median(sum(PC[int(q - 1):int(q + 3), max(0, j0 + int(u * SR / hop2)):max(1, j0 + int(v * SR / hop2))].sum(0) for q in c2)) + 1e-13) if j0 + int(u * SR / hop2) > 0 else -130.
         jump = float(max(lev(.07, .12), lev(.12, .22)) - lev(-.11, -.03)); PCs = PC; lev2 = lambda u, v: dB(np.median(sum(P2[int(q - 1):int(q + 3), max(0, j0 + int(u * SR / hop2)):max(1, j0 + int(v * SR / hop2))].sum(0) for q in c2)) + 1e-13) if j0 + int(u * SR / hop2) > 0 else -130.
         jump = min(jump, float(lev2(.12, .24) - lev2(-.13, -.03)))
-        N.append(dict(jump=jump, t=st, e=max(b, st + .08), p=p, conf=conf, oc=oc, rise=rise, f0=f0, bins=bins))
+        N.append(dict(fate='kept', extra=bool(extra), jump=jump, t=st, e=max(b, st + .08), p=p, conf=conf, oc=oc, rise=rise, f0=f0, bins=bins))
     N = [q for q in N if int(q['t'] * SR / hop) + 3 < P.shape[1]]
     by = {}
     for q in sorted(N, key=lambda q: q['t']): by.setdefault(q['p'], []).append(q)
     N = []
     for p, l in by.items():                                              # a held note that the network cut in pieces is one note: nothing got louder at the cut
+        l = [q for q in l if not q['extra'] or not any(-.12 < q['t'] - o['e'] < .12 or -.12 < o['t'] - q['e'] < .12 for o in seed if o['p'] == p) or (q['rise'] > .6 and q['jump'] > 3)]     # not the ringing end or the start of what was already heard
+        if os.environ.get('SHOW') and p == int(os.environ['SHOW']): log('SHOW', *[(round(q['t'], 2), round(q['e'], 2), q['extra'], round(q['rise'], 1), round(q['jump'], 1), round(q['oc'], 1)) for q in l if q['t'] < 24])
         for q in l:
             o = N[-1] if N and N[-1]['p'] == p else None
             keep_ = False
@@ -359,10 +434,10 @@ def find_notes(y, yc, bpm, late=0, drum_times=()):
                 e = nd.uniform_filter1d(sum(PC[int(h * q['f0'] / df2 - 1):int(h * q['f0'] / df2 + 3), i0:i1].sum(0) for h in range(1, 6)), 5)
                 er = nd.uniform_filter1d(sum(P2[int(h * q['f0'] / df2 - 1):int(h * q['f0'] / df2 + 3), i0:i1].sum(0) for h in range(1, 6)), 5)
                 if m_ > 6 and len(e) > m_ + 10: keep_ = dB(er[m_ // 2:].min() + 1e-13) > dB(np.median(er[:m_]) + 1e-13) - 4.5 and q['jump'] < 3
-            if o and q['rise'] <= .4 and q['jump'] < 3 and q['t'] - o['e'] < .15: o['e'] = max(o['e'], q['e']) if keep_ else o['e']; continue   # no start of its own: the ringing end of the note before
-            if o and q['t'] - o['e'] < .06 and q['rise'] < .35 and q['e'] - q['t'] < .22 and q['jump'] < 3: continue        # the ringing end of the note before
+            if o and q['rise'] <= .4 and q['jump'] < 3 and q['t'] - o['e'] < .15: o['e'] = max(o['e'], q['e']) if keep_ else o['e']; fate(q, 'ringing end'); continue   # no start of its own: the ringing end of the note before
+            if o and q['t'] - o['e'] < .06 and q['rise'] < .35 and q['e'] - q['t'] < .22 and q['jump'] < 3: fate(q, 'ringing end'); continue        # the ringing end of the note before
             if keep_:
-                w1, w2 = o['e'] - o['t'], q['e'] - q['t']; o['conf'] = (o['conf'] * w1 + q['conf'] * w2) / (w1 + w2); o['e'] = q['e']
+                w1, w2 = o['e'] - o['t'], q['e'] - q['t']; o['conf'] = (o['conf'] * w1 + q['conf'] * w2) / (w1 + w2); o['e'] = q['e']; fate(q, 'joined')
             else: N.append(q)
     log('starts taken off a drum hit', moved); log('after joining held notes', len(N))
     span = lambda q: (int(q['t'] * SR / hop) + 3, max(int(q['t'] * SR / hop) + 5, int(q['e'] * SR / hop) - 3))
@@ -375,27 +450,32 @@ def find_notes(y, yc, bpm, late=0, drum_times=()):
     for r in range(5):
         V = np.array([dB(np.r_[q['raw'], np.full(16 - len(q['raw']), 1e-14)]) - dB(q['raw'][0]) for q in N if reg(q['p']) == r and q['conf'] > .45 and q['raw'][0] > .05 * q['s0']])
         usual[r] = 10 ** ((np.percentile(V, 30, 0) + 3) / 10) if len(V) > 8 else np.full(16, 1.)
-    N.sort(key=lambda q: -(q['s0'] * (1 + .5 * (q['p'] < 48))))
+    N = sorted(list(seed) + N, key=lambda q: -(q['s0'] * (1 + .5 * (q['p'] < 48))))
     kept = []
     for q in N:
         x = partials(q, res); own = x[:6].sum() / (q['raw'][:6].sum() + 1e-20); f1 = x[0] / (q['raw'][0] + 1e-20)
-        parent = [k for k in kept if min(k['e'], q['e']) - max(k['t'], q['t']) > .6 * (q['e'] - q['t']) and any(abs(12 * np.log2(q['f0'] / k['f0'] / h)) < .35 for h in range(2, 13)) and k['x'][:3].sum() > q['raw'][0] * .5]
-        dup = [k for k in kept if k['p'] == q['p'] and min(k['e'], q['e']) - max(k['t'], q['t']) > .3 * (q['e'] - q['t'])]
+        if not q.get('seed'):
+            parent = [k for k in kept if min(k['e'], q['e']) - max(k['t'], q['t']) > .6 * (q['e'] - q['t']) and any(abs(12 * np.log2(q['f0'] / k['f0'] / h)) < .35 for h in range(2, 13)) and k['x'][:3].sum() > q['raw'][0] * .5]
+            dup = [k for k in kept if k['p'] == q['p'] and min(k['e'], q['e']) - max(k['t'], q['t']) > .3 * (q['e'] - q['t'])]
 
-        if dup: continue
-        same = any(abs(k['t'] - q['t']) < .07 for k in parent)
-        # an octave-below ghost: its own fundamental and odd partials are missing
-        odd = x[0::2][:3].sum(); even = x[1::2][:3].sum()
-        if odd < .02 * even and x[0] < .01 * even: continue
-        if q['raw'][0] < .03 * q['s0']: continue                              # nothing at its own pitch
-        fresh = q['conf'] > .48 and q['rise'] > 1.1 and not same            # struck on its own, at a moment nothing below it started
-        if f1 < .35 and own < .45 and not fresh: continue
-        if parent and same and (f1 < .5 or q['conf'] < .42): continue
-        q['sure'] = bool(q['conf'] > .45 and f1 > .5 and (q['rise'] > .5 or q['oc'] > .5) and not (parent and same and q['conf'] < .55))
+            q['f1'], q['own'] = f1, own
+            if dup: fate(q, 'dup'); continue
+            same = any(abs(k['t'] - q['t']) < .07 for k in parent)
+            # an octave-below ghost: its own fundamental and odd partials are missing
+            odd = x[0::2][:3].sum(); even = x[1::2][:3].sum()
+            if odd < .02 * even and x[0] < .01 * even: fate(q, 'octave ghost'); continue
+            if q['raw'][0] < .03 * q['s0']: fate(q, 'nothing at own pitch'); continue                              # nothing at its own pitch
+            fresh = q['conf'] > .48 and q['rise'] > 1.1 and not same            # struck on its own, at a moment nothing below it started
+            if f1 < .35 and own < .45 and not fresh: fate(q, 'claimed'); continue
+            if parent and same and (f1 < .5 or q['conf'] < .42): fate(q, 'parent'); continue
+            q['sure'] = bool(q['conf'] > .45 and f1 > .5 and (q['rise'] > .5 or q['oc'] > .5) and not (parent and same and q['conf'] < .55))
         # claim: a partial takes no more than its neighbours make plausible, the rest stays for other notes
-        c = x.copy()
-        for h in range(1, len(x)):
-            nb_ = [x[k] for k in (h - 1, h + 1, h + 2) if k < len(x)]; c[h] = min(x[h], 4 * np.exp(np.mean(np.log(np.array(nb_) + 1e-14))), usual[reg(q['p'])][h] * x[0])
+        def share(own):
+            c = x.copy()
+            for h in range(1, len(x)):
+                nb_ = [x[k] for k in (h - 1, h + 1, h + 2) if k < len(x)]; c[h] = min(x[h], 4 * np.exp(np.mean(np.log(np.array(nb_) + 1e-14))), usual[reg(q['p'])][h] * own)
+            return c
+        c = share(x[0])
         i, j = span(q)
         q['took'] = [(a, b, i - 3, j + 3, max(0, 1 - c_ / (y_ + 1e-20))) for (a, b), y_, c_ in zip(q['bins'], x, c)]
         for a, b, i_, j_, g_ in q['took']: res[a:b, i_:j_] *= g_
@@ -407,9 +487,57 @@ def find_notes(y, yc, bpm, late=0, drum_times=()):
         k = np.argsort(-c[:6])[:3]; a, b = int(q['t'] * SR / hop2), int(q['e'] * SR / hop2); ext = int(.5 * SR / hop2)
         e = sum(PC[int((h + 1) * q['f0'] / df2 - 1):int((h + 1) * q['f0'] / df2 + 3), max(0, a - 12):b + ext].sum(0) for h in k); q['env'] = np.minimum(e, 1e9); q['pre'] = min(12, a)
         kept.append(q)
-    top = np.percentile([q['lv'] for q in kept], 95) if kept else 1
-    kept = [q for q in kept if q['lv'] > top * 10 ** -3.3]
-    return sorted(kept, key=lambda q: q['t']), A4, res, con
+    kept = [q for q in kept if not q.get('seed')]; top = np.percentile([q['lv'] for q in kept + list(seed)], 95) if kept or seed else 1
+    [fate(q, 'too quiet') for q in kept if q['lv'] <= top * 10 ** -3.3]; kept = [q for q in kept if q['lv'] > top * 10 ** -3.3]
+    # a pitch that only passes by is not a note: it is cancelled along its path and not written down
+    P4, P8 = [on_disk(power, *stft(yn, n_, 512)) for n_ in (4096, 8192)]; out, glides = [], []; trimmed = 0
+    ghosts = []
+    if not seed and STEP >= 3:                                           # low notes: an octave of the bass, or the octave below a chord, that has nothing of its own is not a note
+        ev = Evidence(P2, P4, kept, 240 / bpm); bad = set()
+        for q in kept:
+            if q['p'] >= 50: continue
+            hs = ev.free(q['f0'], q['t'], q['e'], True, 5); w = ev.see(q['f0'], q['t'], hs) if hs and min(hs) <= 3 else None
+            if not hs or min(hs) > 3 or (q['conf'] < .5 and w is not None and not ((w[0] > 3) & (w[1] > 5)).any() and np.median(w[0]) < 1 and (lambda n, m: n < 2 or n < .3 * m)(*ev.again(q, hs, True))): bad.add(id(q)); fate(q, 'nothing of its own')
+        ghosts = [q for q in kept if id(q) in bad]
+        kept = [q for q in kept if id(q) not in bad]; log('low notes with nothing of their own', len(bad))
+    if seed and STEP >= 4:                                               # a doubtful note that does not come up where it is said to start may be a real one with a wrong start
+        ev = Evidence(P2, P4, seed, 240 / bpm); rest = list(rest)
+        for q in seed:
+            if q['sure'] or q['p'] < BASS: continue
+            hs = ev.free(q['f0'], q['t'], q['e'], True, 5); w = ev.see(q['f0'], q['t'], hs) if hs else None
+            if w is not None and np.median(w[0]) < 0: q['weak'] = True; rest.append(q)
+        seed = [q for q in seed if not q.get('weak')]
+    if seed and STEP >= 3:                                               # everything turned down so far, and everything only heard without the bass, has to prove itself
+        pool = {id(q): q for q in kept + list(rest) + [q for q in N if q['fate'] in REJECTED and not q.get('seed')]}.values(); have = list(seed); ev = Evidence(P2, P4, have, 240 / bpm); kept = []
+        for q in sorted(pool, key=lambda q: -q['s0']):
+            tried = [(pr, t_) for t_ in (ev.starts(q) if STEP >= 4 else [q['t']]) if q['e'] - t_ > .07 for pr in [ev.proof(dict(q, t=t_), STEP >= 4)] if pr]
+            if not tried: continue
+            tried = [v for v in tried if v[1] == q['t'] or v[0]['up'] > 5 and v[0]['again'] >= .5]
+            if not tried: continue
+            pr, q['t'] = max(tried, key=lambda v: v[0]['up'] + 3 * (v[1] == q['t'])); q['raw'] = partials(q, P)
+            c = q['raw'].copy(); near_ = []                              # its strength: what came up with it, in the partials that are its own
+            for h, u in pr['partials'].items():
+                if h <= len(c): c[h - 1] *= max(.05, 1 - 10 ** (-u / 10)); near_.append(c[h - 1])
+            for h in range(len(c)):
+                if h + 1 not in pr['partials']: c[h] = min(c[h], np.exp(np.mean(np.log(np.array(near_) + 1e-14))) * (1 if h < 5 else .5))
+            i, j = span(q); k = np.argsort(-c[:6])[:3]; a, b = int(q['t'] * SR / hop2), int(q['e'] * SR / hop2)
+            e = sum(PC[int((h + 1) * q['f0'] / df2 - 1):int((h + 1) * q['f0'] / df2 + 3), max(0, a - 12):b + int(.5 * SR / hop2)].sum(0) for h in k)
+            q.update(x=c, lv=c.sum(), env=np.minimum(e, 1e9), pre=min(12, a), pan=q.get('pan', 0.), corr=q.get('corr', 1.), corr0=q.get('corr0', 1.), corr_late=q.get('corr_late', 1.), proof=True, sure=bool(q['conf'] > .45 and (pr['up'] > 6 or pr['again'] >= .5)), fate='kept')
+            kept.append(q); have.append(q); ev = Evidence(P2, P4, have, 240 / bpm)
+        kept = [q for q in kept if q['lv'] > top * 10 ** -3.8]; log('proved by their own overtones', len(kept), 'of', len(pool))
+    for q in kept:
+        q['fate'] = 'kept'
+        what, t, e, o = passing(q, P4, P8)
+        path = lambda a, b: glides.append(dict(i=np.arange(a, b), p=69 + 12 * np.log2(q['f0'] / 440) + o[a - i0_:b - i0_], s=10.)) if b - a > 2 else None
+        i0_ = max(0, int(q['t'] / DT) + 1)
+        if what == 'glide': fate(q, 'glide'); path(i0_, i0_ + len(o)); continue
+        if what == 'trim':
+            path(i0_, int(t / DT)) if t > q['t'] else None; path(int(e / DT), i0_ + len(o)) if e < q['e'] else None; trimmed += 1; q['t'], q['e'] = t, e
+        out.append(q)
+    log('only passing by', len(kept) - len(out), 'shortened to where they settle', trimmed); kept = out
+    if DUMP: DUMP('second' if seed else 'first', [q for q in N if not q.get('seed')], Evidence(P2, P4, list(seed) + kept, 240 / bpm))
+    if trace is not None: [fate(q, 'kept') for q in kept]; import pickle; pickle.dump((pickle.load(open(os.environ['TRACE'], 'rb')) if seed else []) + trace, open(os.environ['TRACE'], 'wb'))
+    return sorted(kept, key=lambda q: q['t']), A4, res, nets_, glides, [q for q in N if q['fate'] in REJECTED], ghosts
 
 
 def shape(q, dt=128 / SR):
@@ -429,7 +557,7 @@ def group_sounds(N, ib):
         c = np.concatenate([q['x'], np.full(16 - len(q['x']), 1e-14)]); q['rec'] = np.clip(dB(c / c.sum()), -60, 0); q['att'], q['fall'], q['rel'] = shape(q)
         cen = (np.arange(1, 17) * 10 ** (q['rec'] / 10)).sum(); wr = 10 ** (q['rec'] / 20)
         F.append(np.concatenate([np.clip(q['rec'][:6], -36, 0) / 14, [np.log2(cen) * .8, np.log2(max(.1, (q['e'] - q['t']) / ib)) * 1., 0., np.clip(q['fall'], 0, 60) / 40, q['corr'] * 1.1, q['pan'] / 8, (q['p'] - 60) / 14]]))
-    F = np.array(F); slot = {}
+    F = np.nan_to_num(np.array(F), nan=0., posinf=0., neginf=0.); slot = {}
     for i, q in enumerate(N): slot.setdefault((q['p'], round(q['beat'] * 4), round(2 * np.log2(max(.1, (q['e'] - q['t']) / ib)))), []).append(i)
     for ix in slot.values(): F[ix] = np.median(F[ix], 0)                 # the same note in the same place of other bars: one common look
     if len(F) < 6: return np.zeros(len(F), int)
@@ -537,8 +665,25 @@ def look(ya, g, first, ib, pos, late, known):
                         d = up(snd[k]) - up(o)
                         if np.std(d) < 3 and abs(d.mean()) < 14: log('more hits of', o['name'], snd[k]['hits']); snd[k]['same'] = j; snd[k]['shift'] = float(d.mean()); break
     # 2 notes
-    hh = [h for h in hits if snd[h[1]]]; yn = drums_out(ya, [h[:3] for h in hh], {k: s['length_ms'] for k, s in enumerate(snd) if s}); yc = drop_wide(yn) if os.environ.get('WIDE', '1') == '1' else yn
-    N, A4, res, con = find_notes(ya, yc, g['bpm'], late, [h[0] for h in hh]); log('notes', len(N), 'A4', round(A4, 2))
+    hh = [h for h in hits if snd[h[1]]]
+    if STEP >= 1:                                                        # below 130 Hz a drum other than a kick or tom has nothing of its own: what is there is the bass that plays along
+        for k, s in enumerate(snd):
+            if s and k and s['name'] not in ('kick', 'tom'):
+                for b in range(2 + (s['name'] in ('closed hat', 'open hat', 'cymbal'))): s['noise'][b] = [-99, 10, 30]
+                if s['body'] and s['body']['end_hz'] < 160 or 'hat' in s['name']: s['body'] = None
+    yn = drums_out(ya, [h[:3] for h in hh], {k: s['length_ms'] for k, s in enumerate(snd) if s}, floor_hz={k: 130 if k and s['name'] not in ('kick', 'tom') and STEP >= 1 else 0 for k, s in enumerate(snd) if s}, tight=STEP >= 1); yc = drop_wide(yn) if os.environ.get('WIDE', '1') == '1' else yn
+    ht_ = [h[0] for h in hh]; ghosts = []; low = []; gl0 = []; yb = yn
+    if STEP >= 2:                                                        # with the bass cancelled, listen again for what its overtones were hiding
+        first_, A4, _, nets, gl0, rest, ghosts = find_notes(ya, yc, yn, g['bpm'], late, ht_); low = [q for q in first_ if q['p'] < BASS]; yb = notes_out(yn, low); log('bass', len(low), 'above it', len(first_) - len(low))
+        if STEP >= 3:                                                    # doubtful notes that do not come back have to prove themselves too, and must not stand in the way of others
+            seen = {}; at_ = lambda q: ((q['t'] - first) / ib)
+            for q in first_: seen.setdefault((q['p'], round(at_(q) % 4 * 4) % 16), set()).add(int(at_(q) // 4))
+            weak = [q for q in first_ if not q['sure'] and q['p'] >= BASS and sum((1 if (b - int(at_(q) // 4)) % 2 == 0 else .5) for b in set().union(*[seen.get((q['p'], (round(at_(q) % 4 * 4) + d) % 16), set()) for d in (-1, 0, 1)]) if b != int(at_(q) // 4)) < 2]
+            wk = {id(q) for q in weak}; first_ = low = [q for q in first_ if id(q) not in wk]; rest = rest + weak
+        for q in first_: q['seed'] = True
+        N, _, res, con, glides, *_ = find_notes(ya, yc, yn, g['bpm'], late, ht_, lo=BASS, nets=nets, seed=first_, rest=[q for q in rest if q['p'] >= BASS], yo=drop_wide(yb)); low = [q for q in first_ if not q.get('weak')]
+    else: N, A4, res, con, glides, *_ = find_notes(ya, yc, yn, g['bpm'], late, ht_)
+    glides = glides + gl0; N = sorted(N + low, key=lambda q: q['t']); log('notes', len(N), 'A4', round(A4, 2))
     bodies = [(t, snd[k]['body'], gn, k) for t, k, gn, _ in hh if snd[k]['body']]
     mono = [m_ for m_ in ya]; usual = {}
     def tone(f0, t):                                                     # level at this pitch from 40 to 160 ms after t
@@ -565,7 +710,7 @@ def look(ya, g, first, ib, pos, late, known):
     for q in N: b, t = pos(q['t']); q['bar'], q['beat'] = b, t; P.setdefault((q['p'], round(t * 4)), set()).add(b)
     for q in N:
         near = set().union(*[P.get((q['p'], round(q['beat'] * 4) + d), set()) for d in (-1, 0, 1)]); q['rep'] = len([b for b in near if b != q['bar'] and (b - q['bar']) % 2 == 0]) + .5 * len([b for b in near if (b - q['bar']) % 2])
-    drop = [q for q in N if not q['sure'] and q['rep'] < 2]; N = [q for q in N if q['sure'] or q['rep'] >= 2]; log('dropped as doubtful', len(drop))
+    drop = [q for q in N if not (q['sure'] or q['rep'] >= 2 or q.get('proof'))]; N = [q for q in N if q['sure'] or q['rep'] >= 2 or q.get('proof')]; log('dropped as doubtful', len(drop))
     if known['N']:                                                       # what is left of a known note is not a new one, nor are its overtones
         new = []
         for q in N:
@@ -574,7 +719,7 @@ def look(ya, g, first, ib, pos, late, known):
             if same or any(over) or (over and q['conf'] < .5) or (under and not q['sure']) or q['lv'] < known['top'] * 1e-4 or not (q['sure'] and q['conf'] > .45 and q['oc'] > .35 and q['rise'] > .5): continue
             new.append(q)
         log('new notes', len(new), 'of', len(N)); N = new
-    return hh, snd, N, yn, A4, res, D
+    return hh, snd, N, yn, A4, res, D, glides, ghosts
 
 
 def stage(name, z, known, ya, late, t0):
@@ -599,7 +744,9 @@ def line_notes(z, L_, known, A4, pos):
         k = np.argsort(-x[:6])[:3]; pre = min(3, a)
         q.update(x=x, lv=float(x.sum()), env=np.repeat(band(a - pre, min(P.shape[1], b + 40))[k].sum(0), 4), pre=pre * 4, sure=bool(q['s'] > 8 and q['e'] - q['t'] > .15), conf=min(.9, q['s'] / 15), oc=0., rise=1., jump=0., rep=0, pan=0., corr=1., corr0=1., corr_late=1., f0=f0)
         if q['lv'] < known['top'] * 1e-4: continue
-        q.pop('line')['ours'] = True; q['bar'], q['beat'] = pos(q['t']); out.append(q)
+        q.pop('line')['ours'] = True
+        if q['whole']: continue
+        q['bar'], q['beat'] = pos(q['t']); out.append(q)
     return out
 
 
@@ -611,8 +758,9 @@ def analyse(path, grid):
     late, alike = side_delay(y); ya = aligned(y, late); log('right side late by', late, 'samples; alike', round(alike, 2))
     z = ya; known = dict(hits=[], snd=[], N=[], top=0.); rounds = int(os.environ.get('ROUNDS', 1)); t0 = time.time()
     for r in range(rounds):
-        hh, snd, N, yn, A4_, res, D_ = look(z, g, first, ib, pos, late, known); D = D if r else D_; A4 = A4 if r else A4_
-        z = notes_out(yn, N); new = {}
+        hh, snd, N, yn, A4_, res, D_, gl_, gh_ = look(z, g, first, ib, pos, late, known); D = D if r else D_; A4 = A4 if r else A4_
+        z = notes_out(yn, N + gh_)    # a low 'note' with nothing of its own is other notes' sound: cancelled, not written down
+        new = {}
         for k, s in enumerate(snd):
             if s:
                 if 'same' in s: new[k] = (s['same'], s['shift'])
@@ -621,7 +769,7 @@ def analyse(path, grid):
         for q in N: q['stage'] = f'{r + 1}a'
         stage(f'{r + 1}a', z, known, ya, late, t0)
         if os.environ.get('LINES', '1') == '1':
-            L_ = find_lines(z); S_ = line_notes(z, L_, known, A4, pos); L_ = [l for l in L_ if l.get('ours')]; z = lines_out(z, L_); known['N'] += S_; log('pitch lines', len(L_), 'new notes', len(S_))
+            L_ = find_lines(z); S_ = line_notes(z, L_, known, A4, pos); L_ = [l for l in L_ if l.get('ours')] + gl_; z = lines_out(z, L_); known['N'] += S_; log('pitch lines', len(L_), 'new notes', len(S_))
             for q in S_: q['stage'] = f'{r + 1}b'
             stage(f'{r + 1}b', z, known, ya, late, t0)
             z, took, tones = overtones_out(z, known['N']); log('overtones of known sounds', took, 'of', tones, 'tones left'); stage(f'{r + 1}c', z, known, ya, late, t0)
@@ -644,7 +792,7 @@ def analyse(path, grid):
         def some(k, other, pc):                                          # only from notes where it can be seen
             v = [q[k] for q in w if np.isfinite(q[k])]; return float(np.percentile(v, pc)) if len(v) > 5 else other
         sounds.append(dict(id='sound_' + 'ABCDEFGHIJ'[len(sounds)], harmonics='few' if strong <= 3 else 'some' if strong <= 7 else 'many', recipe_db=[r1(v) for v in rec], fall_db_s=r1(med('fall')), release_ms=r1(some('rel', 80, 40), 0)))
-        for q in Q: notes.append(dict(sound=sounds[-1]['id'], time=r1(q['t'], 4), held=r1(q['e'] - q['t'], 3), attack_ms=r1(q['att']) if np.isfinite(q['att']) and q['att'] < 500 * (q['e'] - q['t']) else None, pitch=q['p'], hz=r1(q['f0'], 2), **(dict(path=[r1(v, 1) for v in q['path']]) if q.get('slide', 0) > .7 else {}), note=f"{NAMES[q['p'] % 12]}{q['p'] // 12 - 1}", db=r1(dB(q['lv']) + max(0, med('fall')) * min(q['e'] - q['t'], 1.) / 2), sure=q['sure']))
+        for q in Q: notes.append(dict(sound=sounds[-1]['id'], time=r1(q['t'], 4), held=r1(q['e'] - q['t'], 3), attack_ms=r1(q['att']) if np.isfinite(q['att']) and q['att'] < 500 * (q['e'] - q['t']) else None, pitch=q['p'], hz=r1(q['f0'], 2), note=f"{NAMES[q['p'] % 12]}{q['p'] // 12 - 1}", db=r1(dB(q['lv']) + max(0, med('fall')) * min(q['e'] - q['t'], 1.) / 2), sure=q['sure']))
     notes.sort(key=lambda q: (q['time'], q['pitch']))
     # 3 what is still unaccounted for: clear hits without a drum, steady notes without a name
     left_ = stft(z, 8192, 512); res = (abs(left_[0]) ** 2 + abs(left_[1]) ** 2) / 2
@@ -654,7 +802,7 @@ def analyse(path, grid):
     st_ = res[20:1500:].astype(np.float32); st_ = np.stack([st_[:, i:i + 40].min(1) for i in range(0, st_.shape[1] - 40, 20)], 1); base_ = nd.median_filter(st_, (61, 1)); hot = (st_ > 30 * base_) & (st_ > np.percentile(P_all(y), 99) * 1e-3); log('left over: half-seconds with a steady tone', round(float(hot.any(0).mean()), 3))
     for s_ in snd:
         if s_: [s_.pop(k_, None) for k_ in ('pan_db', 'corr', 'hits', 'length_ms')]
-    return dict(format='track-representation 0.2', duration=r1(y.shape[1] / SR, 3), grid=grid,
+    return dict(format='track-representation 0.3', duration=r1(y.shape[1] / SR, 3), grid=grid,
                 drums=dict(band_edges_hz=EDGES, sounds=[snd[k] for k in ok], hits=[[r1(t, 4), snd[k]['id'], r1(gn)] for t, k, gn, _ in sorted(hh)]), sounds=sounds, notes=notes)
 
 

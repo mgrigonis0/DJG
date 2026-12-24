@@ -12,14 +12,42 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 | `play.py` | representation -> audio. Reads only the JSON |
 | `run_isolated.py` | runs `play.py` and refuses any other file |
 | `compare.py` | scores a rebuild against its original; feeds nothing back |
-| `cancel.py`, `lines.py` | used by `analyse.py` |
+| `cancel.py`, `lines.py`, `settle.py` | used by `analyse.py` |
 | `made_up.py`, `score.py` | a made-up track with known answers, and how much of it the analyser finds |
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
 
+## Version 4 (format 0.3): glides left out, missed notes
+
+- Glides are cancelled along their path but never written down: no note, no path, no mark (`settle.py`). Only settled pitches become
+  notes, vibrato stays one note, in both note finders. Passing notes written down on `made_glide.py`: track g (developed on) 39 -> 6,
+  track h (kept aside) 34 -> 4. Settled notes kept: 40 -> 48 and 40 -> 47 of 50. Slides in g: 3 of 10 settled bass-slide notes found (5 before).
+- Bass: the hat's shape had learned the bass that always plays with it, and the kick's cancelling could stretch to swallow a bass note.
+  Drums other than kick and tom now touch nothing below 130 Hz, and a kick takes at most twice its usual power there.
+- The note network listens a second time with the bass cancelled.
+- A faint or rejected note is accepted only if two of its lowest five partials start with it and nothing else explains them. Low notes
+  with nothing of their own are not written down, but their sound is still cancelled.
+
+One run each, alone, on 4 cores. Notes on made-up track f (394 notes, kept out of the tuning, but looked at before the last two choices):
+
+| Step (added up) | Found | Invented | Bass /128 | Hidden /56 | f | I Felt Love 0:30-0:45 | Loos 1:20-1:40 |
+|---|---|---|---|---|---|---|---|
+| Version 3 | 269 | 17 | 109 | 8 | 37 s | 12.1 dB, 140 s | 8.6 dB, 264 s |
+| + glides not written down (`STEP=0`) | 270 | 17 | 110 | 8 | 43 s | 12.1, 145 s | |
+| + bass (`STEP=1`) | 271 | 13 | 118 | 3 | 39 s | 13.0, 154 s | |
+| + second listen (`STEP=2`) | 289 | 27 | 118 | 14 | 58 s | 13.0, 220 s | |
+| + proof by own partials (`STEP=3`, default) | 289 | 4 | 115 | 5 | 54 s | 12.5, 212 s | 9.2, 436 s |
+| + repeats (`STEP=4`, left out) | 286 | 6 | 115 | 5 | 55 s | 12.3, 220 s | |
+| + lower threshold (`STEP=4 FAINT=.18,.35`, left out) | 290 | 49 | 115 | 10 | 59 s | 12.4, 238 s | |
+
+`tried_hidden_notes.py` searches without the network for notes that recur bar after bar: at its best setting 11 real ones for 43 false ones over four tracks, left out.
+
+Weak spots: hidden chord notes are not solved (5 of 56). In them most partials sit under a louder chord. I Felt Love goes from 1,802 to
+1,014 notes and Loos from 814 to 782; there is no truth to say how many of those were false. The true background still loses 2.4 dB.
+
 ## Version 3: cleaner cancelling
 
-`analyse.py` now uses `cancel.py` (each drum hit and note followed over time) and `lines.py` (held or gliding pitches, and leftover
+The version 3 scripts are in `v3/`. `analyse.py` uses `cancel.py` (each drum hit and note followed over time) and `lines.py` (held or gliding pitches, and leftover
 overtones of sounds already found). `ROUNDS=2` or more searches again in what is left; the default is 1 because more hardly pays.
 `made_with_background.py` makes tracks with a known background, `judge.py` scores against them, `left.py` measures a real clip,
 `time_stages.py` timed version 2. Version 2's analyser is in `v2/`. `play.py` still ignores the new `path` of gliding notes.

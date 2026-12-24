@@ -12,7 +12,7 @@ def back(X, m, n, hop, length):
     k = np.sqrt(2) / np.sqrt((np.hanning(n) ** 2).sum() * n); return np.stack([librosa.istft(x * m, hop_length=hop, window=np.hanning(n), length=length) for x in X]).astype(np.float32) / np.float32(k)
 
 
-def drums_out(y, hits, lengths, cap=4., n=2048, hop=256):
+def drums_out(y, hits, lengths, cap=4., n=2048, hop=256, floor_hz={}, tight=False):
     """hits: (time, kind, level dB). lengths: ms per kind. returns the recording without them"""
     X = spec(y, n, hop); P = sum(abs(x) ** 2 for x in X) / 2; T = P.shape[1]; res = P.copy(); kinds = sorted({h[1] for h in hits}); at = {k: [(int(round(h[0] * SR / hop)), 10 ** (h[2] / 10)) for h in hits if h[1] == k] for k in kinds}
     e = np.unique(np.round(np.geomspace(1, n // 2 + 1, 11)).astype(int)); e[0] = 0; loud = []
@@ -35,6 +35,7 @@ def drums_out(y, hits, lengths, cap=4., n=2048, hop=256):
         u = pre + 6; low = int(300 / (SR / n)) if k == 0 else 0; late = min(tpl.shape[1], pre + int(.2 * SR / hop))      # a drum only dies away: what comes later and louder is something else
         for a_, b_, u_ in ((0, low, late), (low, len(tpl), u)):          # a kick's pitch falls, so its low end may still rise for a moment
             if b_ > a_: g_ = np.where(np.arange(tpl.shape[1]) < tpl[a_:b_, :u_].argmax(1)[:, None], np.inf, tpl[a_:b_]); tpl[a_:b_] = np.minimum(tpl[a_:b_], np.minimum.accumulate(g_, 1))
+        tpl[:int(np.ceil(floor_hz.get(k, 0) / (SR / n)))] = 0
         tot = tpl.sum()
         for q, (i, g) in enumerate(h):
             j = end(q); x = excess(i, j); t = tpl[:, :x.shape[1]] * g; G = np.ones(len(t))
@@ -42,7 +43,9 @@ def drums_out(y, hits, lengths, cap=4., n=2048, hop=256):
                 w = t[a:b, :pre + 14]; s = w.sum()
                 if s > 1e-4 * tot * g:                                   # this hit's own strength in this band
                     ok = w > .1 * w.max(); G[a:b] = np.clip(np.median(x[a:b, :pre + 14][ok] / w[ok]) * 1.4, .25, 4)
-            res[:, i - pre:j] -= np.minimum(x, cap * G[:, None] * t)
+            C = cap * G[:, None] * t
+            if tight and k == 0: b = int(130 / (SR / n)); C[:b] = 2 * t[:b]     # a kick is the same every time: more than that at the bottom is a bass note starting with it
+            res[:, i - pre:j] -= np.minimum(x, C)
     m = np.sqrt(np.clip(res / (P + 1e-20), 0, 1)); return back(X, m, n, hop, y.shape[1])
 
 

@@ -1,6 +1,7 @@
 """Pitches that hold or slide, found as whole rows of overtones moving together, and taken out along their own path."""
 import numpy as np, scipy.ndimage as nd
 from cancel import spec, back, SR
+from settle import settled
 N, HOP = 4096, 512
 STEP = .2                                                                # semitones
 
@@ -57,15 +58,15 @@ def lines_out(y, lines, H=45, near_cap=10.):
 
 
 def notes_of(lines, minlen=.08):
-    """a line as notes: a new note where the pitch settles on another key; sliding is kept as its path"""
+    """the keys a line settles on, as notes. whole=True marks a glide: only looked at to decide whether to cancel it, never a note"""
     out = []; dt = HOP / SR
     for l in lines:
-        p = nd.median_filter(l['p'], 9, mode='nearest'); k = np.round(p).astype(int); cut = [0] + [i for i in range(1, len(k)) if k[i] != k[i - 1]] + [len(k)]; seg = [[a, b] for a, b in zip(cut[:-1], cut[1:])]
-        long_ = [s for s in seg if (s[1] - s[0]) * dt >= minlen] or [[0, len(k)]]; long_[0][0] = 0; long_[-1][1] = len(k)
-        for a, b in zip(long_[:-1], long_[1:]): a[1] = b[0] = (a[1] + b[0]) // 2
-        for a, b in long_:
-            if (b - a) * dt >= minlen:
-                q = l['p'][a:b]; out.append(dict(t=float(l['i'][a] * dt), e=float(l['i'][a] * dt + (b - a) * dt), p=int(round(np.median(q))), slide=float(np.percentile(q, 95) - np.percentile(q, 5)), s=l['s'], path=q[::4]))
+        p = l['p']; runs = [(a, b, False) for a, b in settled(p)]; at = 0
+        for a, b, _ in runs + [(len(p), len(p), 0)]:
+            if a - at >= 5: runs = runs + [(at, a, True)]
+            at = b
+        for a, b, w in runs:
+            q = p[a:b]; out.append(dict(t=float(l['i'][a] * dt), e=float(l['i'][a] * dt + (b - a) * dt), p=int(round(np.median(q))), s=l['s'], path=q, whole=w))
     return out
 
 
