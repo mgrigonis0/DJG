@@ -8,8 +8,8 @@ class Block(nn.Module):
     def forward(s,x): h=F.relu(s.n(x)); return x+s.b(F.relu(s.a(h)))+s.k(F.relu(s.m(h)))
 class Listener(nn.Module):
     """3 windows x harmonics on a grid of thirds of a key -> 88 keys: does a note start here, does it sound here"""
-    def __init__(s,c=40,dil=(1,2,4,8,2,1)):
-        super().__init__(); s.i=nn.Conv2d(3*len(HAR),c,(5,4),padding=(1,1),stride=(3,2)); s.key=nn.Parameter(torch.zeros(1,c,88,1)); s.b=nn.ModuleList([Block(c,d) for d in dil]); s.n=nn.BatchNorm2d(c); s.o=nn.Conv2d(c,4,(1,3),padding=(0,1)); s.o.bias.data[:]=torch.tensor([-4.,-4.,-2.5,-2.5])
+    def __init__(s,c=40,dil=(1,2,4,8,2,1),more=()):
+        super().__init__(); s.i=nn.Conv2d(3*len(HAR),c,(5,4),padding=(1,1),stride=(3,2)); s.key=nn.Parameter(torch.zeros(1,c,88,1)); s.b=nn.ModuleList([Block(c,d) for d in dil]+[Block(c,d,24,49) for d in more]); s.n=nn.BatchNorm2d(c); s.o=nn.Conv2d(c,4,(1,3),padding=(0,1)); s.o.bias.data[:]=torch.tensor([-4.,-4.,-2.5,-2.5])
     def stack(s,x):
         """x: B 3 348 T. the middle bin of key 0 (A0) is 13"""
         x=F.pad(x,(0,0,48,120)); return torch.cat([x[:,:,48+12+h:48+12+h+264] for h in HAR],1)

@@ -30,6 +30,40 @@ def sound(r,s,f0,dur,vel):
         p=r.uniform(-1,1)*s['wide']; o[:,0]+=x*np.sqrt(1-p); o[:,1]+=x*np.sqrt(1+p)
     m=min(n,int(.4*SR)); z=noise(r,n if held else m,200,9000)*s['hiss']*(.12 if held else np.exp(-np.arange(m)/SR/.012)); o[:len(z)]+=z[:,None]
     o*=np.exp(-np.maximum(0,t-dur)/s['rel']*4)[:,None]; k=min(n,200); o[-k:]*=np.linspace(1,0,k)[:,None]; return o
+def arranged(r):
+    """a made-up arrangement, no song behind it: layers that play together the way bands, game music and electronic music do. Same list as read() gives"""
+    bpm=float(np.exp(r.uniform(np.log(65),np.log(185)))); ib=60/bpm; bars=int(np.ceil(40/(4*ib))); N=[]; root=int(r.integers(0,12)); sc=[int(v) for v in ([0,2,3,5,7,8,10],[0,2,4,5,7,9,11],[0,2,3,5,7,9,10],[0,1,3,5,7,8,10],[0,2,4,7,9,12,14])[int(r.integers(5))]]; L=int(r.choice([2,4,4,8])); deg=[0]+[int(v) for v in r.integers(0,7,L-1)]
+    nt=lambda d,base:root+base+12*(d//len(sc))+sc[d%len(sc)]; chan=0
+    def put(b,l,p,v): N.append((b*ib,(b+l)*ib,int(p),chan,0,int(np.clip(v+r.normal(0,5),20,127))))
+    for part in r.permutation(['bass','power','block','arp','lead','hold','ostinato','run'])[:int(r.integers(2,7))]:
+        chan+=1+(chan==8); base={'bass':24,'power':24+12*int(r.integers(0,2)),'block':48+12*int(r.integers(-1,2)),'arp':48+12*int(r.integers(0,3)),'lead':60+12*int(r.integers(0,2)),'hold':48+12*int(r.integers(-1,2)),'ostinato':48+12*int(r.integers(0,3)),'run':60+12*int(r.integers(0,2))}[part]; V=r.uniform(60,115); step=float(r.choice([.25,.25,.5,.5,1.,1/3])); full=r.random()<.5; gate=1. if full else r.uniform(.35,.95); octv=r.random()<.3
+        rhythm=r.random(int(round(4/step)))<r.uniform(.45,1.); rhythm[0]=True; tones=[[0],[0,4],[0,4,7],[0,2,4],[0,2,4,6],[0,2,4,7],[0,3,4]]; shape=tones[int(r.integers(1,7))]; walk=[int(v) for v in r.integers(-3,8,16)]; mel=np.cumsum(r.integers(-2,3,64)); mute=r.random()<.3
+        for b in range(bars):
+            if mute and (b//4)%2: continue
+            d=deg[b%L]
+            if part=='hold':
+                for q in shape: put(4*b,4*r.choice([.95,1.,.5]) ,nt(d+q,base),V)
+                continue
+            for i in np.flatnonzero(rhythm):
+                t=4*b+i*step; nx=next((j for j in range(i+1,len(rhythm)) if rhythm[j]),len(rhythm)); l=(nx-i)*step*gate; l=max(l,.06)
+                if part=='bass': P=[nt(d+(0 if r.random()<.8 else walk[i%16]),base)]
+                elif part=='power': z=nt(d,base); P=[z,z+7,z+12][:2 if walk[0]>2 else 3]
+                elif part=='block': P=[nt(d+q,base) for q in shape]
+                elif part=='arp': P=[nt(d+shape[i%len(shape)]+7*((i//len(shape))%2)*(walk[1]>2),base)]
+                elif part=='ostinato': P=[nt(walk[i%4]//2,base)]
+                elif part=='run': P=[nt(int(mel[(i+16*(b%2))%64]),base)]
+                else: P=[nt(int(mel[(i*3+b*5)%64]),base)]
+                for p in P+[p+12 for p in P if octv]: put(t,l,p,V)
+    pr=r.random()
+    if pr<.75:            # drums as written notes, so they fall where the notes do
+        chan=9; k_=sorted({0,8}|{int(v) for v in r.integers(0,16,3)}) if r.random()<.7 else [0,4,8,12]; h_=int(r.choice([1,2,4]))
+        for b in range(bars):
+            for i in range(16):
+                if i in k_: put(4*b+i/4,.1,36,110)
+                if i in(4,12): put(4*b+i/4,.1,38,105)
+                if i%h_==0: put(4*b+i/4,.1,46 if (i%8==6 and h_==2) else 42,85)
+                if b%8==7 and i>=12: put(4*b+i/4,.1,int(r.choice([41,45,48])),100)
+    return sorted(N),bpm
 def write(k,y,notes,hits,bpm,t0):
     n=f'{W}syn/syn{k:03d}'; sf.write(n+'.wav',y.astype(np.float32),SR,subtype='FLOAT' if k<2000 else 'PCM_16'); json.dump(dict(notes=notes,hits=hits),open(n+'.truth.json','w')); ib=60/bpm; json.dump([dict(time=t0%(4*ib),bpm=bpm,sure=True)],open(n+'.grid.json','w'))
 def test(a):
@@ -37,7 +71,7 @@ def test(a):
     J=[(n[0]*r+b-c,min(L,n[1]*r+b-c),*n[2:]) for n in N]; J=[n for n in J if 0<=n[0]<L-.05]
     write(k,y.T,[dict(sound=f'ch{n[3]}',time=round(n[0],4),held=round(max(.03,n[1]-n[0]),3),pitch=n[2]) for n in J if n[3]!=9],[[round(n[0],4),KIT.get(n[2],'perc')] for n in J if n[3]==9],bpm/r,b-c); return k,q['author'],q['title'],round(L),len(J)
 def train(a):
-    k,q=a; r=np.random.default_rng(5000+k); N,bpm=read(W+'cc0/oga/f/'+q['mid']); sp=r.uniform(.85,1.2); bpm*=sp; N=[(n[0]/sp,n[1]/sp,*n[2:]) for n in N]; ib=60/bpm; L=36.; end=max(n[1] for n in N); st=np.array([n[0] for n in N]); bars=np.arange(0,max(.1,end-L*.8),4*ib); w=np.array([((st>=u)&(st<u+L)).sum() for u in bars])+1.; c=float(r.choice(bars,p=w/w.sum())); T0=r.uniform(.05,.5); tr=int(r.integers(-5,7)); M=int((L+1)*SR); mix={}; notes=[]; hits=[]
+    k,q=a; r=np.random.default_rng(5000+k); N,bpm=arranged(r) if k>=4000 else read(W+'cc0/oga/f/'+q['mid']); sp=1. if k>=4000 else r.uniform(.85,1.2); bpm*=sp; N=[(n[0]/sp,n[1]/sp,*n[2:]) for n in N]; ib=60/bpm; L=36.; end=max(n[1] for n in N); st=np.array([n[0] for n in N]); bars=np.arange(0,max(.1,end-L*.8),4*ib); w=np.array([((st>=u)&(st<u+L)).sum() for u in bars])+1.; c=float(r.choice(bars,p=w/w.sum())); T0=r.uniform(.05,.5); tr=int(r.integers(-5,7)); M=int((L+1)*SR); mix={}; notes=[]; hits=[]
     def add(nm,x,t):
         y=mix.setdefault(nm,np.zeros((M,2))); i=int(t*SR); m=min(len(x),M-i)
         if m>0: y[i:i+m]+=x[:m] if x.ndim==2 else x[:m,None]
@@ -48,10 +82,10 @@ def train(a):
         det=r.uniform(-.2,.2); J2={}
         for c_,V in ch.items():
             if c_==9: J2[c_]=V; continue
-            pr=r.choice([0,0,.15,.4,.9]); div=float(r.choice([.25,.25,1/3,.5,.125])); gate=r.uniform(.4,1); U=[]
+            pr=r.choice([0,0,.15,.4,.9]); div=float(r.choice([.25,.25,1/3,.5,.125])); gate=1. if r.random()<.5 else r.uniform(.4,1); U=[]; seed=int(r.integers(1<<30))
             for n in V:
                 m=int((n[1]-n[0])/(div*ib)+.2)
-                if m>1 and r.random()<pr: U+=[(n[0]+j*div*ib,min(n[1],n[0]+(j+gate)*div*ib),*n[2:5],int(np.clip(n[5]*r.uniform(.6,1.1),15,127))) for j in range(min(m,32))]
+                if m>1 and np.random.default_rng(seed+int(round(n[0]*50))).random()<pr and k<4000: U+=[(n[0]+j*div*ib,min(n[1],n[0]+(j+gate)*div*ib),*n[2:5],int(np.clip(n[5]*r.uniform(.6,1.1),15,127))) for j in range(min(m,32))]
                 else: U.append(n)
             J2[c_]=U
             if r.random()<.25: o=int(r.choice([0,0,12,-12])); g=r.uniform(.4,1); J2[c_+20]=[(n[0]+r.normal(0,.004),n[1],n[2]+o,c_+20,n[4],int(max(15,n[5]*g))) for n in U]
@@ -59,14 +93,18 @@ def train(a):
     for c_,V in ch.items():
         if c_==9: continue
         p=np.median([n[2] for n in V]); d=np.median([n[1]-n[0] for n in V]); role='bass' if p<48 else 'pad' if d>1.5 and r.random()<.7 else str(r.choice(['chord','lead','arp'])); inst=k>=1000 and r.random()<(.65 if k<2000 else .75); s=struck(r,role) if inst else patch(r,role); s['vib']*=1. if inst else .5
-        many=[0.]
+        many=[0.]; kept={}
+        def once(key,make):        # in the made-up arrangements the same note sounds the same each time, as a sampler would play it
+            if k<4000: return make()
+            if key not in kept: kept[key]=make()
+            return kept[key]
         if k>=2000 and inst and s['kind'] in('blow','bow') and r.random()<.45: many=list(r.uniform(-.14,.14,int(r.integers(2,5)))); s['att']=r.uniform(.02,.16)      # a section of players, or slow bows
         for n in V:
             pi=n[2]+tr; 
             if not 24<=pi<=104: continue
             t=T0+n[0]-c
             if t>T0+L-.05: continue
-            d=min(max(.05,n[1]-n[0]),T0+L-t); fq=440*2**((pi-69+det)/12); [add(f'{role}{c_}',(sound(r,s,fq*2**(w/12),d,n[5]/127) if inst else play(r,s,fq,d,1.))*db(20*np.log10(max(n[5],20)/100))/len(many)**.5,t+(abs(r.normal(0,.008)) if len(many)>1 else 0)) for w in many]; notes.append(dict(sound=f'{role}{c_}',time=round(t,4),held=round(d,3),pitch=int(pi)))
+            d=min(max(.05,n[1]-n[0]),T0+L-t); fq=440*2**((pi-69+det)/12); [add(f'{role}{c_}',once((pi,round(d,2),n[5]//12,round(w,3)),lambda: sound(r,s,fq*2**(w/12),d,n[5]/127) if inst else play(r,s,fq,d,1.))*db(20*np.log10(max(n[5],20)/100))/len(many)**.5,t+(abs(r.normal(0,.008)) if len(many)>1 else 0)) for w in many]; notes.append(dict(sound=f'{role}{c_}',time=round(t,4),held=round(d,3),pitch=int(pi)))
     D=wide_drums(r) if r.random()<.6 else dict(drums(r),tom=wide_drums(r)['tom']); own=[n for n in J if n[3]==9]
     if len(own)>10: H=[(T0+n[0]-c,KIT.get(n[2],'perc'),20*np.log10(max(n[5],20)/110)) for n in own]
     elif r.random()<(.65 if k<1000 else .4):

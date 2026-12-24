@@ -375,7 +375,7 @@ class Evidence:
 def find_notes(y, yc, yn, hits, ib, late=0):
     """notes with their own share of the sound. Louder ones claim their partials first"""
     M_ = abs(np.stack([v[:, ::4] for v in stft(yc, 8192, 512)])) ** 2; tune = tuning(M_.mean((0, 2)), SR / 8192); listen = in_tune(hear, tune)      # tuning first: the network only hears well on the keys
-    r1_, n_c = heard(listen, yc, yn, y, hits, ib, tune); log('candidates', n_c, 'written', len(r1_))
+    r1_ = heard(listen, y); log('written', len(r1_))
     n, hop = 8192, 512; L, R = stft(yc, n, hop); X = on_disk(lambda l, r: l * r.conj(), L, R); PL, PR = on_disk(lambda l: abs(l) ** 2, L), on_disk(lambda r: abs(r) ** 2, R); del L, R
     turn = np.exp(-2j * np.pi * np.arange(n // 2 + 1) / n * late); P = on_disk(lambda l, r: (l + r) / 2, PL, PR); nb = P.shape[0]; res = on_disk(np.copy, P); df = SR / n
     n2, hop2 = 2048, 128; power = lambda l, r: (abs(l) ** 2 + abs(r) ** 2) / 2; PC = on_disk(power, *stft(yc, n2, hop2)); df2 = SR / n2

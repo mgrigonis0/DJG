@@ -1,12 +1,12 @@
 """python3 train.py tag c epochs lr0 'sets' [init]   sets: a-b,a-b:weight"""
 import sys,time,json,os,numpy as np,torch; sys.path.insert(0,'/home/user/w/own'); from net import *; import score; torch.set_num_threads(4)
-W='/home/user/w/own/'; tag,c,ep,lr=sys.argv[1],int(sys.argv[2]),float(sys.argv[3]),float(sys.argv[4]); init=sys.argv[6] if len(sys.argv)>6 else None; N=384; B=8
+W='/home/user/w/own/'; tag,c,ep,lr=sys.argv[1],int(sys.argv[2]),float(sys.argv[3]),float(sys.argv[4]); init=sys.argv[6] if len(sys.argv)>6 else None; N=384; B=8; MORE=eval(os.environ.get('MORE','()'))
 D=[];wt=[]
 for s in sys.argv[5].split(','):
     r,w=(s.split(':')+['1'])[:2]; a,b=map(int,r.split('-'))
     for k in range(a,b+1):
         f=f'{W}x/syn{k:03d}.npz'
-        if k in score.HOUSE or k in score.WIDE or 900<=k<=936 or not os.path.exists(f): continue
+        if k in score.HOUSE or k in score.WIDE or 900<=k<=936 or 3160<=k<4000 or k>=4285 or not os.path.exists(f): continue
         z=np.load(f); D.append((z['X'],z['ons'],z['note'])); wt.append(D[-1][0].shape[2]*float(w))
 P=np.array(wt)/sum(wt); FR=sum(d[0].shape[2] for d in D); steps=int(ep*FR/(B*N)); print(len(D),'tracks',round(FR/86.13/3600,2),'h',steps,'steps',flush=True); rg=np.random.default_rng(int(time.time()))
 def one():
@@ -19,8 +19,8 @@ def one():
     eq=np.interp(np.arange(348),np.linspace(0,347,8),rg.normal(0,rg.uniform(0,9),8))+rg.normal(0,6); x+=(eq[None,:,None]*(x>0)).astype(np.float32); return np.clip(x,0,255),O,M
 def batch(): q=[one() for _ in range(B)]; return [torch.from_numpy(np.stack(v)) for v in zip(*q)]
 from concurrent.futures import ThreadPoolExecutor
-m=Listener(c).to(memory_format=torch.channels_last)
-if init: m.load_state_dict(torch.load(W+init))
+m=Listener(c,more=MORE).to(memory_format=torch.channels_last)
+if init: print(m.load_state_dict(torch.load(W+init),strict=False))
 avg={k:v.clone() for k,v in m.state_dict().items()}
 dec=[p for n,p in m.named_parameters() if p.ndim==4 and n!='key']; oth=[p for n,p in m.named_parameters() if not(p.ndim==4 and n!='key')]
 opt=torch.optim.AdamW([dict(params=dec,weight_decay=.01),dict(params=oth,weight_decay=0)],lr=lr); sch=torch.optim.lr_scheduler.OneCycleLR(opt,lr,total_steps=steps+1,pct_start=.08)
@@ -33,7 +33,7 @@ def hear(k,m):
     with torch.autocast('cpu',dtype=torch.bfloat16): y=m(nrm(torch.from_numpy(X.astype(np.float32)))[None].to(memory_format=torch.channels_last))
     return y[0].float().sigmoid().numpy()
 def check(s,sets):
-    e=Listener(c).to(memory_format=torch.channels_last); e.load_state_dict(avg); e.eval(); score.report(f'{tag} {s}',lambda k:hear(k,e)[0].T,sets); torch.save(avg,f'{W}{tag}.pt')
+    e=Listener(c,more=MORE).to(memory_format=torch.channels_last); e.load_state_dict(avg); e.eval(); score.report(f'{tag} {s}',lambda k:hear(k,e)[0].T,sets); torch.save(avg,f'{W}{tag}.pt')
 if __name__=='__main__':
     t=time.time(); L=[]; ex=ThreadPoolExecutor(1); nx=ex.submit(batch); ev=max(200,steps//int(max(3,ep)))
     for s in range(1,steps+1):
