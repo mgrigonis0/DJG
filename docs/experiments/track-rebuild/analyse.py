@@ -13,6 +13,7 @@ from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import pdist
 import onnxruntime as ort, os, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tuning import tuning, in_tune
 from cancel import drums_out, notes_out, spec
 from lines import find_lines, lines_out, notes_of, overtones_out
 from settle import passing, DT
@@ -371,8 +372,9 @@ class Evidence:
 
 
 def find_notes(y, yc, yn, bpm, late=0, drum_times=(), lo=0, hi=128, nets=None, seed=(), yo=None, rest=()):
+    M_ = abs(np.stack([v[:, ::4] for v in stft(yc, 8192, 512)])) ** 2; tune = tuning(M_.mean((0, 2)), SR / 8192); listen = in_tune(note_net, tune)      # tuning first: the network only hears well on the keys
     r = [librosa.resample(c, orig_sr=SR, target_sr=22050) for c in (yc if yo is None else yo)]; g = .5 / (np.percentile(abs(np.concatenate(r)), 99.5) + 1e-9)
-    o = [note_net(c * g) for c in ((r[0], r[1], (r[0] + r[1]) / 2) if True else ((r[0] + r[1]) / 2,))]
+    o = [listen(c * g) for c in ((r[0], r[1], (r[0] + r[1]) / 2) if True else ((r[0] + r[1]) / 2,))]
     note, ons, con = nets_ = [np.max([v[i] for v in o], 0) for i in range(3)]
     fps = 22050 / 256; cand = [c for c in (decode(note, ons, LO, ON) if nets and STEP >= 4 else decode(note, ons)) if lo <= c[2] < hi]
     if nets:                                                             # heard with the bass, plus what is only heard once the bass is gone
@@ -385,15 +387,6 @@ def find_notes(y, yc, yn, bpm, late=0, drum_times=(), lo=0, hi=128, nets=None, s
     n, hop = 8192, 512; L, R = stft(yc, n, hop); X = on_disk(lambda l, r: l * r.conj(), L, R); PL, PR = on_disk(lambda l: abs(l) ** 2, L), on_disk(lambda r: abs(r) ** 2, R); del L, R
     turn = np.exp(-2j * np.pi * np.arange(n // 2 + 1) / n * late); P = on_disk(lambda l, r: (l + r) / 2, PL, PR); nb = P.shape[0]; res = on_disk(np.copy, P); df = SR / n
     n2, hop2 = 2048, 128; power = lambda l, r: (abs(l) ** 2 + abs(r) ** 2) / 2; PC = on_disk(power, *stft(yc, n2, hop2)); P2 = on_disk(power, *stft(y, n2, hop2)); df2 = SR / n2
-    # fine tuning from the strongest peaks
-    m = P.mean(1); dev = []
-    for i in ss.find_peaks(dB(m), prominence=8)[0]:
-        f = i * df
-        if 200 < f < 2500:
-            d = dB(m[i - 1:i + 2]); f = (i + .5 * (d[0] - d[2]) / (d[0] - 2 * d[1] + d[2])) * df; q = 69 + 12 * np.log2(f / 440); dev.append((q - round(q), m[i]))
-    dev = np.array(dev); tune = 0.
-    if len(dev) > 5:
-        z = (np.exp(2j * np.pi * dev[:, 0]) * dev[:, 1] ** .5).sum() / (dev[:, 1] ** .5).sum(); tune = float(np.angle(z) / 2 / np.pi) if abs(z) > .5 else 0.
     A4 = 440 * 2 ** (tune / 12)
     N = []; end = y.shape[1] / SR - .15; dt_ = np.array(sorted(drum_times) or [-9.]); moved = 0
     trace = [] if os.environ.get('TRACE') else None; fate = lambda q, w: q.update(fate=w) or trace is not None and trace.append((w, q['t'], q['e'], q['p'], q.get('conf'), q.get('f1'), q.get('own'), q.get('rise')))
@@ -733,7 +726,7 @@ def line_notes(z, L_, known, A4, pos):
     """pitch lines as notes, only those that are not the rest of a note already known, or its octave or overtone"""
     P = sum(abs(x) ** 2 for x in spec(z, 4096, 512)) / 2; out = []; df = SR / 4096
     for q in [q for l in L_ for q in [dict(v, line=l) for v in notes_of([l])]]:
-        q['f0'] = f0 = A4 * 2 ** ((np.median(q['path']) - 69) / 12); ov = [k for k in known['N'] if min(k['e'] + .15, q['e']) - max(k['t'] - .05, q['t']) > .3 * (q['e'] - q['t'])]
+        q['p'] = int(round(np.median(q['path']) - 12 * np.log2(A4 / 440))); q['f0'] = f0 = 440 * 2 ** ((np.median(q['path']) - 69) / 12); ov = [k for k in known['N'] if min(k['e'] + .15, q['e']) - max(k['t'] - .05, q['t']) > .3 * (q['e'] - q['t'])]
         if any(abs(12 * np.log2(v / max(1, round(v)))) < .5 for k in ov for v in (max(f0 / k['f0'], k['f0'] / f0),)): q['line']['ours'] = True; continue
         a, b = int(q['t'] * SR / 512), max(int(q['t'] * SR / 512) + 3, int(q['e'] * SR / 512)); c = [h * f0 / df for h in range(1, 17) if h * f0 < 16000]
         band = lambda i, j: np.stack([P[int(v - 2):int(v + 3), i:j].sum(0) for v in c]); x = np.median(band(a, b), 1)

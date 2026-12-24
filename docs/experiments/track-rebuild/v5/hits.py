@@ -1,4 +1,4 @@
-"""Finding drum hits with a trained judge: every sudden rise in the sound is measured, and a small model that learned from isolated drum recordings
+"""Finding drum hits with a trained judge: every sudden rise in the sound is measured, and a small model that learned from generated tracks with known drum hits
 says how likely it is a drum, and how likely a kick. What kind of drum it is gets decided later, by its own shape."""
 import os, numpy as np, librosa, scipy.signal as ss, scipy.ndimage as nd
 SR, HOP = 44100, 256; HERE = os.path.dirname(os.path.abspath(__file__)); NB = 26; COLS = (-14, -9, -6, -4, -2, 0, 1, 2, 3, 4, 6, 8, 11, 15, 20, 28)

@@ -13,6 +13,7 @@ from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import pdist
 import onnxruntime as ort, os, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tuning import tuning, in_tune
 from cancel import drums_out, notes_out, spec
 from lines import find_lines, lines_out, notes_of, overtones_out
 from settle import passing, DT
@@ -185,9 +186,10 @@ def find_drums(y, ib):
     return D, [dict(k=k) for k in range(len(tb) + 1)], sorted(hits)
 
 
-def fall_times(e, dt):
+def fall_times(e, dt, kick=False):
     """level of the peak and the ms to fall 10 and 30 dB from it. e: power over time"""
     e = np.maximum(e, 1e-12); i = int(np.argmax(e[:max(4, int(.08 / dt))])); d = dB(e[i:] / e[i])
+    if kick: k = int(.025 / dt); d = nd.maximum_filter1d(np.r_[d, np.full(k, d[-1])], k, origin=-(k // 2))[:len(d)]      # it has only fallen once it stays down for 25 ms: a low tone dips at every half wave
     hit = lambda v: (np.argmax(d < v) if (d < v).any() else len(d) * 1.) * dt * 1000
     a, b = hit(-10), hit(-30)
     if not (d < -30).any():
@@ -218,8 +220,8 @@ def describe_drum(y, times, gains, solo, free, low_hit=False):
         bg = p[:, w:pre - w].mean(1); q = np.percentile((p[:, pre:pre + use] - bg[:, None]) / gs[:, None], 25, 0)     # other sounds only add: the lower side is the drum
         return np.maximum(q[::hop], 0)
     E = [env(bandsig(S, a, b), w=(400 if b <= 250 else 220 if b < 1000 else 110)) for a, b in zip(EDGES[:-1], EDGES[1:])]
-    prof = [fall_times(e, dt) for e in E]
-    tot = env(S); L, _, t30 = fall_times(tot, dt)
+    prof = [fall_times(e, dt, low_hit) for e in E]
+    tot = env(S); L, _, t30 = fall_times(tot, dt, low_hit)
     top = max(p[0] for p in prof)
     # body: the strongest gliding tone below 900 Hz
     nw = 2048; mono = S.mean(1); W = np.hanning(nw); fr = np.arange(0, min(use, int(.4 * SR)) , 128)
@@ -247,7 +249,7 @@ def describe_drum(y, times, gains, solo, free, low_hit=False):
                     start, glide = st, gl
                 except Exception: pass
         lo = max(25, end * .7); hi = min(1000, max(start * 1.3, end * 1.5))
-        lv, t10, t3 = fall_times(env(bandsig(S, lo, hi), 400), dt)
+        lv, t10, t3 = fall_times(env(bandsig(S, lo, hi), 400), dt, low_hit)
         body = None if lv < dB(tot.max()) - 14 else dict(start_hz=r1(start), end_hz=r1(end), glide_ms=r1(glide), db=r1(lv), t10_ms=r1(t10), t30_ms=r1(t3))
     # rings: narrow peaks above 1 kHz
     m = 4096; x = S[:, :, pre + 200:pre + 200 + min(m, use)]; x = np.pad(x * np.hanning(x.shape[-1]), ((0, 0), (0, 0), (0, m - x.shape[-1])))
@@ -383,18 +385,11 @@ class Evidence:
 
 def find_notes(y, yc, yn, hits, ib, late=0):
     """notes with their own share of the sound. Louder ones claim their partials first"""
-    r1_, n_c = heard(note_net, yc, yn, y, hits, ib); log('candidates', n_c, 'written', len(r1_))
+    M_ = abs(np.stack([v[:, ::4] for v in stft(yc, 8192, 512)])) ** 2; tune = tuning(M_.mean((0, 2)), SR / 8192); listen = in_tune(note_net, tune)      # tuning first: the network only hears well on the keys
+    r1_, n_c = heard(listen, yc, yn, y, hits, ib, tune); log('candidates', n_c, 'written', len(r1_))
     n, hop = 8192, 512; L, R = stft(yc, n, hop); X = on_disk(lambda l, r: l * r.conj(), L, R); PL, PR = on_disk(lambda l: abs(l) ** 2, L), on_disk(lambda r: abs(r) ** 2, R); del L, R
     turn = np.exp(-2j * np.pi * np.arange(n // 2 + 1) / n * late); P = on_disk(lambda l, r: (l + r) / 2, PL, PR); nb = P.shape[0]; res = on_disk(np.copy, P); df = SR / n
     n2, hop2 = 2048, 128; power = lambda l, r: (abs(l) ** 2 + abs(r) ** 2) / 2; PC = on_disk(power, *stft(yc, n2, hop2)); df2 = SR / n2
-    m = P.mean(1); dev = []                                              # fine tuning from the strongest peaks
-    for i in ss.find_peaks(dB(m), prominence=8)[0]:
-        f = i * df
-        if 200 < f < 2500:
-            d = dB(m[i - 1:i + 2]); f = (i + .5 * (d[0] - d[2]) / (d[0] - 2 * d[1] + d[2])) * df; q = 69 + 12 * np.log2(f / 440); dev.append((q - round(q), m[i]))
-    dev = np.array(dev); tune = 0.
-    if len(dev) > 5:
-        z = (np.exp(2j * np.pi * dev[:, 0]) * dev[:, 1] ** .5).sum() / (dev[:, 1] ** .5).sum(); tune = float(np.angle(z) / 2 / np.pi) if abs(z) > .5 else 0.
     A4 = 440 * 2 ** (tune / 12); N = []; end = y.shape[1] / SR - .1
     for t, e, p, key, name in r1_:
         if t > end or int(t * SR / hop) + 6 >= P.shape[1]: continue
@@ -602,7 +597,7 @@ def line_notes(z, L_, known, A4, pos):
     """pitch lines as notes, only those that are not the rest of a note already known, or its octave or overtone"""
     P = sum(abs(x) ** 2 for x in spec(z, 4096, 512)) / 2; out = []; df = SR / 4096
     for q in [q for l in L_ for q in [dict(v, line=l) for v in notes_of([l])]]:
-        q['f0'] = f0 = A4 * 2 ** ((np.median(q['path']) - 69) / 12); ov = [k for k in known['N'] if min(k['e'] + .15, q['e']) - max(k['t'] - .05, q['t']) > .3 * (q['e'] - q['t'])]
+        q['p'] = int(round(np.median(q['path']) - 12 * np.log2(A4 / 440))); q['f0'] = f0 = 440 * 2 ** ((np.median(q['path']) - 69) / 12); ov = [k for k in known['N'] if min(k['e'] + .15, q['e']) - max(k['t'] - .05, q['t']) > .3 * (q['e'] - q['t'])]
         if any(abs(12 * np.log2(v / max(1, round(v)))) < .5 for k in ov for v in (max(f0 / k['f0'], k['f0'] / f0),)): q['line']['ours'] = True; continue
         a, b = int(q['t'] * SR / 512), max(int(q['t'] * SR / 512) + 3, int(q['e'] * SR / 512)); c = [h * f0 / df for h in range(1, 17) if h * f0 < 16000]
         band = lambda i, j: np.stack([P[int(v - 2):int(v + 3), i:j].sum(0) for v in c]); x = np.median(band(a, b), 1)
