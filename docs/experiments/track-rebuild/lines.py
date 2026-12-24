@@ -82,5 +82,5 @@ def overtones_out(y, notes, near=.1, tol=.2, H=16):
         L, C_, R_ = [np.log(Q[np.clip(i + d, 0, hi - 1), t] + 1e-20) for d in (-1, 0, 1)]; f = float(np.median(i + .5 * (L - R_) / (L - 2 * C_ + R_ - 1e-9))) * df
         on = (st - near < b.stop * HOP / SR) & (en + near > b.start * HOP / SR); r = f / f0[on]; h = np.round(r)
         if not ((h >= 1) & (h <= H) & (abs(12 * np.log2(np.maximum(r, 1e-3) / np.maximum(h, 1))) < tol)).any(): continue
-        took += 1; tt = np.arange(max(0, b.start - 3), min(T, b.stop + 3)); c = int(round(f / df)); u, v = max(0, c - 3), min(hi, c + 4); res[u:v, tt] = np.minimum(res[u:v, tt], fl[u:v, tt])
+        took += 1; tt = np.arange(max(0, b.start - 3), min(T, b.stop + 3)); c = int(round(f / df)); u, v = max(0, c - 3), c + 4; res[u:v, tt] = np.minimum(res[u:v, tt], fl[u:v, tt])
     return back(X, np.sqrt(np.clip(res / (P + 1e-20), 0, 1)), N, HOP, y.shape[1]), took, n

@@ -17,11 +17,18 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
 
+## Version 5 was withdrawn. Version 4 is the current one
+
+The trained models of version 5 learned from mshoxxDB songs, whose licence is non-commercial (CC BY-NC-SA 4.0). All of them, and everything they
+produced, were deleted. Its code is kept in `v5/` and does not run without models. Any new model may only learn from tracks we generate ourselves.
+The material prepared for training must be made again too, because the deleted drum model took part in it. The scores below are those of the deleted
+models. The test songs came from the same collection as the training songs, which favours version 5.
+
 ## Version 5: notes and drums judged by trained models
 
 Hand-made checks are replaced by small LightGBM models that learned from tracks with known notes. `weigh.py` measures every place where a note
 could start, `notes.py` asks the model twice (alone, then knowing the neighbours), `pick.py` chooses, `holds.py` reads the length, `hits.py` finds
-drum hits and kicks. The scripts that prepared the material, trained and scored are in `training/` (paths are those of the work folder).
+drum hits and kicks. The scripts that prepared the material, trained and scored are in `v5/training/` (paths are those of the work folder).
 
 A mistake present since version 2 is fixed: the "note" and "start" outputs of Basic Pitch were told apart by their sums, which swapped them on many tracks.
 
@@ -46,9 +53,6 @@ Step back: on the two real house tracks without known notes, version 5 writes fe
 
 Tried and left out: averaging models, a fine look at the gap between repeated notes, listening again after cancelling, more training songs (worse on house),
 a lower threshold for bass (7 to 10% false starts, nothing more found), the drum-body filter. Most missed notes are the same key struck again at once.
-
-The model files are not in this repository. They learned from mshoxxDB, which is CC BY-NC-SA 4.0 (non-commercial), so check the licence, or train again on
-other material, before using them in a product. `analyse.py` expects them next to it. Needs `lightgbm`.
 
 ## Version 4 (format 0.3): glides left out, missed notes
 
