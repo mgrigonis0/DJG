@@ -6,7 +6,7 @@ import librosa
 import scipy.ndimage as nd
 from listener import HOP, RATE
 
-START, SURE, HELD = [float(v) for v in os.environ.get('NOTES', '.65,.8,.5').split(',')]      # how clear a start must be to be written; to be marked as sure; how clearly it must sound to be still held
+START, SURE, HELD = [float(v) for v in os.environ.get('NOTES', '.78,.9,.5').split(',')]      # how clear a start must be to be written; to be marked as sure; how clearly it must sound to be still held
 FPS = RATE / HOP
 
 

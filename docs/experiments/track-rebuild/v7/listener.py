@@ -1,5 +1,6 @@
 """Our own note listener: for all 88 keys, 86 times a second, how likely a note starts there and how likely one is sounding.
-Learned from zero on generated music only (training in training/listener). Input: mono sound at 22050 Hz."""
+Two networks from different stages of the training answer together, which gives fewer wrong octaves than either alone.
+Learned from zero on generated music only (code in listener/). Input: mono sound at 22050 Hz."""
 import os
 import numpy as np
 import librosa
@@ -26,11 +27,17 @@ def picture(y):
     return np.clip((X - np.percentile(X[1].max(0), 99) + 80) / .4, 0, 255).astype(np.uint8)
 
 
-def listen(y, model=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'listener.onnx')):
+HERE = os.path.dirname(os.path.abspath(__file__))
+NETS = (('listener_1.onnx', .3), ('listener_2.onnx', .7))
+
+
+def listen(y):
     """note sounding, note starting: both frames x 88 keys, 0 to 1"""
     X = picture(np.asarray(y, np.float32)); T = X.shape[2]; o = ort.SessionOptions(); n = os.environ.get('OMP_NUM_THREADS'); o.intra_op_num_threads = int(n) if n else 0
-    s = ort.InferenceSession(model, o, providers=['CPUExecutionProvider']); out = np.zeros((2, 88, T), np.float32); step = CHUNK - 2 * EDGE
-    for i in range(0, T, step):
-        a = i - EDGE; piece = np.zeros((3, BINS, CHUNK), np.float32); u, v = max(0, a), min(T, a + CHUNK); piece[:, :, u - a:v - a] = X[:, :, u:v]
-        r = s.run(None, {'x': piece[None]})[0][0]; m = min(step, T - i); out[:, :, i:i + m] = r[:, :, EDGE:EDGE + m]
+    out = np.zeros((2, 88, T), np.float32); step = CHUNK - 2 * EDGE
+    for name, share in NETS:
+        s = ort.InferenceSession(os.path.join(HERE, name), o, providers=['CPUExecutionProvider'])
+        for i in range(0, T, step):
+            a = i - EDGE; piece = np.zeros((3, BINS, CHUNK), np.float32); u, v = max(0, a), min(T, a + CHUNK); piece[:, :, u - a:v - a] = X[:, :, u:v]
+            r = s.run(None, {'x': piece[None]})[0][0]; m = min(step, T - i); out[:, :, i:i + m] += share * r[:, :, EDGE:EDGE + m]
     return out[1].T, out[0].T

@@ -6,7 +6,7 @@ for s in sys.argv[5].split(','):
     r,w=(s.split(':')+['1'])[:2]; a,b=map(int,r.split('-'))
     for k in range(a,b+1):
         f=f'{W}x/syn{k:03d}.npz'
-        if k in score.HOUSE or k in score.WIDE or 900<=k<=936 or 3160<=k<4000 or k>=4285 or not os.path.exists(f): continue
+        if k in score.HOUSE or k in score.WIDE or 900<=k<=936 or 3160<=k<4000 or 4285<=k<5000 or not os.path.exists(f): continue
         z=np.load(f); D.append((z['X'],z['ons'],z['note'])); wt.append(D[-1][0].shape[2]*float(w))
 P=np.array(wt)/sum(wt); FR=sum(d[0].shape[2] for d in D); steps=int(ep*FR/(B*N)); print(len(D),'tracks',round(FR/86.13/3600,2),'h',steps,'steps',flush=True); rg=np.random.default_rng(int(time.time()))
 def one():

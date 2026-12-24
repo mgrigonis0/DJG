@@ -30,13 +30,15 @@ def sound(r,s,f0,dur,vel):
         p=r.uniform(-1,1)*s['wide']; o[:,0]+=x*np.sqrt(1-p); o[:,1]+=x*np.sqrt(1+p)
     m=min(n,int(.4*SR)); z=noise(r,n if held else m,200,9000)*s['hiss']*(.12 if held else np.exp(-np.arange(m)/SR/.012)); o[:len(z)]+=z[:,None]
     o*=np.exp(-np.maximum(0,t-dur)/s['rel']*4)[:,None]; k=min(n,200); o[-k:]*=np.linspace(1,0,k)[:,None]; return o
-def arranged(r):
+def arranged(r,loose=False):
     """a made-up arrangement, no song behind it: layers that play together the way bands, game music and electronic music do. Same list as read() gives"""
     bpm=float(np.exp(r.uniform(np.log(65),np.log(185)))); ib=60/bpm; bars=int(np.ceil(40/(4*ib))); N=[]; root=int(r.integers(0,12)); sc=[int(v) for v in ([0,2,3,5,7,8,10],[0,2,4,5,7,9,11],[0,2,3,5,7,9,10],[0,1,3,5,7,8,10],[0,2,4,7,9,12,14])[int(r.integers(5))]]; L=int(r.choice([2,4,4,8])); deg=[0]+[int(v) for v in r.integers(0,7,L-1)]
     nt=lambda d,base:root+base+12*(d//len(sc))+sc[d%len(sc)]; chan=0
-    def put(b,l,p,v): N.append((b*ib,(b+l)*ib,int(p),chan,0,int(np.clip(v+r.normal(0,5),20,127))))
+    hum=0
+    def put(b,l,p,v,late=0.):
+        t=max(0.,b*ib+(r.normal(0,hum) if hum else 0)+late); N.append((t,t+l*ib,int(p),chan,0,int(np.clip(v+r.normal(0,5),20,127))))
     for part in r.permutation(['bass','power','block','arp','lead','hold','ostinato','run'])[:int(r.integers(2,7))]:
-        chan+=1+(chan==8); base={'bass':24,'power':24+12*int(r.integers(0,2)),'block':48+12*int(r.integers(-1,2)),'arp':48+12*int(r.integers(0,3)),'lead':60+12*int(r.integers(0,2)),'hold':48+12*int(r.integers(-1,2)),'ostinato':48+12*int(r.integers(0,3)),'run':60+12*int(r.integers(0,2))}[part]; V=r.uniform(60,115); step=float(r.choice([.25,.25,.5,.5,1.,1/3])); full=r.random()<.5; gate=1. if full else r.uniform(.35,.95); octv=r.random()<.3
+        chan+=1+(chan==8); hum=r.choice([0,0,.004,.01,.018]) if loose else 0; strum=r.choice([0,0,0,.008,.02]) if loose else 0; long_=loose and r.random()<.25; base={'bass':24,'power':24+12*int(r.integers(0,2)),'block':48+12*int(r.integers(-1,2)),'arp':48+12*int(r.integers(0,3)),'lead':60+12*int(r.integers(0,2)),'hold':48+12*int(r.integers(-1,2)),'ostinato':48+12*int(r.integers(0,3)),'run':60+12*int(r.integers(0,2))}[part]; V=r.uniform(60,115); step=float(r.choice([.25,.25,.5,.5,1.,1/3])); full=r.random()<.5; gate=1. if full else r.uniform(.35,.95); octv=r.random()<.3
         rhythm=r.random(int(round(4/step)))<r.uniform(.45,1.); rhythm[0]=True; tones=[[0],[0,4],[0,4,7],[0,2,4],[0,2,4,6],[0,2,4,7],[0,3,4]]; shape=tones[int(r.integers(1,7))]; walk=[int(v) for v in r.integers(-3,8,16)]; mel=np.cumsum(r.integers(-2,3,64)); mute=r.random()<.3
         for b in range(bars):
             if mute and (b//4)%2: continue
@@ -45,7 +47,7 @@ def arranged(r):
                 for q in shape: put(4*b,4*r.choice([.95,1.,.5]) ,nt(d+q,base),V)
                 continue
             for i in np.flatnonzero(rhythm):
-                t=4*b+i*step; nx=next((j for j in range(i+1,len(rhythm)) if rhythm[j]),len(rhythm)); l=(nx-i)*step*gate; l=max(l,.06)
+                t=4*b+i*step; nx=next((j for j in range(i+1,len(rhythm)) if rhythm[j]),len(rhythm)); l=(nx-i)*step*gate; l=max(l,.06)*(r.uniform(1.,2.5) if long_ else 1.)
                 if part=='bass': P=[nt(d+(0 if r.random()<.8 else walk[i%16]),base)]
                 elif part=='power': z=nt(d,base); P=[z,z+7,z+12][:2 if walk[0]>2 else 3]
                 elif part=='block': P=[nt(d+q,base) for q in shape]
@@ -53,10 +55,10 @@ def arranged(r):
                 elif part=='ostinato': P=[nt(walk[i%4]//2,base)]
                 elif part=='run': P=[nt(int(mel[(i+16*(b%2))%64]),base)]
                 else: P=[nt(int(mel[(i*3+b*5)%64]),base)]
-                for p in P+[p+12 for p in P if octv]: put(t,l,p,V)
+                for z,p in enumerate(P+[p+12 for p in P if octv]): put(t,l,p,V,z*strum)
     pr=r.random()
     if pr<.75:            # drums as written notes, so they fall where the notes do
-        chan=9; k_=sorted({0,8}|{int(v) for v in r.integers(0,16,3)}) if r.random()<.7 else [0,4,8,12]; h_=int(r.choice([1,2,4]))
+        chan=9; hum=0; k_=sorted({0,8}|{int(v) for v in r.integers(0,16,3)}) if r.random()<.7 else [0,4,8,12]; h_=int(r.choice([1,2,4]))
         for b in range(bars):
             for i in range(16):
                 if i in k_: put(4*b+i/4,.1,36,110)
@@ -71,7 +73,7 @@ def test(a):
     J=[(n[0]*r+b-c,min(L,n[1]*r+b-c),*n[2:]) for n in N]; J=[n for n in J if 0<=n[0]<L-.05]
     write(k,y.T,[dict(sound=f'ch{n[3]}',time=round(n[0],4),held=round(max(.03,n[1]-n[0]),3),pitch=n[2]) for n in J if n[3]!=9],[[round(n[0],4),KIT.get(n[2],'perc')] for n in J if n[3]==9],bpm/r,b-c); return k,q['author'],q['title'],round(L),len(J)
 def train(a):
-    k,q=a; r=np.random.default_rng(5000+k); N,bpm=arranged(r) if k>=4000 else read(W+'cc0/oga/f/'+q['mid']); sp=1. if k>=4000 else r.uniform(.85,1.2); bpm*=sp; N=[(n[0]/sp,n[1]/sp,*n[2:]) for n in N]; ib=60/bpm; L=36.; end=max(n[1] for n in N); st=np.array([n[0] for n in N]); bars=np.arange(0,max(.1,end-L*.8),4*ib); w=np.array([((st>=u)&(st<u+L)).sum() for u in bars])+1.; c=float(r.choice(bars,p=w/w.sum())); T0=r.uniform(.05,.5); tr=int(r.integers(-5,7)); M=int((L+1)*SR); mix={}; notes=[]; hits=[]
+    k,q=a; r=np.random.default_rng(5000+k); N,bpm=arranged(r,k>=5000) if k>=4000 else read(W+'cc0/oga/f/'+q['mid']); sp=1. if k>=4000 else r.uniform(.85,1.2); bpm*=sp; N=[(n[0]/sp,n[1]/sp,*n[2:]) for n in N]; ib=60/bpm; L=36.; end=max(n[1] for n in N); st=np.array([n[0] for n in N]); bars=np.arange(0,max(.1,end-L*.8),4*ib); w=np.array([((st>=u)&(st<u+L)).sum() for u in bars])+1.; c=float(r.choice(bars,p=w/w.sum())); T0=r.uniform(.05,.5); tr=int(r.integers(-5,7)); M=int((L+1)*SR); mix={}; notes=[]; hits=[]
     def add(nm,x,t):
         y=mix.setdefault(nm,np.zeros((M,2))); i=int(t*SR); m=min(len(x),M-i)
         if m>0: y[i:i+m]+=x[:m] if x.ndim==2 else x[:m,None]

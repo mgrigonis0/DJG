@@ -1,5 +1,5 @@
-import sys,numpy as np; sys.path.insert(0,'/home/user/w/own'); import score,torch,os,json; from net import *; torch.set_num_threads(2)
-tag,c=sys.argv[1],int(sys.argv[2]); S=getattr(score,sys.argv[3]); m=Listener(c); m.load_state_dict(torch.load(f'/home/user/w/own/{tag}.pt')); m.eval()
+import sys,numpy as np; sys.path.insert(0,'/home/user/w/own'); import score,torch,os,json; from net import *; torch.set_num_threads(4)
+tag,c=sys.argv[1],int(sys.argv[2]); S=getattr(score,sys.argv[3]); m=Listener(c,more=eval(__import__("os").environ.get("MORE","()"))); m.load_state_dict(torch.load(f'/home/user/w/own/{tag}.pt')); m.eval()
 G={900+i:q for i,q in enumerate(sorted([q for q in json.load(open('/home/user/w/cc0/oga/good.json')) if q['author']!='Tozan' and q['sec']>=20],key=lambda q:q['mid']))}
 for k in S:
     X=np.load(f'/home/user/w/own/x/syn{k:03d}.npz')['X']

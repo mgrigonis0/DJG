@@ -17,7 +17,11 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
 
-## Version 6 is the current one: kicks, and kick against bass
+## Version 7 is the current one: our own note listener
+
+See `v7/README.md`. It replaces Basic Pitch and the note models of version 5. Drums and cancelling are those of version 6.
+
+## Version 6: kicks, and kick against bass
 
 The code is in `v6/`, the models in `v6/models/` (put them beside the code to run it). Notes and lengths are judged by the models of version 5.
 
