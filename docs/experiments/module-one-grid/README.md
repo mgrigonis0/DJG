@@ -187,6 +187,12 @@ x131474 (128 to 96, a 4:3 ratio, doubtful).
 ignored most of the track. Each grid now allows for its own lateness when that is over 25 ms (`lag`). Four tracks with 24 made-up tempo changes: 17 right before, 21 now.
 The general tests lose a little: 104 and 101 of 160 within a bar (105 and 103 before). One more real track gets a change (x105834, 180 to 140, not checked), so 14 of 577.
 
+**Two faults found with that test** (25 Dec). (1) The exact fit sometimes put a grid more than 35 ms after the beats the network heard, which cannot be right, as the
+network hears late, not early: it now moves to the attack just before the beat (`nudge`). (2) When the same BPM came back out of step after a long stretch
+without a grid, the stretch was covered by the old grid and called sure: if beats and hits in it speak against both grids it is now anomalous (`broken`).
+Late-beat test 22 of 24 (was 21), and the two left are marked anomalous, not wrong. General tests within a bar: 104 and 101 of 160, as before. All 577 real tracks: no change.
+Marking such a stretch also when the grid comes back in step was tried and dropped: it put false anomalous parts in breakdowns (dev 101 of 160).
+
 **Still open.** Okiirobo's opening is anomalous, though its first 16 s run at 128.6 (the hits keep it at 0.6) and it is at 150 from about 24 s. Epsilon not's 124
 starts a bar early because both grids fit that bar.
 

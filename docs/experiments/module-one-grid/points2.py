@@ -25,6 +25,7 @@ C = dict(change=12., none=8., one=10., shift=25., ratio=1.,                     
          w_down=.5, w_hit=.5, floor=.05,                                                  # what downbeats and hits earn next to beats; what "none" earns
          clear=.5, slow=70., fast=188., many=24, solid=14., cover=.5, strong=.25, plain=.5, least=10.,          # candidates, BPM range, shortest stretch (s)
          drift=.03, same=.02, r_new=.2, r_old=.6, locked=.08,                             # when a new stretch is believed
+         early=-NEAR, h_beat=.6, h_hit=.7,                                                 # a fit this far after the beats is wrong; when a middle is anomalous
          look=25., gap=8., first=-2., idle=.6, v_down=.5, v_beat=.25, v_hit=.5, half=.5)  # votes on where the change sits
 
 
@@ -127,6 +128,34 @@ def lag(g, tb, wb, a, b):
     x = x[(x > -.03) & (x < .08)]
     x = np.median(x) if len(x) > 8 else 0.
     return float(min(x, .06)) if x > .025 else 0.                                         # less than this is within NEAR anyway
+
+
+def nudge(x, ib, a, b, t, w):
+    """the attack that belongs to a beat heard at x: where the hits agree best, at most 60 ms before it"""
+    m = (t >= a) & (t < b)
+    at = x - np.arange(-.01, .061, .002)
+    return at[int(np.argmax(np.cos(8 * np.pi * (t[m] - at[:, None] + G.LATE) / ib) @ w[m]))]
+
+
+def broken(A, B, q, d, c):
+    """exactly the same tempo before and after a long stretch without a grid, but not in step: true if beats and hits in there speak against both,
+    so something else played and the old grid did not go on"""
+    a, b = A['to'], B['from']
+    if abs(A['ibi'] / B['ibi'] - 1) > .0005 or b - a < c['solid'] or np.mean(q[int(a / STEP):int(b / STEP)] == 0) < .8:
+        return False
+    tb, wb = d['tb'], d['wb']
+    def loud(u, v):
+        return wb[(tb >= u) & (tb < v)].sum() / (v - u)
+    if loud(a, b) < .5 * loud(A['from'], a):
+        return False
+    m = (tb >= a) & (tb < b)
+    for g in (A, B):
+        x = (tb[m] - g['t0'] - lag(g, tb, wb, g['from'], g['to'])) / g['ibi']
+        if wb[m][np.abs(x - np.round(x)) * g['ibi'] < NEAR].sum() > c['h_beat'] * wb[m].sum():
+            return False
+        if held(g, {'from': a, 'to': b}, d['t'], d['w']) > c['h_hit'] * held(g, g, d['t'], d['w']):
+            return False
+    return True
 
 
 def score(gs, tb, wb, t, w, down, dur):
@@ -294,8 +323,11 @@ def prepare(y, L=None, on=None, whole=None, c=C):
         g = P.fit(on, L, t, w, a, b, 60 / ib)
         mid = t0 + round(((a + b) / 2 - t0) / ib) * ib                                    # the fit must stay with the beats
         r = (mid - g['t0']) / g['ibi']
-        if abs(g['ibi'] / ib - 1) > .004 or abs(r - round(r)) * ib > .05:
+        off = (r - round(r)) * ib                                                         # the network hears a beat late, hardly ever early
+        if abs(g['ibi'] / ib - 1) > .004 or abs(off) > .05:
             g.update(t0=t0 + round((a - t0) / ib) * ib - .015, ibi=ib)
+        elif off < c['early']:
+            g['t0'] = nudge(mid, g['ibi'], a, b, t, w)
         g.update(a=a, b=b)
         q = [(x - gs[0]['t0']) / gs[0]['ibi'] for x in (g['t0'] + np.round((v - g['t0']) / g['ibi']) * g['ibi'] for v in (a + 1, b - 1))] if one else [.5]
         if one and abs(g['ibi'] / gs[0]['ibi'] - 1) < .02 and all(abs(x - round(x)) * ib < .015 for x in q):
@@ -385,7 +417,7 @@ def decide(d, c=C, debug=None):
         if m and abs(s['ibi'] / m[-1]['ibi'] - 1) < .004:                                 # same tempo: only a cut that moves the hits off
             o = m[-1]                                                                     # the old sixteenths is believed. Otherwise the
             x = (s['t0'] + round((s['from'] - s['t0']) / s['ibi']) * s['ibi'] - o['t0']) / o['ibi'] * 4       # beat is only heard differently
-            if abs(x - round(x)) * o['ibi'] / 4 < c['same'] or not jump(o, s, t, w, tb, wb):
+            if abs(x - round(x)) * o['ibi'] / 4 < c['same'] or not (jump(o, s, t, w, tb, wb) or broken(o, s, q, d, c)):
                 o.update({k: v for k, v in (s if s['to'] - s['from'] > o['to'] - o['from'] else o).items() if k != 'from'})
                 o['to'] = s['to']
                 continue
