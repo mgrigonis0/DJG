@@ -17,7 +17,11 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
 
-## Version 7 is the current one: our own note listener
+## Version 8 is the current one: steadier notes, more bass
+
+See `v8/README.md`. A newly trained listener, and short pitches that never settle are no longer written.
+
+## Version 7: our own note listener
 
 See `v7/README.md`. It replaces Basic Pitch and the note models of version 5. Drums and cancelling are those of version 6.
 
