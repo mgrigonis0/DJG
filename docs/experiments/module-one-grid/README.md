@@ -183,6 +183,10 @@ counts are recognised; a stretch where the network loses the beat but the hits p
 The unseen half had been scored before, after round 3, but no setting was chosen on it. The three added tracks: x095711 (its real slowdown, 180 to 168.3), x009419 (72.5 to 100, not checked) and
 x131474 (128 to 96, a 4:3 ratio, doubtful).
 
+**Beats heard late** (25 Dec). On some kicks the network marks the beat 30 to 50 ms after the attack, more than the 35 ms allowed, so the tempo-change check
+ignored most of the track. Each grid now allows for its own lateness when that is over 25 ms (`lag`). Four tracks with 24 made-up tempo changes: 17 right before, 21 now.
+The general tests lose a little: 104 and 101 of 160 within a bar (105 and 103 before). One more real track gets a change (x105834, 180 to 140, not checked), so 14 of 577.
+
 **Still open.** Okiirobo's opening is anomalous, though its first 16 s run at 128.6 (the hits keep it at 0.6) and it is at 150 from about 24 s. Epsilon not's 124
 starts a bar early because both grids fit that bar.
 

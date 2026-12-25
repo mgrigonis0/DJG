@@ -119,6 +119,16 @@ def ones(g, down, dur):
     return k, 1 / (1 + np.exp(-np.max([down[f + j] for j in range(-2, 3)], 0)))
 
 
+def lag(g, tb, wb, a, b):
+    """how late the network hears this grid's beats: up to 60 ms on a kick with a slow bass"""
+    m = (tb >= a) & (tb < b)
+    x = (tb[m] - g['t0']) / g['ibi']
+    x = (x - np.round(x)) * g['ibi']
+    x = x[(x > -.03) & (x < .08)]
+    x = np.median(x) if len(x) > 8 else 0.
+    return float(min(x, .06)) if x > .025 else 0.                                         # less than this is within NEAR anyway
+
+
 def score(gs, tb, wb, t, w, down, dur):
     """what every grid earns in every frame by beats, by hits, and for each choice of its "1" by downbeats"""
     n = int(dur / STEP) + 1
@@ -127,7 +137,8 @@ def score(gs, tb, wb, t, w, down, dur):
     tot = np.convolve(np.bincount((t / STEP).astype(int), w, n)[:n], k7, 'same') + 2.
     for i, g in enumerate(gs):
         ib = g['ibi']
-        x = (tb - g['t0']) / ib
+        g['lag'] = lag(g, tb, wb, g['a'], g['b'])
+        x = (tb - g['t0'] - g['lag']) / ib
         r = np.abs(x - np.round(x))
         s = np.where(r * ib < NEAR, 1., np.where((.5 - r) * ib < NEAR, 0., -1.))
         e[:, i] = np.clip(np.bincount((tb / STEP).astype(int), wb * s, n)[:n] * ib, -STEP * 1.2, STEP * 1.2)
@@ -381,7 +392,7 @@ def decide(d, c=C, debug=None):
         elif m and ratio(m[-1]['ibi'], s['ibi']) and old_goes_on(m[-1], s, t, w, c):
             m[-1]['to'] = s['to']
             continue
-        x = (tb - s['t0']) / s['ibi'] * 2                                                 # loose drums will do if the beat is clear for long
+        x = (tb - s['t0'] - lag(s, tb, wb, s['from'], s['to'])) / s['ibi'] * 2                                                 # loose drums will do if the beat is clear for long
         x = np.abs(x - np.round(x)) / 2 * s['ibi'] < NEAR
         y = (tb >= s['from']) & (tb < s['to'])
         if held(s, s, t, w) >= c['locked'] or s['to'] - s['from'] > 40 and wb[x & y].sum() > .85 * wb[y].sum():
@@ -417,7 +428,7 @@ def decide(d, c=C, debug=None):
             g.update(t0=g['t0'] + h * g['ibi'] + int(np.argmax(q)) * 2 * g['ibi'], ibi=2 * g['ibi'])
 
     def ev(g):
-        x = (tb - g['t0']) / g['ibi']
+        x = (tb - g['t0'] - lag(g, tb, wb, g['from'], g['to'])) / g['ibi']
         r = np.abs(x - np.round(x))
         vb = np.where(r * g['ibi'] < NEAR, 1., np.where((.5 - r) * g['ibi'] < NEAR, 0., -1.)) * wb * c['v_beat']
         m = (t >= g['from']) & (t < g['to'])

@@ -236,7 +236,7 @@
 {"track": "x095635", "seconds": 121, "points": []}
 {"track": "x095636", "seconds": 159, "points": []}
 {"track": "x095659", "seconds": 133, "points": []}
-{"track": "x095711", "seconds": 231, "points": [{"time": 0.337, "bpm": 180.0, "sure": false}, {"time": 45.003, "bpm": null, "sure": false}, {"time": 194.546, "bpm": 168.35, "sure": false}]}
+{"track": "x095711", "seconds": 231, "points": [{"time": 0.337, "bpm": 180.0, "sure": false}, {"time": 54.003, "bpm": null, "sure": false}, {"time": 194.546, "bpm": 168.35, "sure": false}]}
 {"track": "x096615", "seconds": 189, "points": [{"time": 1.005, "bpm": 119.993, "sure": false}]}
 {"track": "x098403", "seconds": 240, "points": [{"time": 0.031, "bpm": 140.0, "sure": true}]}
 {"track": "x098406", "seconds": 218, "points": [{"time": 2.03, "bpm": 120.0, "sure": true}]}
@@ -252,7 +252,7 @@
 {"track": "x105820", "seconds": 311, "points": [{"time": 1.356, "bpm": 89.991, "sure": false}]}
 {"track": "x105822", "seconds": 293, "points": [{"time": 1.161, "bpm": 180.0, "sure": true}]}
 {"track": "x105823", "seconds": 157, "points": [{"time": 0.856, "bpm": 179.98, "sure": true}]}
-{"track": "x105834", "seconds": 230, "points": [{"time": 0.529, "bpm": 140.051, "sure": false}]}
+{"track": "x105834", "seconds": 230, "points": [{"time": 1.167, "bpm": 180.0, "sure": false}, {"time": 48.167, "bpm": null, "sure": false}, {"time": 134.191, "bpm": 140.0, "sure": false}]}
 {"track": "x105875", "seconds": 144, "points": [{"time": 0.437, "bpm": 145.63, "sure": false}]}
 {"track": "x106231", "seconds": 238, "points": [{"time": -0.005, "bpm": 94.0, "sure": true}]}
 {"track": "x106267", "seconds": 248, "points": [{"time": 2.031, "bpm": 120.0, "sure": true}]}
@@ -298,7 +298,7 @@
 {"track": "x114393", "seconds": 233, "points": [{"time": 0.034, "bpm": 140.0, "sure": true}]}
 {"track": "x114544", "seconds": 283, "points": [{"time": 0.028, "bpm": 128.0, "sure": true}]}
 {"track": "x114545", "seconds": 223, "points": [{"time": 0.024, "bpm": 120.0, "sure": true}]}
-{"track": "x114556", "seconds": 159, "points": [{"time": 0.029, "bpm": 122.0, "sure": false}]}
+{"track": "x114556", "seconds": 159, "points": [{"time": 0.029, "bpm": 122.0, "sure": true}]}
 {"track": "x114558", "seconds": 287, "points": [{"time": 0.029, "bpm": 128.0, "sure": true}]}
 {"track": "x114559", "seconds": 216, "points": [{"time": 2.028, "bpm": 108.0, "sure": true}, {"time": 88.874, "bpm": 124.0, "sure": true}, {"time": 175.003, "bpm": null, "sure": false}, {"time": 180.671, "bpm": 96.0, "sure": true}]}
 {"track": "x114977", "seconds": 271, "points": [{"time": 0.848, "bpm": 110.0, "sure": false}]}
@@ -332,7 +332,7 @@
 {"track": "x124916", "seconds": 295, "points": [{"time": 0.041, "bpm": 122.0, "sure": true}]}
 {"track": "x124917", "seconds": 449, "points": [{"time": 3.943, "bpm": 122.0, "sure": true}]}
 {"track": "x124918", "seconds": 288, "points": [{"time": 0.031, "bpm": 90.0, "sure": true}]}
-{"track": "x124974", "seconds": 203, "points": [{"time": 0.727, "bpm": 114.0, "sure": false}]}
+{"track": "x124974", "seconds": 203, "points": [{"time": 0.727, "bpm": 114.0, "sure": true}]}
 {"track": "x125142", "seconds": 211, "points": [{"time": 0.024, "bpm": 119.998, "sure": true}]}
 {"track": "x125279", "seconds": 325, "points": [{"time": 0.196, "bpm": 136.0, "sure": true}]}
 {"track": "x125566", "seconds": 180, "points": [{"time": 0.022, "bpm": 100.0, "sure": true}]}
