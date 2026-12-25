@@ -1,10 +1,9 @@
-"""The sound of a track as a grid of numbers: 120 bands, one per semitone, 10 captures a second.
+"""The background of a track as a grid of numbers: 120 bands, one per semitone, 10 captures a second.
 
-The representation holds two of these under `spectrum`: `track`, everything that sounds, and `background`, what is left after all found notes
-and drum hits are taken out. Reading needs only Python:
+It is in the representation under `background`: what is left after all found notes and drum hits are taken out. Reading needs only Python:
 
-    python spectrum.py representation.json background 30 45                  the level of 4 bands, 30 to 45 s
-    s = read(rep, 'background', 30., 45.)     -> [(second, 120 powers)]
+    python spectrum.py representation.json 30 45      the level of 4 bands, 30 to 45 s
+    s = read(rep, 30., 45.)                   -> [(second, 120 powers)]
     levels(s, (0, 250, 2000, 6000, 30000))    -> [(second, dB per band)]     any split can be made afterwards; the split points here are only an example
 
 A capture is the mean power (left and right averaged) over its own tenth of a second, 0 dB = a mean square of 1. Capture k covers k * step to (k + 1) * step seconds.
@@ -38,14 +37,13 @@ def capture(y, rate=44100, windows=WINDOWS, step=STEP):
     return np.clip(np.round((10 * np.log10(np.maximum(out, 1e-30)) - ZERO) / GRAIN), 0, 255).astype(np.uint8)
 
 
-def pack(track, background):
-    text = lambda a: base64.b64encode(zlib.compress(a.tobytes(), 9)).decode()
+def pack(captures):
     return dict(lowest_pitch=LOWEST, bands=BANDS, step=STEP, db_zero=ZERO, db_grain=GRAIN, coding='bytes, capture by capture, low to high; 0 = silence, else db_zero + db_grain * byte; zlib, base64',
-                track=text(track), background=text(background))
+                captures=base64.b64encode(zlib.compress(captures.tobytes(), 9)).decode())
 
 
-def read(rep, which, start=0., end=math.inf):
-    s = rep['spectrum']; raw = zlib.decompress(base64.b64decode(s[which])); n = s['bands']; power = [0.] + [10 ** ((s['db_zero'] + s['db_grain'] * v) / 10) for v in range(1, 256)]
+def read(rep, start=0., end=math.inf):
+    s = rep['background']; raw = zlib.decompress(base64.b64decode(s['captures'])); n = s['bands']; power = [0.] + [10 ** ((s['db_zero'] + s['db_grain'] * v) / 10) for v in range(1, 256)]
     first = max(0, int(start / s['step'] + 1e-6)); last = min(len(raw) // n, math.ceil(min(end, 1e9) / s['step'] - 1e-6))
     return [(k * s['step'], [power[v] for v in raw[k * n:(k + 1) * n]]) for k in range(first, last)]
 
@@ -61,5 +59,5 @@ def levels(rows, edges=(0, 250, 2000, 6000, 30000), lowest=LOWEST):
 if __name__ == '__main__':
     with open(sys.argv[1]) as f:
         rep = json.load(f)
-    for t, v in levels(read(rep, sys.argv[2], *map(float, sys.argv[3:5]))):
+    for t, v in levels(read(rep, *map(float, sys.argv[2:4]))):
         print(f'{t:7.1f} s ', '  '.join(f'{x:6.1f}' for x in v))

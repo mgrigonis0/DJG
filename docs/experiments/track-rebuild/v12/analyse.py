@@ -470,7 +470,7 @@ def analyse(path, grid):
         if s_: [s_.pop(k_, None) for k_ in ('pan_db', 'corr', 'hits', 'length_ms')]
     return dict(format='track-representation 0.5', duration=r1(y.shape[1] / SR, 3),
                 drums=dict(band_edges_hz=EDGES, sounds=[snd[k] for k in ok], hits=[[r1(t, 4), snd[k]['id'], r1(gn)] for t, k, gn, _ in sorted(hh)]), sounds=sounds, notes=notes,
-                spectrum=spectrum.pack(spectrum.capture(y), spectrum.capture(aligned(z, -late))))
+                background=spectrum.pack(spectrum.capture(aligned(z, -late))))
 
 
 def P_all(y):

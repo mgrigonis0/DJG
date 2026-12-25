@@ -17,7 +17,7 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
 
-## Version 12 is the current one: background and whole track as captures
+## Version 12 is the current one: the background as captures
 
 See `v12/README.md`. Version 11 (the whole grid, on branch `claude/project-thread-why7ou`) is part of it.
 
