@@ -114,9 +114,10 @@ Martynas: "we're building architecture now", apart from the app. The detector is
 - **Trial version:** `docs/experiments/module-one-grid/points.py` finds such points by itself. Martynas asked for it to be run on the
   tempo-changing tracks (list in that folder's README); the result is the mockup "Tempo points on ten tracks". On epsilon not it matches the hand-measured points,
   but ends the 124 grid at 174.04 s instead of 175.97.
-- **Second trial version** (25 Dec, overnight run): `points2.py` in the same folder. Unseen tests right within a bar: 94 of 160, was 68. Real tracks with changes:
-  10 of 577, was 34, and the false ones at simple BPM ratios are gone. Okiirobo now goes straight from 150 to 180. Known gaps and scores are in that folder's README
-  ("Second trial version"). Stopped there because further settings gained at most 1 of 160. The mockup shows this version. `pipeline/grid.py` is unchanged.
+- **Second trial version** (25 Dec, overnight run): `points2.py` in the same folder. Unseen tests right within a bar: 103 of 160, was 68 (40 of the 160 are
+  cuts it leaves out on purpose). Real tracks with changes: 13 of 577, was 34, and nearly all false ones at simple BPM ratios are gone. Okiirobo now goes straight from 150 to 180. Known gaps and scores are in that folder's README
+  ("Second trial version"). A larger beat network, or hearing 30 s at a time, was tried and scores
+  lower. The mockup shows this version. `pipeline/grid.py` is unchanged.
 
 ## Module one: the grid
 

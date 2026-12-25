@@ -23,8 +23,8 @@ NEAR = .035                   # s: a beat this close is on the grid
 # costs and limits, set on the dev half of the tests (joins.py, bench.py)
 C = dict(change=12., none=8., one=10., shift=25., ratio=1.,                               # leaving a grid for: another, none, another "1", the same hits
          w_down=.5, w_hit=.5, floor=.05,                                                  # what downbeats and hits earn next to beats; what "none" earns
-         clear=.5, slow=70., fast=188., many=24, solid=14., cover=.5, least=10.,          # candidates, BPM range, shortest stretch (s)
-         drift=.03, same=.02, r_new=.2, r_old=.3, locked=.08,                             # when a new stretch is believed
+         clear=.5, slow=70., fast=188., many=24, solid=14., cover=.5, strong=.25, plain=.5, least=10.,          # candidates, BPM range, shortest stretch (s)
+         drift=.03, same=.02, r_new=.2, r_old=.6, locked=.08,                             # when a new stretch is believed
          look=25., gap=8., first=-2., idle=.6, v_down=.5, v_beat=.25, v_hit=.5, half=.5)  # votes on where the change sits
 
 
@@ -167,7 +167,7 @@ def path(E, gs, c):
     return np.array(q[::-1])
 
 
-def ratio(a, b, tol=.008):
+def ratio(a, b, tol=.004):
     r = max(a, b) / min(a, b)
     return any(abs(r / x - 1) < tol for x in (4 / 3, 3 / 2, 5 / 4, 9 / 8))
 
@@ -175,7 +175,8 @@ def ratio(a, b, tol=.008):
 def held(g, s, t, w):
     """how well the hits of stretch s keep g's grid, at the best division of the beat (threes too: 3 x 128 = 4 x 96)"""
     m = (t >= s['from']) & (t < s['to'])
-    return max(np.cos(2 * np.pi * d * (t[m] - g['t0'] + G.LATE) / g['ibi']) @ w[m] for d in (1, 2, 3, 4)) / max(w[m].sum(), 1e-9)
+    return max(np.cos(2 * np.pi * d * (t[m] - g['t0'] + G.LATE) / g['ibi']) @ w[m]
+               for d in ((1, 2, 3, 4) if g['ibi'] < .6 else (1, 2, 3, 4, 6, 8))) / max(w[m].sum(), 1e-9)
 
 
 def old_goes_on(A, B, t, w, c):
@@ -196,6 +197,38 @@ def jump(A, B, t, w, tb, wb):
     if abs((side(B) - side(A) - x + q / 2) % q - q / 2) > min(.012, .5 * abs((x + q / 2) % q - q / 2)):
         return False
     return min(c(A, A), c(B, B)) > .25 and c(A, B) < .4 * c(B, B) and c(B, A) < .4 * c(A, A)
+
+
+def fill(seg, tempos, d, c):
+    """stretches the beats give no grid, but whose hits plainly keep a tempo known from elsewhere in the track"""
+    t, w, dur, out = d['t'], d['w'], d['dur'], []
+    ends = [0.] + [x for s in seg for x in (s['from'], s['to'])] + [dur]
+    for a, b in zip(ends[::2], ends[1::2]):
+        out += [s for s in seg if s['to'] == a]
+        if b - a < c['solid']:
+            continue
+        at = np.arange(a, b - 8 + .1, 2)
+        W = [(t >= u) & (t < u + 8) for u in at]
+        best = None
+        for bpm in tempos:                                                                # the longest run of 8 s windows that keep it
+            k = np.array([keep(t[m], w[m], bpm, .004)[0] if m.sum() > 12 else 0. for m in W]) > c['plain']
+            i = 0
+            while i < len(k):
+                j = i
+                while j < len(k) and k[j]:
+                    j += 1
+                if j > i and at[j - 1] + 8 - at[i] >= c['solid'] and (best is None or j - i > best[0]):
+                    best = j - i, at[i], at[j - 1] + 8, bpm
+                i = j + 1
+        if best:
+            _, u, v, bpm = best
+            v = min(v, dur - .1)
+            g = P.fit(d['on'], Heard(d['beat'], d['down']), t, w, u, v, bpm)
+            g.update({'from': float(u), 'to': float(v), 'st': -1 - len(out)})
+            m = (t >= u) & (t < v)
+            if np.cos(8 * np.pi * (t[m] - g['t0'] + G.LATE) / g['ibi']) @ w[m] / w[m].sum() > c['plain']:
+                out.append(g)
+    return out + [s for s in seg if s['to'] == dur and s not in out]
 
 
 def border(A, B, ev, c):
@@ -293,8 +326,6 @@ def decide(d, c=C, debug=None):
         E = E[:, [0] + [1 + 4 * i + j for i in range(len(E[0]) // 4) if i not in bad for j in range(4)]]
         if not gs:
             return one_grid(True)
-    if np.mean(q > 0) < c['cover']:
-        return one_grid(True)
     seg, i = [], 0
     while i < len(q):
         j = i
@@ -306,6 +337,8 @@ def decide(d, c=C, debug=None):
             r.update({'from': i * STEP, 'to': min(j * STEP, dur)})
             seg.append(r)
         i = j
+    if np.mean(q > 0) < c['cover'] and max(held(s, s, t, w) for s in seg) < c['strong']:  # little of it has a grid, and no part a clear one
+        return one_grid(True)
     if debug is not None:
         debug.update(gs=gs, seg=[dict(s) for s in seg], E=E, q=q)
     out = []                                                                              # tidy: short ones, comebacks, false ratios
@@ -325,6 +358,8 @@ def decide(d, c=C, debug=None):
         else:
             m.append(s)
     seg = m
+    if c['plain'] < 1 and seg:
+        seg = fill(seg, [60 / g['ibi'] for g in seg] + [one['bpm']] * bool(one) + [60 / g['ibi'] for g in d['gs'][:8]], d, c)
     if len(seg) < 2:
         return one_grid()
     L = Heard(d['beat'], down)

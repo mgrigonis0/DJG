@@ -9,6 +9,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, '../../../pipeline')]
 import grid as G, points as P, beatthis as B
 
 
+NET, NETS = os.environ.get('NET'), os.environ.get('NETS', '/home/user/big')
 PREP = os.environ.get('PREP')
 SET = json.loads(os.environ.get('SET', '{}'))
 REAL = G.find_grid
@@ -23,11 +24,22 @@ class Read(G.Listener):
         p[a - st:e - st], q[a - st:e - st] = s.b[a:e], s.d[a:e]; return p, q
 
 
+def heard(f):
+    """the saved network output; NET=s30, big or both takes the variants made by nets.py"""
+    z = dict(np.load(f + '.npz'))
+    if NET:
+        q = np.load(f'{NETS}/{os.path.basename(f)}.npz'); n = len(z['beat'])
+        for k in ('beat', 'down'):
+            v = {'s30': q['s30' + k[0]], 'big': q['big' + k[0]], 'both': (q['s30' + k[0]] + q['big' + k[0]]) / 2}[NET]
+            z[k] = np.pad(v, (0, max(0, n - len(v))), constant_values=-50.)[:n]
+    return z
+
+
 def one(job):
     mod, f = job
-    z = np.load(f + '.npz'); y = np.load(f + '.y.npy', mmap_mode='r').astype(np.float32) / 32767
+    z = heard(f); y = np.load(f + '.y.npy', mmap_mode='r').astype(np.float32) / 32767
     def whole():
-        o = f + '.one.json'
+        o = f + ('.one.json' if not NET else f'.one.{NET}.json')
         if not os.path.exists(o):
             g = REAL(y, Read(y, z['beat'], z['down']))
             json.dump(g and dict(first=g['first'], bpm=g['bpm'], sure=g['sure']), open(o, 'w'))
@@ -72,6 +84,7 @@ if __name__ == '__main__':
     st = [(f'{cache}/{k}', [(a, b)]) for k, a, b, d in S[side]]
     T = {f: v for f, v in st}; K = {f: 'steady' for f, _ in st}
     for f in J: q = json.load(open(f + '.json')); T[f], K[f] = q['truth'], q['kind']
+    if NET: T = {f: v for f, v in T.items() if os.path.exists(f'{NETS}/{os.path.basename(f)}.npz')}
     with Pool(4) as p: R = p.map(one, [(mod, f) for f in T], chunksize=4)
     tab = {}
     for f, r, d in R:

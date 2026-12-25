@@ -155,7 +155,38 @@ the first version (`points.py`) judged by drum hits in 8 s windows.
 Dev half, all 160: 62 right (72 within a bar), then 84 (102). The settings were chosen on dev only, but one rule (beats must move with the hits) came from
 looking at a steady track that is in the test half.
 
-**The 10 tracks**: x114559, x058341, x062671, x022457, x129845, x115685 (the known real ones), x131473 (170 to 195), and three restarts at the same BPM where
+*This table is the state after round 3. Rounds 5 and 6 are below and are what `points2.py` does now.*
+
+**A better beat network doesn't help** (`nets.py`, `NET=s30|big|both` for `bench.py`). Dev half, right within a bar of 160:
+
+| Network | as is | after rounds 5 and 6 | seconds per minute of music, one core |
+|---|---|---|---|
+| today's small one, 10 s at a time | 102 | 105 | |
+| the same, 30 s at a time | 91 | 93 | 2.6 |
+| the large one (final0, 190 MB) | 94 | 97 | 4.7 |
+| the last two averaged | 96 | 98 | 7.3 |
+
+Tuning the settings for each network separately gave 86 right for today's, 83, 82 and 86. The settings were first made for today's network. Both others put epsilon not's 124 exactly on the measured 90.810.
+
+**Rounds 5 and 6: the rules were the limit.** In about half of the missed changes, the beats and the hits both showed the new tempo and a rule threw it away. Fixed:
+a track with little beat but one clear part is no longer flattened to one grid; simple ratios are matched more tightly (1.118 is not 9:8); fast hits on slow
+counts are recognised; a stretch where the network loses the beat but the hits plainly keep a tempo known from the same track is filled in from the hits.
+
+| | after round 3 | now |
+|---|---|---|
+| unseen half, right within a bar (exactly right) | 94 (84) | 103 (91) |
+| the same without the 40 cuts | 94 of 120 | 103 of 120 |
+| unseen steady tracks | 110 of 111 | 110 of 111 |
+| real tracks with changes | 10 of 577 | 13 of 577 |
+| time for 6 tracks, without the network | 5 s | 6 s |
+
+The unseen half had been scored before, after round 3, but no setting was chosen on it. The three added tracks: x095711 (its real slowdown, 180 to 168.3), x009419 (72.5 to 100, not checked) and
+x131474 (128 to 96, a 4:3 ratio, doubtful).
+
+**Still open.** Okiirobo's opening is anomalous, though its first 16 s run at 128.6 (the hits keep it at 0.6) and it is at 150 from about 24 s. Epsilon not's 124
+starts a bar early because both grids fit that bar.
+
+**The other tracks with changes**: x114559, x058341, x062671, x022457, x129845, x115685 (the known real ones), x131473 (170 to 195), and three restarts at the same BPM where
 hits and beats both move by 20 to 80 ms (x056064, x137299, x155134). None confirmed by ear except epsilon not's.
 Against hand measurements: Oh Wee's five changes are all exact. Okiirobo goes from 150 to 180 at 136.59 without a gap (measured: 150 holds to about 136.6), but its first 44 s
 became anomalous. Epsilon not's 124 starts at 88.874, one bar before the measured 90.810, and ends at 175.003 instead of 175.973.
@@ -165,13 +196,12 @@ became anomalous. Epsilon not's 124 starts at 88.874, one bar before the measure
   against 11 before: the network often hears the "1" or the off-beat elsewhere for a while.
 - **Tempo steps of 3:4, 2:3, 4:5 or 8:9** (120 to 90) need clear proof from the hits, so some real ones are missed.
 - A tempo that lasts under 14 s, or has no clear beat, is missed or anomalous. A change is sometimes one bar early or late.
-- Slowdowns without a clean step stay one unsure point (x095711, 180 to about 168).
 
 **Slow tracks at double speed** turned out not to be a problem on real tracks: of the 350 with a clear answer, 341 have the same BPM as the answer, 8 are at
 half (160 to 180 counted as 80 to 90) and one at double (70.5, by the 78 BPM rule).
 
 **Where it stopped.** Round 4 tried trusting the hits more, other costs and limits, and restarts after long gaps: at most 1 of 160 gained. More accuracy
-needs a better beat network or answers for real tempo changes, not more settings.
+was thought to need a better beat network; that turned out wrong, see above.
 
 **Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
 140); if the network marks only every other beat, the tempo is halved. The first marker is
@@ -250,6 +280,7 @@ The scripts have fixed paths (`/home/user/work`, `/home/user/data`). In order:
 | `points.py FILE...` | **trial** detector with tempo changes: prints the points of each file. Not in `pipeline/` |
 | `points2.py` | **trial**, second version; needs `points.py`. Results in `points2-all.jsonl` |
 | `joins.py PART N CACHE OUT`, `bench.py MODULE dev\|test CACHE OUT [show]` | makes the tempo-change tests and scores a version. CACHE holds, per track, `<id>.y.npy` (int16, 22,050 Hz), `<id>.npz` (`on`, `beat`, `down`) and one `grids.json` (first, bpm, sure, dur) |
+| `nets.py PART N CACHE JOINS OUT dev test steady real` | hears the tests with the other beat networks (onnxruntime) |
 | `auditions.py OUT WORK` | 10 random tracks with the metronome, from download to clip; no fixed paths |
 
 `pipeline/grid.py` alone needs only what the app already ships: numpy, scipy, librosa, numba and the small network (MIT).
