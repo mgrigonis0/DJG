@@ -1,0 +1,420 @@
+"""Round 2 of the trial detector (points.py has round 1 and the shared parts).
+
+    find_points(y) -> [dict(time, bpm, sure), ...]; bpm None = anomalous
+
+1. The network listens to the whole track. Every 12 s stretch where its beats lie on a line gives a grid; each grid grows as far
+   as the beats follow it, and is then fitted exactly to the hits.
+2. One path through the track: every half second belongs to a grid (with one of its four beats as the "1") or to none. A grid
+   earns by beats, downbeats and hits that keep it and pays for those that don't. A change costs, so a messy passage does not
+   end a grid that comes back, and a grid is left only when the beats contradict it.
+3. A BPM that is a simple ratio of the one before (3:4, 2:3, 4:5, 8:9) must also show that the hits stop keeping the old grid.
+4. A new grid at the same BPM counts only if hits and beats both move off the old sixteenths. A cut by whole or half beats is
+   therefore missed: on real tracks that is nearly always the network hearing the beat elsewhere, not a cut.
+5. Tempos less than 3% apart, or that never settle, are drift: one grid, not sure.
+6. The change is put on the first "1" from which beats and hits keep the new grid."""
+import numpy as np
+
+import points as P
+from points import G, Heard, hits_of, keep, listen
+
+STEP = .5                     # s per frame of the path
+WIN = 12.                     # s
+NEAR = .035                   # s: a beat this close is on the grid
+# costs and limits, set on the dev half of the tests (joins.py, bench.py)
+C = dict(change=12., none=8., one=10., shift=25., ratio=1.,                               # leaving a grid for: another, none, another "1", the same hits
+         w_down=.5, w_hit=.5, floor=.05,                                                  # what downbeats and hits earn next to beats; what "none" earns
+         clear=.5, slow=70., fast=188., many=24, solid=14., cover=.5, least=10.,          # candidates, BPM range, shortest stretch (s)
+         drift=.03, same=.02, r_new=.2, r_old=.3, locked=.08,                             # when a new stretch is believed
+         look=25., gap=8., first=-2., idle=.6, v_down=.5, v_beat=.25, v_hit=.5, half=.5)  # votes on where the change sits
+
+
+def single(tb, wb):
+    """the network often marks one beat twice, some 60 ms apart: keep the stronger"""
+    ok = np.ones(len(tb), bool)
+    for i in range(1, len(tb)):
+        j = i - 1
+        while j >= 0 and not ok[j]:
+            j -= 1
+        if j >= 0 and tb[i] - tb[j] < .09:
+            ok[i if wb[i] <= wb[j] else j] = False
+    return tb[ok], wb[ok]
+
+
+def lines(tb, wb, dur, c):
+    """grids the beats follow: (from, to, time of a beat, seconds per beat)"""
+    out = []
+    F1 = np.arange(1.05, 6.2, .01)
+    for a in np.arange(0, max(dur - WIN, 0) + .1, 3.):
+        m = (tb >= a) & (tb < a + WIN)
+        if m.sum() < 8:
+            continue
+        x, w = tb[m] - a, wb[m]
+        z = np.exp(2j * np.pi * F1[:, None] * x) @ w / w.sum()
+        s = np.abs(z)
+        top = np.where((s[1:-1] >= s[:-2]) & (s[1:-1] >= s[2:]) & (s[1:-1] > c['clear']))[0] + 1
+        for j in top[np.argsort(-s[top])][:3]:
+            f = F1[j]
+            p = np.angle(z[j]) / (2 * np.pi) / f
+            if f * 60 < c['slow']:
+                qs = [(p, .5 / f)]
+            elif f * 60 < c['fast']:
+                qs = [(p, 1 / f)]
+            else:
+                qs = [(p, 2 / f), (p + 1 / f, 2 / f)]                                     # half beats: either half may be the beat
+            for t0, ib in qs:
+                out.append(grow(tb, wb, a, a + WIN, a + t0, ib, dur))
+    keepers = []
+    for q in sorted((q for q in out if q), key=lambda q: -q[4]):
+        if not any(same(q, p) for p in keepers):
+            keepers.append(q)
+    return [q[:4] for q in keepers[:c['many']]]
+
+
+def grow(tb, wb, lo, hi, t0, ib, dur):
+    """follows the beats in both directions, 3 s at a time, refitting"""
+    def fits(m):
+        r = (tb[m] - t0) / ib
+        on, half = np.abs(r - np.round(r)) * ib < NEAR, np.abs(r - np.floor(r) - .5) * ib < NEAR
+        return on, half, wb[m][on].sum() > .4 * wb[m].sum() and wb[m][on | half].sum() > .75 * wb[m].sum()
+    for i in range(80):
+        m = (tb >= lo) & (tb < hi)
+        k = np.round((tb[m] - t0) / ib)
+        on, half, ok = fits(m)
+        if i == 0 and not ok:
+            return None
+        if on.sum() > 6:
+            ib, t0 = np.polyfit(k[on], tb[m][on], 1, w=wb[m][on])
+        grown = False
+        for u, v in ((lo - 3, lo), (hi, hi + 3)):
+            m = (tb >= u) & (tb < v)
+            if m.sum() >= 3 and fits(m)[2]:
+                lo, hi, grown = min(lo, u), max(hi, v), True
+        if not grown:
+            break
+    m = (tb >= lo) & (tb < hi)
+    return max(lo, 0.), min(hi, dur), t0, ib, wb[m][fits(m)[0]].sum() * ib
+
+
+def same(q, p):
+    """q says nothing that p does not say, over q's own stretch"""
+    r = [(t - p[2]) / p[3] for t in (q[2] + np.round((x - q[2]) / q[3]) * q[3] for x in (q[0] + 1, q[1] - 1))]
+    return abs(p[3] / q[3] - 1) < .02 and all(abs(x - round(x)) * p[3] < .03 for x in r)
+
+
+def octave(gs, tb):
+    """one counting speed for the whole track: that of the longest grid"""
+    main = max(gs, key=lambda g: g['b'] - g['a'])['ibi']
+    for g in gs:
+        for m in (2., .5):
+            if abs(np.log(g['ibi'] * m / main)) < abs(np.log(g['ibi'] / main)) - .05:
+                g['ibi'] *= m
+                break
+
+
+def ones(g, down, dur):
+    """probability of a downbeat at every beat of the grid"""
+    n0, n1 = int(np.ceil((0 - g['t0']) / g['ibi'])), int((dur - .1 - g['t0']) / g['ibi'])
+    k = np.arange(n0, n1)
+    f = np.clip(np.round((g['t0'] + k * g['ibi']) * 50).astype(int), 2, len(down) - 3)
+    return k, 1 / (1 + np.exp(-np.max([down[f + j] for j in range(-2, 3)], 0)))
+
+
+def score(gs, tb, wb, t, w, down, dur):
+    """what every grid earns in every frame by beats, by hits, and for each choice of its "1" by downbeats"""
+    n = int(dur / STEP) + 1
+    e, h, d = np.zeros((n, len(gs))), np.zeros((n, len(gs))), np.zeros((n, 4 * len(gs)))
+    k7 = np.ones(7)
+    tot = np.convolve(np.bincount((t / STEP).astype(int), w, n)[:n], k7, 'same') + 2.
+    for i, g in enumerate(gs):
+        ib = g['ibi']
+        x = (tb - g['t0']) / ib
+        r = np.abs(x - np.round(x))
+        s = np.where(r * ib < NEAR, 1., np.where((.5 - r) * ib < NEAR, 0., -1.))
+        e[:, i] = np.clip(np.bincount((tb / STEP).astype(int), wb * s, n)[:n] * ib, -STEP * 1.2, STEP * 1.2)
+        z = w * np.cos(8 * np.pi * (t - g['t0'] + G.LATE) / ib)
+        h[:, i] = STEP * np.convolve(np.bincount((t / STEP).astype(int), z, n)[:n], k7, 'same') / tot
+        k, p = ones(g, down, dur)
+        fr = np.clip(((g['t0'] + k * ib) / STEP).astype(int), 0, n - 1)
+        for q in range(4):
+            d[:, 4 * i + q] = np.bincount(fr, np.where(k % 4 == q, p, -p / 1.5), n)[:n] * ib
+    return e, h, d
+
+
+def path(E, gs, c):
+    n, S = E.shape
+    grid = np.concatenate([[-1], np.repeat(np.arange(len(gs)), 4)])
+    cost = np.full((S, S), c['change'])                                                   # from, to
+    cost[0, :] = c['none']
+    cost[:, 0] = c['none']
+    cost[grid[:, None] == grid[None, :]] = c['one']
+    for i, a in enumerate(gs):
+        for j, b in enumerate(gs):
+            if i != j and ratio(a['ibi'], b['ibi']):
+                cost[np.ix_(grid == i, grid == j)] = c['change'] * (1 + c['ratio'])
+            elif i != j and abs(a['ibi'] / b['ibi'] - 1) < .004:                          # the hits stay on the same sixteenths: the beat is
+                x = (a['t0'] - b['t0']) / a['ibi'] * 4                                    # heard differently rather than cut
+                if abs(a['ibi'] / b['ibi'] - 1) < .0005 and abs(x - round(x)) * a['ibi'] / 4 < .012:
+                    cost[np.ix_(grid == i, grid == j)] = c['shift']
+    np.fill_diagonal(cost, 0)
+    s, back = E[0].copy(), np.zeros((n, S), int)
+    for f in range(1, n):
+        m = s[:, None] - cost
+        back[f] = np.argmax(m, 0)
+        s = m[back[f], np.arange(S)] + E[f]
+    q = [int(np.argmax(s))]
+    for f in range(n - 1, 0, -1):
+        q.append(int(back[f][q[-1]]))
+    return np.array(q[::-1])
+
+
+def ratio(a, b, tol=.008):
+    r = max(a, b) / min(a, b)
+    return any(abs(r / x - 1) < tol for x in (4 / 3, 3 / 2, 5 / 4, 9 / 8))
+
+
+def held(g, s, t, w):
+    """how well the hits of stretch s keep g's grid, at the best division of the beat (threes too: 3 x 128 = 4 x 96)"""
+    m = (t >= s['from']) & (t < s['to'])
+    return max(np.cos(2 * np.pi * d * (t[m] - g['t0'] + G.LATE) / g['ibi']) @ w[m] for d in (1, 2, 3, 4)) / max(w[m].sum(), 1e-9)
+
+
+def old_goes_on(A, B, t, w, c):
+    """B's BPM is a simple ratio of A's, and the hits don't clearly say that it changed"""
+    return held(B, B, t, w) < c['r_new'] or held(A, B, t, w) > c['r_old'] * held(B, B, t, w)
+
+
+def jump(A, B, t, w, tb, wb):
+    """same tempo, but the hits leave A's sixteenths for B's, and the beats move as far: a cut, not a swung passage"""
+    def c(g, s):
+        m = (t >= s['from']) & (t < s['to'])
+        return np.cos(8 * np.pi * (t[m] - g['t0'] + G.LATE) / g['ibi']) @ w[m] / max(w[m].sum(), 1e-9)
+    def side(s):                                                                          # where the beats sit in half a beat of A
+        m = (tb >= s['from']) & (tb < s['to'])
+        return np.angle(np.exp(4j * np.pi * (tb[m] - A['t0']) / A['ibi']) @ wb[m]) / (4 * np.pi) * A['ibi']
+    q = A['ibi'] / 4
+    x = B['t0'] + round((B['from'] - B['t0']) / B['ibi']) * B['ibi'] - A['t0']
+    if abs((side(B) - side(A) - x + q / 2) % q - q / 2) > min(.012, .5 * abs((x + q / 2) % q - q / 2)):
+        return False
+    return min(c(A, A), c(B, B)) > .25 and c(A, B) < .4 * c(B, B) and c(B, A) < .4 * c(A, A)
+
+
+def border(A, B, ev, c):
+    """the beat where A stops fitting and the first "1" where B fits: every beat and hit votes on both, over the "1"s of B"""
+    lo, hi = max(A['from'], A.get('start', 0) + 4 * A['ibi'], A['to'] - c['look']), min(B['to'], B['from'] + c['look'])
+    bar = 4 * B['ibi']
+    Ts = B['t0'] + np.arange(np.ceil((lo - B['t0']) / bar), np.floor((hi - B['t0']) / bar) + 1) * bar
+    t, va = ev(A)
+    _, vb = ev(B)
+    if not len(Ts):
+        T = B['t0'] + np.ceil((B['from'] - B['t0']) / bar) * bar
+        return T, T
+    m = (t >= lo) & (t < hi)
+    t, va, vb = t[m], va[m], vb[m]
+    ca, cb = np.concatenate([[0], np.cumsum(va)]), np.concatenate([np.cumsum(vb[::-1])[::-1], [0]])
+    i = np.searchsorted(t, Ts - .03)
+    ca = ca - c['idle'] * (np.concatenate([[lo], t]) - lo) / A['ibi'] / 4                 # a bar that nothing speaks for costs a little
+    cb = cb - c['idle'] * (hi - np.concatenate([t, [hi]])) / B['ibi'] / 4
+    best = np.maximum.accumulate(ca)
+    s = np.maximum(best[i] - c['gap'], ca[i]) + cb[i]
+    raw = np.concatenate([[0], np.cumsum(vb)])                                            # sure from its first bar on
+    k1, k2 = (np.searchsorted(t, Ts + n * bar - .03) for n in (1, 2))
+    ok = (raw[k1] - raw[i] > c['first']) & (raw[k2] - raw[i] > c['first'])
+    s = np.where(ok, s, s - 1e3)
+    j = i[int(np.argmax(s))]
+    T = Ts[int(np.argmax(s))]
+    if ca[j] >= best[j] - c['gap']:                                                       # A fits up to the change
+        return T, T
+    e = int(np.argmax(ca[:j + 1]))
+    e = t[e - 1] if e else lo
+    return min(T, A['t0'] + np.ceil((e - A['t0'] + .03) / A['ibi']) * A['ibi']), T
+
+
+def find_points(y, L=None, on=None, whole=None, c=C, debug=None):
+    return decide(prepare(y, L, on, whole, c), c, debug)
+
+
+def prepare(y, L=None, on=None, whole=None, c=C):
+    """everything that has to be heard or fitted: the slow part"""
+    dur = len(y) / G.SR
+    on = G.onsets(y) if on is None else on
+    L = L or listen(y)
+    t, w = hits_of(on)
+    tb, wb = G._peaks(L.beat)
+    tb, wb = single(tb[wb > .15], wb[wb > .15])
+    one = whole() if whole else G.find_grid(y, None)
+    gs = []
+    if one:                                                                               # the grid of the whole track is always a candidate
+        gs.append(dict(t0=one['first'], ibi=60 / one['bpm'], a=0., b=dur, whole=True))
+    m = wb > .3
+    for a, b, t0, ib in lines(tb[m], wb[m], dur, c):
+        g = P.fit(on, L, t, w, a, b, 60 / ib)
+        mid = t0 + round(((a + b) / 2 - t0) / ib) * ib                                    # the fit must stay with the beats
+        r = (mid - g['t0']) / g['ibi']
+        if abs(g['ibi'] / ib - 1) > .004 or abs(r - round(r)) * ib > .05:
+            g.update(t0=t0 + round((a - t0) / ib) * ib - .015, ibi=ib)
+        g.update(a=a, b=b)
+        q = [(x - gs[0]['t0']) / gs[0]['ibi'] for x in (g['t0'] + np.round((v - g['t0']) / g['ibi']) * g['ibi'] for v in (a + 1, b - 1))] if one else [.5]
+        if one and abs(g['ibi'] / gs[0]['ibi'] - 1) < .02 and all(abs(x - round(x)) * ib < .015 for x in q):
+            continue                                                                      # the same grid
+        gs.append(g)
+        m2 = (t >= a) & (t < b)                                                           # the hits may keep another tempo than the beats
+        k0 = keep(t[m2], w[m2], 60 / ib)[0]
+        for x in (4 / 3, 3 / 4, 3 / 2, 2 / 3):
+            if 70 <= 60 / ib * x < 188 and m2.sum() > 20 and keep(t[m2], w[m2], 60 / ib * x)[0] > k0 + .1:
+                h = P.fit(on, L, t, w, a, b, 60 / ib * x)
+                h.update(a=a, b=b)
+                gs.append(h)
+    if gs:
+        octave(gs, tb)
+    return dict(on=on, beat=L.beat, dur=dur, t=t, w=w, tb=tb, wb=wb, down=L.down, one=one, gs=gs, start=G.music_start(y),
+                parts=score(gs, tb, wb, t, w, L.down, dur) if gs else None)
+
+
+def decide(d, c=C, debug=None):
+    dur, t, w, tb, wb, down, one, gs = (d[k] for k in ('dur', 't', 'w', 'tb', 'wb', 'down', 'one', 'gs'))
+    gs = list(gs)
+
+    def one_grid(drift=False):
+        return [dict(time=round(one['first'], 3), bpm=round(one['bpm'], 3), sure=bool(one['sure'] and not drift))] if one else []
+
+    if not gs:
+        return one_grid()
+    e, h, dn = d['parts']
+    E = np.concatenate([np.full((len(e), 1), c['floor']), np.repeat(e + c['w_hit'] * h, 4, 1) + c['w_down'] * dn], 1)
+    while True:                                                                           # grids used too little are dropped, worst first
+        q = path(E, gs, c)
+        use = [np.sum((q > 4 * i) & (q <= 4 * i + 4)) * STEP for i in range(len(gs))]
+        if debug is not None:
+            debug.setdefault('first', q)
+        bad = [i for i, u in enumerate(use) if u == 0] or sorted((i for i, u in enumerate(use) if u < c['solid']), key=lambda i: use[i])[:1]
+        if not bad:
+            break
+        gs = [g for i, g in enumerate(gs) if i not in bad]
+        E = E[:, [0] + [1 + 4 * i + j for i in range(len(E[0]) // 4) if i not in bad for j in range(4)]]
+        if not gs:
+            return one_grid(True)
+    if np.mean(q > 0) < c['cover']:
+        return one_grid(True)
+    seg, i = [], 0
+    while i < len(q):
+        j = i
+        while j < len(q) and q[j] == q[i]:
+            j += 1
+        if q[i]:
+            g = gs[(q[i] - 1) // 4]
+            r = dict(g, t0=g['t0'] + ((q[i] - 1) % 4) * g['ibi'], k=(q[i] - 1) // 4, st=int(q[i]))
+            r.update({'from': i * STEP, 'to': min(j * STEP, dur)})
+            seg.append(r)
+        i = j
+    if debug is not None:
+        debug.update(gs=gs, seg=[dict(s) for s in seg], E=E, q=q)
+    out = []                                                                              # tidy: short ones, comebacks, false ratios
+    for s in seg:
+        if s['to'] - s['from'] < c['least']:
+            continue
+        if out and out[-1]['st'] == s['st']:
+            out[-1]['to'] = s['to']
+        elif out and ratio(out[-1]['ibi'], s['ibi']) and old_goes_on(out[-1], s, t, w, c):
+            out[-1]['to'] = s['to']
+        else:
+            out.append(s)
+    m = []
+    for s in out:
+        if m and m[-1]['st'] == s['st']:
+            m[-1]['to'] = s['to']
+        else:
+            m.append(s)
+    seg = m
+    if len(seg) < 2:
+        return one_grid()
+    L = Heard(d['beat'], down)
+    m, lost = [], []
+    for s in seg:                                                                         # every stretch gets its own exact fit
+        a, b = max(s['from'] - 1, 0), min(s['to'] + 1, dur - .1)
+        g = P.fit(d['on'], L, t, w, a, b, 60 / s['ibi'])
+        x = s['t0'] + round(((a + b) / 2 - s['t0']) / (4 * s['ibi'])) * 4 * s['ibi']
+        y = g['t0'] + round((x - g['t0']) / g['ibi']) * g['ibi']
+        if abs(g['ibi'] / s['ibi'] - 1) < .006 and abs(x - y) < .04:
+            s = dict(s, t0=y, ibi=g['ibi'])
+        if m and abs(s['ibi'] / m[-1]['ibi'] - 1) < .004:                                 # same tempo: only a cut that moves the hits off
+            o = m[-1]                                                                     # the old sixteenths is believed. Otherwise the
+            x = (s['t0'] + round((s['from'] - s['t0']) / s['ibi']) * s['ibi'] - o['t0']) / o['ibi'] * 4       # beat is only heard differently
+            if abs(x - round(x)) * o['ibi'] / 4 < c['same'] or not jump(o, s, t, w, tb, wb):
+                o.update({k: v for k, v in (s if s['to'] - s['from'] > o['to'] - o['from'] else o).items() if k != 'from'})
+                o['to'] = s['to']
+                continue
+        elif m and ratio(m[-1]['ibi'], s['ibi']) and old_goes_on(m[-1], s, t, w, c):
+            m[-1]['to'] = s['to']
+            continue
+        x = (tb - s['t0']) / s['ibi'] * 2                                                 # loose drums will do if the beat is clear for long
+        x = np.abs(x - np.round(x)) / 2 * s['ibi'] < NEAR
+        y = (tb >= s['from']) & (tb < s['to'])
+        if held(s, s, t, w) >= c['locked'] or s['to'] - s['from'] > 40 and wb[x & y].sum() > .85 * wb[y].sum():
+            m.append(s)
+        else:
+            lost.append(s)
+    seg = m
+    lost = [s for s in lost if s['to'] - s['from'] > 40 and seg and all(abs(s['ibi'] / g['ibi'] - 1) > .01 for g in seg)
+            and (s['to'] <= seg[0]['from'] or s['from'] >= seg[-1]['to'])]
+    if len(seg) < 2 and not lost:                                                         # a long loose beginning or end stays anomalous
+        return one_grid()
+    close = [abs(np.log(a['ibi'] / b['ibi'])) for a, b in zip(seg, seg[1:])]
+    if any(.0025 < x < c['drift'] for x in close):                                        # drift, not a step
+        return one_grid(True)
+
+    td, wd = G._peaks(down)
+    td, wd = td[wd > .2], wd[wd > .2]
+
+    par = np.zeros(2)                                                                     # only every other beat marked: half the BPM
+    odd = []
+    for g in seg:
+        m = (tb >= g['from']) & (tb < g['to'])
+        x = (tb[m] - g['t0']) / g['ibi'] % 2
+        v = [wb[m][np.abs((x - h + 1) % 2 - 1) < .15].sum() for h in (0, 1)]
+        odd.append(int(v[1] > v[0]))
+        par += sorted(v)
+    if par[0] < .2 * par[1] and min(30 / g['ibi'] for g in seg) >= G.SLOW:
+        for g, h in zip(seg, odd):                                                        # the "1" stays, unless it falls between the beats
+            k, p = ones(dict(t0=g['t0'] + h * g['ibi'], ibi=2 * g['ibi']), down, dur)
+            x = g['t0'] + h * g['ibi'] + k * 2 * g['ibi']
+            m = (x >= g['from']) & (x < g['to'])
+            q = [p[m & (k % 4 == j)].sum() for j in range(4)]
+            g.update(t0=g['t0'] + h * g['ibi'] + int(np.argmax(q)) * 2 * g['ibi'], ibi=2 * g['ibi'])
+
+    def ev(g):
+        x = (tb - g['t0']) / g['ibi']
+        r = np.abs(x - np.round(x))
+        vb = np.where(r * g['ibi'] < NEAR, 1., np.where((.5 - r) * g['ibi'] < NEAR, 0., -1.)) * wb * c['v_beat']
+        m = (t >= g['from']) & (t < g['to'])
+        z = np.cos(8 * np.pi * (t - g['t0'] + G.LATE) / g['ibi'])
+        vh = w * (z - max(0., (z[m] @ w[m]) / max(w[m].sum(), 1e-9)) * c['half']) * c['v_hit']
+        x = np.concatenate([tb, t, td])
+        r = np.abs((td - g['t0']) / (4 * g['ibi']) - np.round((td - g['t0']) / (4 * g['ibi']))) * 4 * g['ibi']
+        i = np.argsort(x, kind='stable')
+        return x[i], np.concatenate([vb, vh, c['v_down'] * wd * np.where(r < .05, 1., -1.)])[i]
+
+    pts = []
+    s0 = d['start']
+    g = seg[0]
+    bar = 4 * g['ibi']
+    lead = g['from'] > c['least']
+    if lead:
+        pts.append(dict(time=0., bpm=None, sure=False))
+    T = g['t0'] + np.ceil((max(g['from'] if lead else s0 - G.EARLY * g['ibi'], -.012) - g['t0']) / bar) * bar
+    for i, g in enumerate(seg):
+        k, p = ones(g, down, dur)
+        x = (g['t0'] + k * g['ibi'] >= g['from']) & (g['t0'] + k * g['ibi'] < g['to'])
+        net = np.array([p[x & (k % 4 == j)].mean() if (x & (k % 4 == j)).any() else 0 for j in range(4)])
+        net = net / max(net.sum(), .15)
+        sure = net[0] - np.max(net[1:]) >= G.CLEAR
+        pts.append(dict(time=round(float(T), 3), bpm=round(float(60 / g['ibi']), 3), sure=bool(sure)))
+        if i + 1 < len(seg):
+            g['start'] = T
+            e, T = border(g, seg[i + 1], ev, c)
+            T = max(T, g['start'] + 4 * g['ibi'])
+            e = max(min(e, T), g['start'] + 4 * g['ibi'])
+            if T - e > .03:
+                pts.append(dict(time=round(float(e), 3), bpm=None, sure=False))
+    if lost and lost[-1]['from'] >= seg[-1]['to']:
+        pts.append(dict(time=round(float(g['t0'] + np.ceil((g['to'] - g['t0']) / g['ibi']) * g['ibi']), 3), bpm=None, sure=False))
+    return pts

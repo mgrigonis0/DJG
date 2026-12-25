@@ -132,6 +132,47 @@ The network alone also reported false changes, mostly 3:2 readings (120 heard as
 - **All 9 false-looking steps are simple ratios** (4:3 mostly, also 5:4 and 9:8): the same beat counted another way, not a new tempo. Next fix: for
   such a ratio, ask for proof that the old grid really stops fitting. Real steps can be simple ratios too (150 to 180 is 6:5).
 
+### Second trial version (`points2.py`, 25 Dec)
+
+Built overnight to fix three things: false changes at simple BPM ratios, giving up on a grid that comes back (Okiirobo, x022457), and
+unchecked restarts at the same BPM. It follows the network's beats through the whole track and leaves a grid only when they contradict it;
+the first version (`points.py`) judged by drum hits in 8 s windows.
+
+**The test** (`joins.py`, `bench.py`): real tracks with a known grid, changed at known places. 160 to build with (dev), 160 kept apart (test; other artists).
+"Right" is every change found within 60 ms on its "1", BPM within 0.3%, and nothing else found.
+
+| Unseen half | first version | second version |
+|---|---|---|
+| tracks joined at a new tempo (40) | 11 right, 14 within a bar | 20 right, 26 within a bar |
+| one track with a faster or slower part (40) | 22, 24 | 27, 29 |
+| tempo that drifts: no change, and unsure (20) | 9 | 18 |
+| 5 to 20 s covered, same grid after (20) | 18 | 19 |
+| beats cut out, same BPM (40) | 1 | 0 |
+| steady tracks (111) | 111 | 110 |
+| real tracks with changes found, of all 577 | 34 | 10 |
+| time for 6 tracks, without the network | 45 s | 5 s |
+
+Dev half, all 160: 62 right (72 within a bar), then 84 (102). The settings were chosen on dev only, but one rule (beats must move with the hits) came from
+looking at a steady track that is in the test half.
+
+**The 10 tracks**: x114559, x058341, x062671, x022457, x129845, x115685 (the known real ones), x131473 (170 to 195), and three restarts at the same BPM where
+hits and beats both move by 20 to 80 ms (x056064, x137299, x155134). None confirmed by ear except epsilon not's.
+Against hand measurements: Oh Wee's five changes are all exact. Okiirobo goes from 150 to 180 at 136.59 without a gap (measured: 150 holds to about 136.6), but its first 44 s
+became anomalous. Epsilon not's 124 starts at 88.874, one bar before the measured 90.810, and ends at 175.003 instead of 175.973.
+
+**What it can't do**
+- **A cut by whole or half beats at the same BPM is missed**, on purpose. When it was reported, 46 of the 350 clear tracks got a false change
+  against 11 before: the network often hears the "1" or the off-beat elsewhere for a while.
+- **Tempo steps of 3:4, 2:3, 4:5 or 8:9** (120 to 90) need clear proof from the hits, so some real ones are missed.
+- A tempo that lasts under 14 s, or has no clear beat, is missed or anomalous. A change is sometimes one bar early or late.
+- Slowdowns without a clean step stay one unsure point (x095711, 180 to about 168).
+
+**Slow tracks at double speed** turned out not to be a problem on real tracks: of the 350 with a clear answer, 341 have the same BPM as the answer, 8 are at
+half (160 to 180 counted as 80 to 90) and one at double (70.5, by the 78 BPM rule).
+
+**Where it stopped.** Round 4 tried trusting the hits more, other costs and limits, and restarts after long gaps: at most 1 of 160 gained. More accuracy
+needs a better beat network or answers for real tempo changes, not more settings.
+
 **Half or double speed.** 90 against 180 BPM is a matter of taste for some tracks. The rule: below 78 BPM is doubled (70 becomes
 140); if the network marks only every other beat, the tempo is halved. The first marker is
 the same either way, except after a pickup. The 83 BPM made-up track that comes out at 166 is **not fixed, on purpose**: 20 of
@@ -207,6 +248,8 @@ The scripts have fixed paths (`/home/user/work`, `/home/user/data`). In order:
 | `clicks.py`, `clipmk.py` | the clips with clicks |
 | `rescore.py PART N WORK OUT`, then `rescore.py OUT...` | downloads the 350 `x` tracks with a clear answer and scores `grid.py` on them from the audio; about 10 minutes on 4 cores |
 | `points.py FILE...` | **trial** detector with tempo changes: prints the points of each file. Not in `pipeline/` |
+| `points2.py` | **trial**, second version; needs `points.py`. Results in `points2-all.jsonl` |
+| `joins.py PART N CACHE OUT`, `bench.py MODULE dev\|test CACHE OUT [show]` | makes the tempo-change tests and scores a version. CACHE holds, per track, `<id>.y.npy` (int16, 22,050 Hz), `<id>.npz` (`on`, `beat`, `down`) and one `grids.json` (first, bpm, sure, dur) |
 | `auditions.py OUT WORK` | 10 random tracks with the metronome, from download to clip; no fixed paths |
 
 `pipeline/grid.py` alone needs only what the app already ships: numpy, scipy, librosa, numba and the small network (MIT).
