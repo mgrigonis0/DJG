@@ -613,6 +613,9 @@ def decide(d, c=C, debug=None):
             if 'cut' in B:                                                                # the pattern tells better than the beats
                 T = B['t0'] + np.ceil((B['cut'] - B['t0']) / (4 * B['ibi']) - .02) * 4 * B['ibi']
                 e = g['t0'] + np.ceil((B['cut'] - g['t0']) / g['ibi'] - .1) * g['ibi']
+                x = (T - g['t0']) / g['ibi']
+                if abs(x - round(x)) < .1:                                                # the beat goes on, only the "1" moves
+                    e = T
             elif T - e > .03 and abs(g['ibi'] / B['ibi'] - 1) < .0005 and not broken(g, B, None, d, c):
                 e = g['t0'] + np.floor((T - .03 - g['t0']) / g['ibi']) * g['ibi']         # same BPM on both sides: the old grid lasts through the break
             T = max(T, g['start'] + 4 * g['ibi'])
