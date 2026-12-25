@@ -193,6 +193,23 @@ without a grid, the stretch was covered by the old grid and called sure: if beat
 Late-beat test 22 of 24 (was 21), and the two left are marked anomalous, not wrong. General tests within a bar: 104 and 101 of 160, as before. All 577 real tracks: no change.
 Marking such a stretch also when the grid comes back in step was tried and dropped: it put false anomalous parts in breakdowns (dev 101 of 160).
 
+**Shifts at the same BPM** (26 Dec, asked for by Martynas). Two new rules in `points2.py`:
+
+- *With a break:* when the BPM is exactly the same on both sides, the old grid lasts through the break, up to its last beat before the new "1", and only what is left
+  is anomalous. x155134: 0.2 s (92.386 to 92.582), was 10 s. It stays anomalous when the BPM differs across it, or when for 14 s or more a beat is playing that fits neither
+  side. Under 14 s, a part at another speed between two equal BPMs is covered by the old grid.
+- *Without a break* (`shifted`, `recut`): the bar pattern of 12 bands (rises and levels) and of the downbeats is compared before and after every bar. A cut is believed
+  when all three come back at the same other place in the bar, much more alike there than unmoved, and each side keeps still. This replaces "left out on purpose": a beat only heard
+  elsewhere does not move the pattern, and drift moves it bit by bit.
+
+| within a bar | before | now |
+|---|---|---|
+| cuts, dev and test | 2 and 0 of 40 | 28 and 26 of 40 |
+| all changes, dev and test | 104 and 101 of 160 | 130 and 127 of 160 |
+
+Steady, patched and drifting tests did not change (test half: 110 of 111, 19 of 20, 19 of 20). The limits were picked with the scores of both halves in view, so the test
+half is slightly flattered. In 9 of 577 real tracks a shift is now marked that was not before; not yet checked by ear. Cost: about 0.5 s more per track.
+
 **Still open.** Okiirobo's opening is anomalous, though its first 16 s run at 128.6 (the hits keep it at 0.6) and it is at 150 from about 24 s. Epsilon not's 124
 starts a bar early because both grids fit that bar.
 

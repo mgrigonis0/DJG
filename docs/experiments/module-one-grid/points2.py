@@ -26,6 +26,7 @@ C = dict(change=12., none=8., one=10., shift=25., ratio=1.,                     
          clear=.5, slow=70., fast=188., many=24, solid=14., cover=.5, strong=.25, plain=.5, least=10.,          # candidates, BPM range, shortest stretch (s)
          drift=.03, same=.02, r_new=.2, r_old=.6, locked=.08,                             # when a new stretch is believed
          early=-NEAR, h_beat=.6, h_hit=.7,                                                 # a fit this far after the beats is wrong; when a middle is anomalous
+         s_gain=.8, s_hit=.05, s_tone=.1, s_like=.7, s_down=.5,                           # when a bar pattern that comes back shifted is a cut
          look=25., gap=8., first=-2., idle=.6, v_down=.5, v_beat=.25, v_hit=.5, half=.5)  # votes on where the change sits
 
 
@@ -141,12 +142,12 @@ def broken(A, B, q, d, c):
     """exactly the same tempo before and after a long stretch without a grid, but not in step: true if beats and hits in there speak against both,
     so something else played and the old grid did not go on"""
     a, b = A['to'], B['from']
-    if abs(A['ibi'] / B['ibi'] - 1) > .0005 or b - a < c['solid'] or np.mean(q[int(a / STEP):int(b / STEP)] == 0) < .8:
+    if abs(A['ibi'] / B['ibi'] - 1) > .0005 or b - a < c['solid'] or q is not None and np.mean(q[int(a / STEP):int(b / STEP)] == 0) < .8:
         return False
     tb, wb = d['tb'], d['wb']
     def loud(u, v):
         return wb[(tb >= u) & (tb < v)].sum() / (v - u)
-    if loud(a, b) < .5 * loud(A['from'], a):
+    if loud(a, b) < .25 * loud(A['from'], a):
         return False
     m = (tb >= a) & (tb < b)
     for g in (A, B):
@@ -271,6 +272,114 @@ def fill(seg, tempos, d, c):
     return out + [s for s in seg if s['to'] == dur and s not in out]
 
 
+EDGES = np.array([30, 80, 130, 200, 300, 450, 700, 1100, 1700, 2600, 4000, 6500, 10500])
+HOP, FOLD = 220, 96                                                                      # samples per frame, places in a bar
+
+
+def bands(y):
+    """12 bands, 100 times a second: rises (first 12) and levels"""
+    out = []
+    win = np.hanning(1025)[:-1].astype(np.float32)
+    f = np.fft.rfftfreq(1024, 1 / G.SR)
+    cut = np.searchsorted(f, EDGES)
+    y = np.pad(y, 512)
+    n = (len(y) - 1024) // HOP + 1
+    for i in range(0, n, 4096):                                                           # in pieces, to spare memory
+        at = np.arange(i, min(i + 4096, n))[:, None] * HOP + np.arange(1024)
+        P = np.abs(np.fft.rfft(y[at] * win, axis=1)) ** 2 / 65536
+        out.append(np.log(np.add.reduceat(P, cut, 1)[:, :12] * 1e4 + 1e-3))
+    B = np.concatenate(out).T
+    F = np.zeros_like(B)
+    F[:, 1:-1] = np.maximum(B[:, 2:] - B[:, :-2], 0)
+    return np.vstack([F, B]).astype(np.float16)
+
+
+def folded(d, g, a, b):
+    """the bars of g between a and b, each cut into FOLD places: bands and downbeats"""
+    bar = 4 * g['ibi']
+    t0 = g['t0'] + np.ceil((a - g['t0']) / bar - .02) * bar
+    n = int((b - t0) / bar)
+    if n < 12:
+        return None
+    x = t0 + np.arange(n * FOLD) * bar / FOLD
+    X = np.array([np.interp(x, np.arange(d['bands'].shape[1]) * HOP / G.SR, v) for v in d['bands'].astype(np.float32)])
+    X = (X - X.mean(1, keepdims=True)) / (X.std(1, keepdims=True) + 1e-6)
+    p = np.interp(x, np.arange(len(d['down'])) / 50, 1 / (1 + np.exp(-d['down'])))
+    return np.vstack([X, p]).reshape(25, n, FOLD), t0, bar
+
+
+def alike(A, B):
+    """how much pattern B looks like A, for every shift of B"""
+    A, B = A - A.mean(1, keepdims=True), B - B.mean(1, keepdims=True)
+    z = np.fft.irfft(np.conj(np.fft.rfft(A, axis=1)) * np.fft.rfft(B, axis=1), FOLD, axis=1).sum(0)
+    return z / np.sqrt((A ** 2).sum() * (B ** 2).sum() + 1e-9)
+
+
+def shifted(d, g, a, b, c):
+    """a cut inside a stretch with one BPM: the bar pattern (rises, levels and downbeats alike) goes on, but at another place in the bar.
+    A beat merely heard elsewhere does not move the pattern, and drift moves it bit by bit. -> (time of the cut, shift in s)"""
+    z = folded(d, g, a, b)
+    if z is None:
+        return None
+    X, t0, bar = z
+    n = X.shape[1]
+    parts = [slice(0, 12), slice(12, 24), slice(24, 25)]
+    near = np.abs((np.arange(FOLD) + FOLD // 2) % FOLD - FOLD // 2) <= 2
+    best = None
+    for T in range(4, n - 4):
+        A, B = X[:, max(0, T - 16):T].mean(1), X[:, T + 1:T + 17].mean(1)
+        s = np.array([alike(A[p], B[p]) for p in parts])
+        gain = s - s[:, near].max(1, keepdims=True)
+        tot = np.where(near, -9, gain.sum(0))
+        j = int(np.argmax(tot))
+        if best is None or tot[j] > best[0]:
+            best = tot[j], T, j, gain[:, j], s[:, j]
+    tot, T, j, gain, s = best
+    if tot < c['s_gain'] or gain[0] < c['s_hit'] or gain[1] < c['s_tone'] or gain[2] < c['s_down'] or min(s[0], s[1]) < c['s_like']:
+        return None
+    for P in (X[:24, max(0, T - 16):T], X[:24, T + 1:T + 17]):                            # both sides keep still: not drift
+        h = P.shape[1] // 2
+        q = alike(P[:, :h].mean(1), P[:, h:].mean(1))
+        if abs(int(np.argmax(np.r_[q[-12:], q[:13]])) - 12) > 1:
+            return None
+    A, B = X[:, max(0, T - 16):T].mean(1), X[:, T + 1:T + 17].mean(1)
+    u, v = max(0, T - 3), min(n, T + 4)                                                   # where the one pattern takes over from the other
+    Y = X[:24, u:v].reshape(24, -1)
+    e = ((Y - np.tile(B[:24], v - u)) ** 2 - (Y - np.tile(A[:24], v - u)) ** 2).sum(0)     # > 0: the old one fits better
+    cut = t0 + u * bar + int(np.argmax(np.concatenate([[0], np.cumsum(e)]))) * bar / FOLD
+    return cut, j * bar / FOLD
+
+
+def recut(g, d, c):
+    """g, split wherever the bar pattern jumps"""
+    a, b = max(g['from'], d['start']), g['to']
+    z = shifted(d, g, a, b, c)
+    if z is None:
+        return [g]
+    cut, shift = z
+    P2 = [dict(g, to=cut), dict(g, t0=g['t0'] + shift, cut=cut)]
+    P2[1]['from'] = cut
+    q, on = np.zeros((2, 4)), np.zeros(2)
+    for s in P2:
+        u, v = max(s['from'], a) + .5, s['to'] - .5
+        f = P.fit(d['on'], Heard(d['beat'], d['down']), d['t'], d['w'], u, min(v, d['dur'] - .1), 60 / s['ibi'])
+        x = s['t0'] + round(((u + v) / 2 - s['t0']) / s['ibi']) * s['ibi']                # the same beat in the exact fit
+        y = f['t0'] + round((x - f['t0']) / f['ibi']) * f['ibi']
+        if abs(f['ibi'] / s['ibi'] - 1) < .002 and abs(x - y) < .04:
+            k = round((x - s['t0']) / s['ibi'])
+            s.update(t0=y - k * f['ibi'], ibi=f['ibi'])
+        for h in (0, 1):                                                                  # the whole-track grid may sit between the beats
+            z = dict(s, t0=s['t0'] + h * s['ibi'] / 2)
+            k, p = ones(z, d['down'], d['dur'])
+            m = (z['t0'] + k * z['ibi'] >= u) & (z['t0'] + k * z['ibi'] < v)
+            q[h] += [p[m & (k % 4 == j)].sum() for j in range(4)]
+            on[h] += ones(z, d['beat'], d['dur'])[1][m].sum()
+    h = int(on[1] > on[0])
+    for s in P2:                                                                          # the "1" is at the same place in the pattern on both sides
+        s['t0'] += (int(np.argmax(q[h])) + h / 2) * s['ibi']
+    return [y for s in P2 for y in recut(s, d, c)]
+
+
 def border(A, B, ev, c):
     """the beat where A stops fitting and the first "1" where B fits: every beat and hit votes on both, over the "1"s of B"""
     lo, hi = max(A['from'], A.get('start', 0) + 4 * A['ibi'], A['to'] - c['look']), min(B['to'], B['from'] + c['look'])
@@ -342,7 +451,7 @@ def prepare(y, L=None, on=None, whole=None, c=C):
                 gs.append(h)
     if gs:
         octave(gs, tb)
-    return dict(on=on, beat=L.beat, dur=dur, t=t, w=w, tb=tb, wb=wb, down=L.down, one=one, gs=gs, start=G.music_start(y),
+    return dict(bands=bands(y), on=on, beat=L.beat, dur=dur, t=t, w=w, tb=tb, wb=wb, down=L.down, one=one, gs=gs, start=G.music_start(y),
                 parts=score(gs, tb, wb, t, w, L.down, dur) if gs else None)
 
 
@@ -352,6 +461,11 @@ def decide(d, c=C, debug=None):
 
     def one_grid(drift=False):
         return [dict(time=round(one['first'], 3), bpm=round(one['bpm'], 3), sure=bool(one['sure'] and not drift))] if one else []
+
+    def cut_grid():
+        """one BPM for the whole track: the whole-track grid, unless the bar pattern jumps"""
+        s = recut({'t0': one['first'], 'ibi': 60 / one['bpm'], 'from': 0., 'to': dur}, d, c) if one else []
+        return s if len(s) > 1 else None
 
     if not gs:
         return one_grid()
@@ -404,7 +518,9 @@ def decide(d, c=C, debug=None):
     if c['plain'] < 1 and seg:
         seg = fill(seg, [60 / g['ibi'] for g in seg] + [one['bpm']] * bool(one) + [60 / g['ibi'] for g in d['gs'][:8]], d, c)
     if len(seg) < 2:
-        return one_grid()
+        cuts = cut_grid()
+        if not cuts:
+            return one_grid()
     L = Heard(d['beat'], down)
     m, lost = [], []
     for s in seg:                                                                         # every stretch gets its own exact fit
@@ -435,7 +551,11 @@ def decide(d, c=C, debug=None):
     lost = [s for s in lost if s['to'] - s['from'] > 40 and seg and all(abs(s['ibi'] / g['ibi'] - 1) > .01 for g in seg)
             and (s['to'] <= seg[0]['from'] or s['from'] >= seg[-1]['to'])]
     if len(seg) < 2 and not lost:                                                         # a long loose beginning or end stays anomalous
-        return one_grid()
+        seg = cut_grid()
+        if not seg:
+            return one_grid()
+    else:
+        seg = [x for s in seg for x in recut(s, d, c)]
     close = [abs(np.log(a['ibi'] / b['ibi'])) for a, b in zip(seg, seg[1:])]
     if any(.0025 < x < c['drift'] for x in close):                                        # drift, not a step
         return one_grid(True)
@@ -488,7 +608,13 @@ def decide(d, c=C, debug=None):
         pts.append(dict(time=round(float(T), 3), bpm=round(float(60 / g['ibi']), 3), sure=bool(sure)))
         if i + 1 < len(seg):
             g['start'] = T
-            e, T = border(g, seg[i + 1], ev, c)
+            B = seg[i + 1]
+            e, T = border(g, B, ev, c)
+            if 'cut' in B:                                                                # the pattern tells better than the beats
+                T = B['t0'] + np.ceil((B['cut'] - B['t0']) / (4 * B['ibi']) - .02) * 4 * B['ibi']
+                e = g['t0'] + np.ceil((B['cut'] - g['t0']) / g['ibi'] - .1) * g['ibi']
+            elif T - e > .03 and abs(g['ibi'] / B['ibi'] - 1) < .0005 and not broken(g, B, None, d, c):
+                e = g['t0'] + np.floor((T - .03 - g['t0']) / g['ibi']) * g['ibi']         # same BPM on both sides: the old grid lasts through the break
             T = max(T, g['start'] + 4 * g['ibi'])
             e = max(min(e, T), g['start'] + 4 * g['ibi'])
             if T - e > .03:
