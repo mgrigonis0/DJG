@@ -17,7 +17,11 @@ Track: Steve Combs & Delta Is, "Theme K" (FMA 125566, CC Attribution).
 
 Paths are fixed to `/home/user/w`, as in the other experiments.
 
-## Version 10 is the current one: our own drum listener
+## Version 12 is the current one: background and whole track as captures
+
+See `v12/README.md`. Version 11 (the whole grid, on branch `claude/project-thread-why7ou`) is part of it.
+
+## Version 10: our own drum listener
 
 See `v10/README.md`. Drums are heard by a newly trained network; notes are found as in version 9.
 
