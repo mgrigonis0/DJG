@@ -1,9 +1,10 @@
-"""python test_blocks.py [representation.json ...]    made-up cases, then the round trip on real representations"""
+"""python test_blocks.py [representation.json ...]    made-up cases, then real representations, also with part of their grid hidden"""
+import copy
 import json
 import random
 import sys
 
-from blocks import Grid, Track, fraction, in_beats
+from blocks import Track, fraction
 
 
 def rep(points, notes=(), hits=(), duration=60.):
@@ -17,94 +18,113 @@ def point(t, bpm, sure=True):
 
 
 def check(r, points=None):
-    """nothing lost, nothing twice, back to the same seconds, and the links are exactly the blocks a note sounds in"""
-    d = json.loads(json.dumps(in_beats(r, points)))
-    t = Track(d)
-    back = t.representation()
-    key = lambda x: (x['time'], x['pitch'], x['sound'], x['db'], x['held'])
-    old, new = sorted(r['notes'], key=key), sorted(back['notes'], key=key)
-    assert len(old) == len(new) and len(r['drums']['hits']) == len(back['drums']['hits'])
-    worst = 0.
-    for a, b in zip(old, new):
-        assert {k: v for k, v in a.items() if k not in ('time', 'held')} == {k: v for k, v in b.items() if k not in ('time', 'held')}
-        worst = max(worst, abs(a['time'] - b['time']), abs(a['held'] - b['held']))
-    for a, b in zip(sorted(r['drums']['hits']), sorted(back['drums']['hits'])):
-        assert a[1:] == b[1:]
-        worst = max(worst, abs(a[0] - b[0]))
-    assert worst < .0011, worst                                              # seconds; `held` is rounded to 1 ms
-    assert abs(back['duration'] - r['duration']) < .0011
-    assert {k: v for k, v in r.items() if k not in ('notes', 'drums', 'grid', 'duration')} == {k: v for k, v in back.items() if k not in ('notes', 'drums', 'grid', 'duration')}
-    bs = [b for n, b in t.blocks.items() if n]
-    assert sorted(x['note_number'] for b in t.blocks.values() for x in b['notes']) == list(range(len(old)))
-    assert sum(len(b['drums']) for b in t.blocks.values()) == len(r['drums']['hits'])
-    assert [b['block'] for b in bs] == list(range(1, len(bs) + 1)) and bs[0]['first_beat'] == 1
+    """the representation untouched, each note and hit in exactly one block, and links in exactly the blocks a note sounds in"""
+    before = copy.deepcopy(r)
+    t = Track(r, points)
+    assert t.rep == before
+    bs = list(t.blocks.values())
+    assert sorted(x['note_number'] for b in bs for x in b['notes']) == list(range(len(r['notes'])))
+    assert sorted(x['hit_number'] for b in bs for x in b['drums']) == list(range(len(r['drums']['hits'])))
+    for b in bs:
+        for x in b['notes']:
+            assert {k: x[k] for k in r['notes'][0]} == r['notes'][x['note_number']]
+        for x in b['drums']:
+            assert [x['time'], x['drum'], x['level']] == r['drums']['hits'][x['hit_number']]
+        for x in b['notes'] + b['drums']:
+            assert b['starts_at'] - .0626 <= x['beat'] < b['starts_at'] + b['beats'] + .001 and abs(float(fraction(x['near'])) - x['beat']) <= 1 / 8
+            assert abs(t.seconds(t.beat(x['time'])) - x['time']) < 1e-9
+        assert .0999 < b['beats'] < 4.1001 or len(bs) < 3 or b['kind'] != 'block' or b is bs[-1], b
+    assert [b['block'] for b in bs if b['block'] > 0] == list(range(1, len([b for b in bs if b['block'] > 0]) + 1)) and abs(t.blocks[1]['first_beat'] - 1) < 1e-9
     for a, b in zip(bs, bs[1:]):
-        assert abs(a['first_beat'] + a['beats'] - b['first_beat']) < 2e-5
+        assert abs(a['first_beat'] + a['beats'] - b['first_beat']) < 1e-6
     links = {(x['note_number'], b['block']) for b in bs for x in b['ringing']}
     assert len(links) == sum(len(b['ringing']) for b in bs)
-    for b in t.blocks.values():
+    for i, b in enumerate(bs):
         for x in b['notes']:
-            s = d['notes'][x['note_number']]['beat']
-            for c in bs:
-                if c['block'] > b['block']:
-                    inside = s + x['length'] - c['first_beat']               # beats it reaches into the block
-                    if abs(inside) > .1:
-                        assert ((x['note_number'], c['block']) in links) == (inside > 0), (x, c['block'])
-        for x in b['notes'] + b['drums']:
-            assert abs(float(fraction(x['near'])) - x['beat']) <= 1 / 8
-            if b['kind'] == 'block':
-                assert 1 <= fraction(x['near']) < 5.2
-    return t, worst
+            for c in bs[i + 1:]:
+                inside = t.beat(x['time'] + x['held']) - c['first_beat']     # beats it reaches into the block
+                assert ((x['note_number'], c['block']) in links) == (inside > .0625)
+    return t
 
 
 def made_up():
     half = [point(10., 120.)]                                                # half a second per beat
-    t, _ = check(rep(half, [(10 + 27 * .5, 1.5)], [9.99, 10., 10.25, 12.]))
+    t = check(rep(half, [(10 + 27 * .5, 1.5)], [9.99, 10., 10.25, 12.]))
     b7, b8 = t.blocks[7], t.blocks[8]
     assert (b7['notes'][0]['near'], b7['notes'][0]['near_length']) == ('4', '3')
-    assert b8['ringing'] == [dict(note_number=0, from_block=7, ends=3., near_end='3')]        # the example given to Martynas
-    assert [h['near'] for h in t.blocks[1]['drums']] == ['1', '1', '1 1/2'] and t.blocks[1]['drums'][0]['beat'] == .98
-    assert t.blocks[2]['drums'][0]['near'] == '1' and 0 not in t.blocks
+    assert [(x['from_block'], x['near_end']) for x in b8['ringing']] == [(7, '3')]                # the example given to Martynas
+    assert [h['near'] for h in t.blocks[1]['drums']] == ['1', '1', '1 1/2'] and abs(t.blocks[1]['drums'][0]['beat'] - .98) < 1e-9
+    assert t.blocks[2]['drums'][0]['near'] == '1' and min(t.blocks) == 1
 
-    t, _ = check(rep(half, [(10., 9.), (12., 2.)]))                          # rings through blocks; ends exactly on a "1"
-    assert [x['ends'] for n in range(2, 6) for x in t.blocks[n]['ringing'] if x['note_number'] == 0] == [None, None, None, 3]
-    assert [x['note_number'] for x in t.blocks[2]['ringing']] == [0]
-    t, _ = check(rep(half, [(10., 2.)]))
+    t = check(rep(half, [(10., 9.)]))                                        # rings through blocks
+    assert [x['near_end'] for n in range(2, 6) for x in t.blocks[n]['ringing']] == [None, None, None, '3']
+    t = check(rep(half, [(10., 2.)]))                                        # ends exactly on a "1"
     assert t.blocks[2]['ringing'] == []
 
-    t, _ = check(rep(half, [(8., 3.)], [9.5]))                               # before the first "1"
-    assert t.blocks[0]['kind'] == 'lead_in' and t.blocks[0]['drums'][0]['beat'] == 0 and t.blocks[1]['ringing'][0]['near_end'] == '3'
+    t = check(rep(half, [(7., 4.)], [9.5]))                                  # before the first "1"
+    assert min(t.blocks) == -2 and t.blocks[-1]['kind'] == 'lead_in' and t.blocks[-1]['drums'][0]['near'] == '4'
+    assert t.blocks[-2]['notes'][0]['near'] == '3' and t.blocks[1]['ringing'][0]['near_end'] == '3'
 
     third = .5 / 3                                                           # triplets, dotted, and both at once in two sounds
-    t, _ = check(rep(half, [(10 + k * third, third) for k in range(12)], [10, 10.375, 10.5, 10.875, 11.1875]))
+    t = check(rep(half, [(10 + k * third, third) for k in range(12)], [10, 10.375, 10.5, 10.875, 11.1875]))
     assert [x['near'] for x in t.blocks[1]['notes'][:5]] == ['1', '1 1/3', '1 2/3', '2', '2 1/3']
     assert {x['near_length'] for x in t.blocks[1]['notes']} == {'1/3'}
     assert [x['near'] for x in t.blocks[1]['drums']] == ['1', '1 3/4', '2', '2 3/4', '3 3/8']
-
-    t, _ = check(rep(half, hits=[10, 10.5, 11.16, 11.5]))                    # one late hit does not make triplets
+    t = check(rep(half, hits=[10, 10.5, 11.16, 11.5]))                       # one late hit does not make triplets
     assert t.blocks[1]['drums'][2]['near'] == '3 3/8'
 
-    change = [point(0., 120.), point(9., 100.)]                              # new tempo after 4.5 blocks
-    t, _ = check(rep(change, [(8., 2.2)], [9., 9.6]))
+    t = check(rep([point(0., 120.), point(9., 100.)], [(8., 2.2)], [9., 9.6]))                    # new tempo after 4.5 blocks
     assert t.blocks[5]['beats'] == 2 and t.blocks[6]['first_beat'] == 19 and t.blocks[6]['drums'][1]['near'] == '2'
-    assert abs(t.spans()[0][1] - t.spans()[0][0] - 4) < 1e-4                 # 2 beats at 120 and 2 at 100
+    assert abs(t.blocks[5]['notes'][0]['length'] - 4) < 1e-9                 # 2 beats at 120 and 2 at 100
 
-    t, _ = check(rep([point(0., None), point(4., 120.), point(20., None), point(27.3, 125.), point(50., 125.1)], [(19., 10.)], [1., 21., 28.]))
-    assert [b['kind'] for b in t.blocks.values()][:2] == ['lead_in', 'block'] and sum(b['kind'] == 'anomalous' for b in t.blocks.values()) == 1
+    # anomalous 20 to 29 s, drums already in the tempo of the drop at 29 s
+    drop = [point(4., 120.), point(20., None), point(29., 125.)]
+    t = check(rep(drop, [(27., 3.)], [29 + k * .48 for k in range(-16, 20)]))
+    a = t.anomalous[0]
+    assert (a['start'], a['end'], len(a['back']['ones']), a['back']['bpm'], a['on']['bpm']) == (20., 29., 4, 125., 120.)
+    assert a['back']['fit'] > .999 and a['back']['kick_fit'] > .999 and a['on']['kick_fit'] < .3 and a['slip'] == -2.
+    last = [b for b in t.blocks.values() if b['kind'] == 'anomalous']
+    assert [b['from_steady'] for b in last] == [-5, -4, -3, -2, -1] and [round(b['beats'], 6) for b in last] == [2.75, 4, 4, 4, 4] and round(last[0]['starts_at'], 6) == 2.25
+    assert [h['near'] for h in last[-1]['drums']] == ['1', '2', '3', '4']
+    t = check(rep([point(4., 120.), point(20., None)], hits=[21, 21.5, 22, 22.5]))                # anomalous to the end: counted on
+    a = t.anomalous[0]
+    assert a['back'] is None and a['on']['kick_fit'] == 1 and [b['from_steady'] for b in t.blocks.values() if b['kind'] == 'anomalous'][:2] == [1, 2]
+    t = Track(rep([point(0., None)], [(1., 1.)]))                            # no grid at all: seconds only
+    assert t.blocks == {} and t.anomalous[0]['back'] is t.anomalous[0]['on'] is None
 
     rnd = random.Random(1)
     for _ in range(300):
         s, ps = rnd.uniform(0, 5), []
         while s < 55:
-            ps.append(point(round(s, 3), None if ps and ps[-1]['bpm'] and rnd.random() < .3 else round(rnd.uniform(70, 180), 3)))
+            ps.append(point(round(s, 3), None if (not ps or ps[-1]['bpm']) and rnd.random() < .3 else round(rnd.uniform(70, 180), 3)))
             s += rnd.uniform(2, 30)
-        check(rep(ps, [(round(rnd.uniform(0, 58), 4), round(rnd.uniform(.03, 2 if rnd.random() < .8 else 20), 3)) for _ in range(40)],
-                  [round(rnd.uniform(0, 59), 4) for _ in range(40)]))
+        if any(p['bpm'] for p in ps):
+            check(rep(ps, [(round(rnd.uniform(0, 58), 4), round(rnd.uniform(.03, 2 if rnd.random() < .8 else 20), 3)) for _ in range(40)],
+                      [round(rnd.uniform(0, 59), 4) for _ in range(40)]))
 
     noisy = [round(10 + .5 * (b + p) + rnd.gauss(0, .006), 4) for b in range(80) for p in (0, 1 / 3, 2 / 3)]
-    t, _ = check(rep(half, hits=noisy))
+    t = check(rep(half, hits=noisy))
     n = sum(fraction(h['near']).denominator == 3 for b in t.blocks.values() for h in b['drums'])
     print(f'made-up cases right; triplets played 6 ms loose: {n} of 160 read as triplets')
+
+
+def hidden(r, full):
+    """call 8 blocks anomalous, at 20 places of the track: do the counts give the true blocks back? And does the fit show a wrong count?"""
+    g, bar = r['grid'][0], 240 / r['grid'][0]['bpm']
+    right, tried, good, bad = 0, 0, [], []
+    n = len(full.blocks)
+    for k in range(5, n - 12, max((n - 17) // 20, 1)):
+        a, b = g['time'] + (k - 1) * bar, g['time'] + (k + 7) * bar
+        t = check(r, [g, point(a, None), point(b, g['bpm'])])
+        tried += 1
+        plain = lambda t: [[(x['hit_number'], x['near']) for x in c['drums']] + [(x['note_number'], x['near']) for x in c['notes']] for c in t.blocks.values()]
+        right += plain(t) == plain(full) and abs(t.anomalous[0]['slip']) < 1e-6
+        good.append(t.anomalous[0]['back'])
+        bad.append(Track(r, [g, point(a, None), point(b, g['bpm'] * 1.03)]).anomalous[0]['back'])
+        bad.append(Track(r, [g, point(a, None), point(b + bar / 8, g['bpm'])]).anomalous[0]['back'])
+    span = lambda v, k: '{:.2f} to {:.2f}'.format(*(f([x[k] for x in v if x[k] is not None]) for f in (min, max)))
+    print(f"  8 blocks hidden at {tried} places: {right} times the true blocks came back. fit {span(good, 'fit')}, kick_fit {span(good, 'kick_fit')}; "
+          f"with the count 3% too fast: {span(bad[::2], 'fit')}, {span(bad[::2], 'kick_fit')}; half a beat off: {span(bad[1::2], 'fit')}, {span(bad[1::2], 'kick_fit')}")
 
 
 if __name__ == '__main__':
@@ -112,7 +132,7 @@ if __name__ == '__main__':
     for f in sys.argv[1:]:
         with open(f) as h:
             r = json.load(h)
-        t, worst = check(r)
-        trip = sum(fraction(h['near']).denominator in (3, 6) for b in t.blocks.values() for h in b['drums'] + b['notes'])
-        print(f"{f}: {len(t.blocks.values())} blocks, all {len(r['notes'])} notes and {len(r['drums']['hits'])} hits there, at most {worst * 1000:.2f} ms off, "
-              f"{sum(len(b['ringing']) for b in t.blocks.values())} links, {trip} places in triplets")
+        t = check(r)
+        print(f"{f}: {len(t.blocks)} blocks, {len(r['notes'])} notes, {len(r['drums']['hits'])} hits, {sum(len(b['ringing']) for b in t.blocks.values())} links")
+        if len(r['grid']) == 1:
+            hidden(r, t)

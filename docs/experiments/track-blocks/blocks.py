@@ -1,28 +1,32 @@
-"""Representation + grid -> the track in beats (JSON), and from that its 4-beat blocks. Also the way back.
+"""A track's 4-beat blocks, worked out from its representation. Nothing is converted or stored again.
 
-    python blocks.py representation.json track.json [grid.json]     grid.json: use this grid instead of the one inside
-    python blocks.py --back track.json representation.json          turn beats into seconds again
-    python blocks.py --show track.json 7 8                          print blocks 7 to 8
+    python blocks.py representation.json 7 8                 print blocks 7 to 8
+    python blocks.py representation.json 7 8 grid.json       the same with another grid than the one inside
 
-In Python: t = load('track.json'); t.blocks[7] is block 7 with all that sounds in it; t.spans() lists every note with its start and end.
+In Python: t = load('representation.json')
+    t.rep               the representation, untouched: every note and hit with its analysed second
+    t.beat(s)           the beat of the track at a second; t.seconds(b) the way back. Beat 1 is the first real "1"
+    t.blocks[7]         block 7 with all that sounds in it
+    t.anomalous         the stretches without a sure grid
 
-The file holds each fact once and nothing that can be worked out:
-  grid     the only place with seconds. Beat 1 is the track's first real "1"; beats are counted on from there without a gap.
-  sounds   what each synth is like, and under `drums` what each drum is like.
-  notes    in order of start: `beat` (exact), `length` in beats, and all else the representation knows. The end is beat + length.
-  hits     in order of start: [beat, drum, level].
+A block runs 4 beats, from 1 up to 5 (5 is the "1" of the next one). It has
+    notes, drums   what starts in it, as in the representation (`time`, `held` in seconds) and with `beat` and `near`; notes also with
+                   `length` and `near_length`. `near` is the musical place: 1/8, 1/4, 3/8 (dotted), 1/2, 3/4 (dotted) ..., or 1/6, 1/3,
+                   2/3 where a sound plays triplets. A sound less than 1/16 beat before a "1" is listed in the block of that "1".
+    ringing        notes from earlier blocks that still sound: which note, from which block, where it ends (None = rings on)
+    kind           block: on a grid of the detector. Shorter than 4 beats only where the track ends or a new grid starts.
+                   lead_in: before the first real "1", numbered -1, -2 ... backwards.
+                   anomalous: in a stretch without a sure grid. The blocks are counted, not heard.
+    from_steady    anomalous blocks: -1 is the last one before the grid is steady again, -2 the one before. Where no steady grid
+                   follows they are counted on from the one before: 1, 2 ...
+    starts_at      the beat it starts on: 1, or later if the stretch begins in the middle of a counted block
 
-Worked out on loading (class Track), so it can never disagree with the facts:
-  blocks   cut every 4 beats. Beats inside a block run from 1 up to 5 (5 is the "1" of the next one). A sound less than 1/16 beat
-           before the "1" opens the new block, at beat 0.99 or so.
-  ringing  in every later block a note rings into: which note, from which block, and where it ends (None = rings on).
-  near     the musical place or length: exact fractions of a beat, 1/8, 1/4, 3/8 (dotted), 1/2, 3/4 (dotted) ..., or 1/6, 1/3,
-           2/3 where a sound plays triplets.
-
-Blocks have a `kind`:
-  block      4 beats. Shorter only where the track ends or a new grid starts.
-  lead_in    number 0: everything before the first real "1", counted back in the first tempo: beat 0, -1, -2 ...
-  anomalous  a stretch without a sure grid. Not cut up; it counts on in the tempo before it, so that places can still be given."""
+An anomalous stretch has `start` and `end` in seconds, and up to two ways to count it:
+    back           from the next steady "1" backwards, at its BPM. The blocks above use this one if there is one
+    on             from the steady part before it onwards, at its BPM
+Each has `bpm`, `beats` (length of the stretch), `ones` (the second of each "1") and how well the drums keep it, 1 = exactly,
+0 = as by chance, None = fewer than 4 hits: `fit` for all hits on 1/4 beats, `kick_fit` for kicks on whole beats.
+    slip           with both: beats from the nearest "1" of `on` to the steady "1". 0 = the count simply went on"""
 import bisect
 import itertools
 import json
@@ -30,13 +34,13 @@ import math
 import sys
 from fractions import Fraction
 
-FORMAT = 'track-in-beats 0.2'
 BEATS = 4
 STRAIGHT, TRIPLET = 8, 6                                                     # a beat in eighths or in sixths
 LOOSE = .02                                                                  # beats: usual error of a measured start
 JUST_BEFORE = 1 / 16                                                         # beats: this close to the next "1" is on it
 RARE = 1.                                                                    # cost of a place that is no 1/4 or 1/3 of a beat
-SLACK = .1                                                                   # beats: a leftover this small joins the block before it
+SLACK = .1                                                                   # beats: a leftover this small joins the block beside it
+FEWEST = 4                                                                   # hits needed to say how well they fit
 
 
 def near(x, parts):
@@ -74,95 +78,69 @@ def fraction(s):
     return sum(map(Fraction, s.split()))
 
 
-def beats(x):
-    return round(float(x), 5)
+def fit(places):
+    """1 = all on whole numbers, 0 = anywhere"""
+    return round(sum(math.cos(2 * math.pi * x) for x in places) / len(places), 3) if len(places) >= FEWEST else None
 
 
-class Grid:
-    """seconds <-> beats, over all tempo changes. Pieces: (from second, from beat, beats per second, sure, anomalous)"""
-
-    def __init__(self, points):
-        real = [p for p in points if p['bpm']]
-        if not real:
-            raise ValueError('the grid has no tempo anywhere, so the track has no beats to count in')
-        self.pieces = []
-        for p in points[points.index(real[0]):]:
-            if self.pieces:
-                s, b, rate = self.pieces[-1][:3]
-                if p['time'] <= s:
-                    raise ValueError('the grid points are not in order of time')
-                b, rate = b + (p['time'] - s) * rate, p['bpm'] / 60 if p['bpm'] else rate
-            else:
-                b, rate = 1., p['bpm'] / 60
-            self.pieces.append((p['time'], b, rate, p['sure'], not p['bpm']))
-        self.seconds_at = [p[0] for p in self.pieces]
-        self.beat_at = [p[1] for p in self.pieces]
-
-    def beat(self, s):
-        t0, b0, rate = self.pieces[max(bisect.bisect_right(self.seconds_at, s) - 1, 0)][:3]
-        return b0 + (s - t0) * rate
-
-    def on_beat(self, b):
-        """the same beat, counted so that whole numbers are on the grid also after a change of tempo"""
-        b0 = self.beat_at[max(bisect.bisect_right(self.beat_at, b) - 1, 0)]
-        return b - b0 % 1
-
-    def seconds(self, b):
-        t0, b0, rate = self.pieces[max(bisect.bisect_right(self.beat_at, b) - 1, 0)][:3]
-        return t0 + (b - b0) / rate
-
-
-def cut(grid, end):
-    """the empty blocks, from beat 1 to the end of the track"""
+def pieces_of(points, duration):
+    """the track in pieces of one tempo: start and end second, first beat, beats per second, where the count comes from"""
     out = []
-    for i, (_, b0, _, sure, anomalous) in enumerate(grid.pieces):
-        b1 = min(grid.beat_at[i + 1] if i + 1 < len(grid.pieces) else end, end)
-        if b1 <= b0:
-            break
-        if anomalous:
-            marks = [b0, b1]
-        else:
-            n = max(math.ceil((b1 - b0 - SLACK) / BEATS), 1)
-            marks = [b0 + BEATS * k for k in range(n)] + [b1]
-            if abs(marks[-1] - marks[-2] - BEATS) < 1e-6:                    # rounding of the seconds
-                marks[-1] = marks[-2] + BEATS
-        for a, b in zip(marks, marks[1:]):
-            out.append(dict(kind='anomalous' if anomalous else 'block', first_beat=a, beats=b - a, sure=bool(sure and not anomalous)))
+    for i, p in enumerate(points):
+        end = min(points[i + 1]['time'], duration) if i + 1 < len(points) else duration
+        if out and p['time'] <= out[-1]['start']:
+            raise ValueError('the grid points are not in order of time')
+        if p['time'] < end:
+            out.append(dict(start=p['time'], end=end, bpm=p['bpm'], sure=p['sure'], count='grid'))
+    first = next((i for i, p in enumerate(out) if p['bpm']), None)
+    if first is None:
+        return []
+    lead = out[0]['start'] if first else 0.
+    early = dict(start=min(lead, 0.), end=out[first]['start'], bpm=out[first]['bpm'], sure=False, count='back', lead=True)
+    out = [early] + out[first:]
+    for i, p in enumerate(out):
+        if not p['bpm']:
+            after = next((q for q in out[i:] if q['bpm']), None)
+            p.update(bpm=(after or out[i - 1])['bpm'], count='back' if after else 'on', sure=False)
+        p['rate'] = p['bpm'] / 60
+        p['beat'] = out[i - 1]['beat'] + (p['start'] - out[i - 1]['start']) * out[i - 1]['rate'] if i else 1 - (p['end'] - p['start']) * p['rate']
     return out
 
 
-def in_beats(rep, points=None):
-    """the representation with every place and length in beats"""
-    points = [dict(p) for p in (points or rep['grid'])]
-    grid = Grid(points)
-    if grid.beat(rep['duration']) <= 1:
-        raise ValueError('the first "1" is after the end of the track')
-    notes = []
-    for x in sorted(rep['notes'], key=lambda x: x['time']):
-        a = grid.beat(x['time'])
-        notes.append(dict(beat=beats(a), length=beats(grid.beat(x['time'] + x['held']) - a), **{k: v for k, v in x.items() if k not in ('time', 'held')}))
-    hits = [[beats(grid.beat(t)), *rest] for t, *rest in sorted(rep['drums']['hits'], key=lambda h: h[0])]
-    kept = {k: v for k, v in rep.items() if k not in ('format', 'duration', 'grid', 'drums', 'notes')}
-    return dict(format=FORMAT, made_from=rep['format'], duration_beats=beats(grid.beat(rep['duration']) - 1), grid=points,
-                drums={k: v for k, v in rep['drums'].items() if k != 'hits'}, **kept, notes=notes, hits=hits)
+def cut(p):
+    """(first beat, last beat, beat of its "1") of each block of a piece"""
+    a, b = p['beat'], p['beat'] + (p['end'] - p['start']) * p['rate']
+    n = max(math.ceil((b - a - SLACK) / BEATS), 1)
+    if p['count'] == 'back':
+        marks = [a] + [b - BEATS * k for k in range(n - 1, -1, -1)]
+        return [(x, y, y - BEATS) for x, y in zip(marks, marks[1:])]
+    marks = [a + BEATS * k for k in range(n)] + [b]
+    return [(x, y, x) for x, y in zip(marks, marks[1:])]
 
 
 class Track:
-    """the facts in `d`, and the blocks worked out from them: blocks[number]"""
+    def __init__(self, rep, points=None):
+        self.rep, self.points = rep, points or rep['grid']
+        self.pieces = pieces_of(self.points, rep['duration'])                # empty if the track has no tempo anywhere
+        self._seconds, self._beats = [p['start'] for p in self.pieces], [p['beat'] for p in self.pieces]
+        self.blocks = self._blocks() if self.pieces else {}
+        self.anomalous = self._anomalous()
 
-    def __init__(self, d):
-        self.d, self.grid = d, Grid(d['grid'])
-        self.blocks = self._blocks()
+    def beat(self, s):
+        p = self.pieces[max(bisect.bisect_right(self._seconds, s) - 1, 0)]
+        return p['beat'] + (s - p['start']) * p['rate']
 
-    def spans(self):
-        """every note as (start beat, end beat, note), in order of start"""
-        return [(x['beat'], x['beat'] + x['length'], x) for x in self.d['notes']]
+    def seconds(self, b):
+        p = self.pieces[max(bisect.bisect_right(self._beats, b) - 1, 0)]
+        return p['start'] + (b - p['beat']) / p['rate']
 
     def _feels(self, items):
-        """items (name, beat), in order -> STRAIGHT or TRIPLET for each"""
+        """items (name, second) -> STRAIGHT or TRIPLET for each"""
         by, out = {}, [0] * len(items)
-        for k, (name, b) in enumerate(items):
-            by.setdefault(name, []).append((self.grid.on_beat(b), k))
+        for k, (name, s) in enumerate(items):
+            p = self.pieces[max(bisect.bisect_right(self._seconds, s) - 1, 0)]
+            one = cut(p)[-1][2]                                              # whole numbers are on the grid also after a change of tempo
+            by.setdefault(name, []).append((self.beat(s) - one % 1, k))
         for v in by.values():
             v.sort()
             for (_, k), f in zip(v, feel([x for x, _ in v])):
@@ -170,97 +148,111 @@ class Track:
         return out
 
     def _blocks(self):
-        notes, hits = self.d['notes'], self.d['hits']
-        cuts = cut(self.grid, 1 + self.d['duration_beats'])
-        starts = [b['first_beat'] for b in cuts]
-        opens = [s - JUST_BEFORE for s in starts]
-        lead = beats(self.grid.beat(0.))
-        every = [dict(block=0, kind='lead_in', first_beat=lead, beats=beats(1 - lead), sure=False)]
-        every += [dict(b, block=n, first_beat=beats(b['first_beat']), beats=beats(b['beats'])) for n, b in enumerate(cuts, 1)]
-        for b in every:
-            b.update(sounds=[], notes=[], ringing=[], drums=[])
+        every, ones = [], []
+        for p in self.pieces:
+            cuts = cut(p) if p['end'] - p['start'] > 1e-9 else []
+            kind = 'lead_in' if p.get('lead') else 'block' if p['count'] == 'grid' else 'anomalous'
+            for k, (a, b, one) in enumerate(cuts):
+                every.append(dict(block=0, kind=kind, sure=p['sure'], bpm=p['bpm'], start=self.seconds(a) if a > p['beat'] else p['start'], first_beat=a,
+                                  beats=b - a, starts_at=a - one + 1, sounds=[], notes=[], ringing=[], drums=[]))
+                if kind == 'anomalous':
+                    every[-1]['from_steady'] = k - len(cuts) if p['count'] == 'back' else k + 1
+                ones.append(one)
+        early = sum(b['kind'] == 'lead_in' for b in every)
+        for k, b in enumerate(every):
+            b['block'] = k - early + (k >= early)                            # ... -2, -1, 1, 2 ...
+        opens = [b['first_beat'] - JUST_BEFORE for b in every]
+        home = lambda b: max(bisect.bisect_right(opens, b) - 1, 0)
 
         def place(i, b, parts):
-            """(exact, nearest musical) place inside block i"""
-            if i == 0:
-                return b, near(b, parts)
-            at = b - starts[i - 1] + 1
+            """(exact, nearest musical) place inside a block"""
+            at = b - ones[i] + 1
             n = near(at, parts)
-            if i < len(starts) and n >= starts[i] - starts[i - 1] + 1:       # a triplet place, but not close enough to be the next "1"
+            if i + 1 < len(every) and n >= every[i + 1]['first_beat'] - ones[i] + 1:       # near the next "1", but not close enough to be on it
                 n -= Fraction(1, parts)
-            return beats(at), max(n, Fraction(1))
+            return at, max(n, Fraction(1))
 
-        for (b, drum, level), parts in zip(hits, self._feels([(h[1], h[0]) for h in hits])):
-            i = bisect.bisect_right(opens, b)
+        hits = self.rep['drums']['hits']
+        for k, (h, parts) in enumerate(zip(hits, self._feels([(h[1], h[0]) for h in hits]))):
+            b = self.beat(h[0])
+            i = home(b)
             at, n = place(i, b, parts)
-            every[i]['drums'].append(dict(beat=at, near=words(n), drum=drum, level=level))
-        for k, (x, parts) in enumerate(zip(notes, self._feels([(x['sound'], x['beat']) for x in notes]))):
-            i = bisect.bisect_right(opens, x['beat'])
-            at, n = place(i, x['beat'], parts)
-            every[i]['notes'].append(dict(x, note_number=k, beat=at, near=words(n), near_length=words(max(near(x['length'], parts), Fraction(1, parts)))))
-            end = x['beat'] + x['length']
-            for j in range(i + 1, len(every)):
-                if end <= starts[j - 1] + JUST_BEFORE:                       # it ends on the "1", so it does not sound in this block
-                    break
-                stop = place(j, end, parts) if j == len(starts) or end <= starts[j] + JUST_BEFORE else None
-                through = j < len(starts) and end > opens[j]
-                every[j]['ringing'].append(dict(note_number=k, from_block=i, ends=None if through else stop[0], near_end=None if through else words(stop[1])))
+            every[i]['drums'].append(dict(hit_number=k, time=h[0], drum=h[1], level=h[2], beat=at, near=words(n)))
+        notes = self.rep['notes']
+        for k, (x, parts) in enumerate(zip(notes, self._feels([(x['sound'], x['time']) for x in notes]))):
+            b, end = self.beat(x['time']), self.beat(x['time'] + x['held'])
+            i, last = home(b), home(end)
+            at, n = place(i, b, parts)
+            every[i]['notes'].append(dict(x, note_number=k, beat=at, near=words(n), length=end - b,
+                                          near_length=words(max(near(end - b, parts), Fraction(1, parts)))))
+            if last > i and end <= every[last]['first_beat'] + JUST_BEFORE:  # it ends on the "1", so it does not sound in that block
+                last, end = last - 1, None
+            for j in range(i + 1, last + 1):
+                stop = place(j, end, parts) if j == last and end is not None else None
+                every[j]['ringing'].append(dict(note_number=k, from_block=every[i]['block'], ends=stop and stop[0], near_end=stop and words(stop[1])))
         for b in every:
+            b['notes'].sort(key=lambda x: x['time'])
+            b['drums'].sort(key=lambda x: x['time'])
             b['sounds'] = sorted({x['sound'] for x in b['notes']} | {x['drum'] for x in b['drums']})
-        return {b['block']: b for b in every if b['block'] or b['notes'] or b['drums']}
+        while every and every[0]['kind'] == 'lead_in' and not (every[0]['notes'] or every[0]['drums']):
+            every.pop(0)                                                     # silence before the music
+        return {b['block']: b for b in every}
 
-    def representation(self):
-        """the representation this was made from, in seconds"""
-        d, g = self.d, self.grid
-        notes = []
-        for a, b, x in self.spans():
-            s = g.seconds(a)
-            notes.append(dict(sound=x['sound'], time=round(s, 4), held=round(g.seconds(b) - s, 3),
-                              **{k: v for k, v in x.items() if k not in ('beat', 'length', 'sound')}))
-        hits = [[round(g.seconds(b), 4), *rest] for b, *rest in d['hits']]
-        kept = {k: v for k, v in d.items() if k not in ('format', 'made_from', 'duration_beats', 'grid', 'drums', 'notes', 'hits')}
-        return dict(format=d['made_from'], duration=round(g.seconds(1 + d['duration_beats']), 3), grid=d['grid'],
-                    drums=dict(d['drums'], hits=hits), **kept, notes=notes)
+    def _anomalous(self):
+        out, dur = [], self.rep['duration']
+        for i, p in enumerate(self.points):
+            if p['bpm'] or p['time'] >= dur:
+                continue
+            s, e = p['time'], min(self.points[i + 1]['time'], dur) if i + 1 < len(self.points) else dur
+            a = dict(start=s, end=e, back=None, on=None, slip=None)
+            hits = [h for h in self.rep['drums']['hits'] if s <= h[0] < e]
+
+            def count(q, one):
+                """the count of steady point q, one of whose "1"s is at second `one`"""
+                rate = q['bpm'] / 60
+                at = lambda t: (t - one) * rate
+                first, stop = math.ceil(at(s) / BEATS - 1e-6), at(e) / BEATS - 1e-6
+                return dict(bpm=q['bpm'], sure=q['sure'], beats=(e - s) * rate, ones=[one + BEATS * k / rate for k in range(first, math.ceil(stop))],
+                            fit=fit([4 * at(h[0]) for h in hits]), kick_fit=fit([at(h[0]) for h in hits if h[1] == 'kick']))
+
+            if i + 1 < len(self.points) and self.points[i + 1]['bpm'] and self.points[i + 1]['time'] < dur:
+                a['back'] = count(self.points[i + 1], e)
+            if i and self.points[i - 1]['bpm']:
+                q = self.points[i - 1]
+                a['on'] = count(q, q['time'])
+                if a['back']:
+                    a['slip'] = ((e - q['time']) * q['bpm'] / 60 + BEATS / 2) % BEATS - BEATS / 2
+            out.append(a)
+        return out
 
     def show(self, n):
         b = self.blocks[n]
-        print(f"Block {n} ({b['kind']}, {b['beats']:g} beats, {'sure' if b['sure'] else 'unsure'})")
+        print(f"Block {n} ({b['kind']}, {b['beats']:g} beats, from {b['start']:.2f} s, {'sure' if b['sure'] else 'unsure'}"
+              + (f", {b['from_steady']} from the steady part)" if 'from_steady' in b else ')'))
         for x in b['notes']:
             print(f"  note  {x['note']:4} {x['sound']:9} starts {x['near']:6} ({x['beat']:.3f})  length {x['near_length']:6} ({x['length']:.3f})")
         for x in b['ringing']:
-            print(f"  rings {self.d['notes'][x['note_number']]['note']:4} from block {x['from_block']}, "
+            print(f"  rings {self.rep['notes'][x['note_number']]['note']:4} from block {x['from_block']}, "
                   + ('through the whole block' if x['ends'] is None else f"ends {x['near_end']} ({x['ends']:.3f})"))
         for x in b['drums']:
             print(f"  drum  {x['drum']:14} {x['near']:6} ({x['beat']:.3f})  {x['level']:+.1f} dB")
 
 
-def load(path):
+def load(path, grid=None):
     with open(path) as f:
-        return Track(json.load(f))
-
-
-def save(d, path):
-    with open(path, 'w') as f:
-        json.dump(d, f, separators=(',', ':'))
+        rep = json.load(f)
+    points = None
+    if grid:
+        with open(grid) as f:
+            points = json.load(f)
+    return Track(rep, points)
 
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if len(a) == 3 and a[0] == '--back':
-        save(load(a[1]).representation(), a[2])
-    elif len(a) in (3, 4) and a[0] == '--show':
-        t = load(a[1])
-        for n in range(int(a[2]), int(a[-1]) + 1):
-            t.show(n)
-    elif len(a) in (2, 3) and not a[0].startswith('--'):
-        with open(a[0]) as f:
-            rep = json.load(f)
-        points = None
-        if len(a) == 3:
-            with open(a[2]) as f:
-                points = json.load(f)
-        d = in_beats(rep, points)
-        save(d, a[1])
-        print(len(Track(d).blocks), 'blocks,', len(d['notes']), 'notes,', len(d['hits']), 'drum hits')
-    else:
+    if len(a) not in (3, 4):
         sys.exit(__doc__)
+    t = load(a[0], a[3] if len(a) == 4 else None)
+    for n in range(int(a[1]), int(a[2]) + 1):
+        if n in t.blocks:
+            t.show(n)
