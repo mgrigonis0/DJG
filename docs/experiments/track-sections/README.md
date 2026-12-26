@@ -16,7 +16,7 @@ So the final rules have seen all eight tracks. The marks agree with a spectrogra
 
 **Second round (26 Dec).** Martynas: not bad, but it missed some; the end of Lowrider and most of Devotion were empty. The information was in the representation, the rules
 skipped it: they only looked at gaps of 4 blocks or more in the kick, and left endings out. Added: outros; thinner parts where bass, snare or hats go while the kick plays on; short
-buildups (2 or 3 blocks) into a new part. The last two are always "less sure". This added 25 marks on 7 tracks and changed none of the earlier ones.
+buildups (2 or 3 blocks) into a new part. The last two are always "less sure". This added 25 marks on 6 tracks and changed none of the earlier ones.
 
 **Chosen here, not confirmed by Martynas:** 4 blocks without a kick make a breakdown; a drop is the moment kick and bass are back together; a buildup needs drums or
 highs to grow, or the drums back with the bass still missing; the first full groove after an intro is a "less sure" drop.
