@@ -8,8 +8,12 @@ Everything is judged per 4-beat block, against what is usual in this track's own
     buildup    the last 2 to 16 blocks before kick and bass are back together, if drums or highs clearly grow in them,
                or if the drums are already back and only the bass is held back. Where nothing grows, no buildup is written down
     drop       the first block with kick and bass back together. A moment, not a stretch
-Not written down: 1 to 3 blocks without a kick (a fill), a stretch where only the bass is out, and what thins out at the end of a track.
-The thresholds were set on eight tracks and never checked by ear."""
+    outro      from where layers that normally play leave and do not come back
+Less sure, for what is left between those:
+    breakdown  at least 4 blocks where kick, bass, snare or hats are missing or much quieter, and a drop where they come back
+    buildup    2 or 3 blocks without a kick while the snare gets busier, if another part starts after it, and a drop there
+Not written down: other short gaps in the kick (a fill).
+The thresholds were set on eight tracks; the added marks have not been checked by ear."""
 import base64, json, sys, zlib
 import numpy as np
 
@@ -41,11 +45,14 @@ def blocks(R, grid):
         for b in range(max(0, at(a)), min(n, at(z) + 1)): out[b] += max(0., min(z, edge[b + 1]) - max(a, edge[b])) / bar * v
     for q in R['notes']:
         if q['pitch'] < 48: spread(bass, q['time'], q['time'] + q['held'], P(q['db']))
+    notes = np.zeros(n)
+    for q in R['notes']:
+        if q['pitch'] >= 48: spread(notes, q['time'], q['time'] + q['held'], P(q['db']))
     for v in R['vocals']: spread(voice, v['time'], v['time'] + v['length'], 1.)
     s = R['background']; raw = np.frombuffer(zlib.decompress(base64.b64decode(s['captures'])), np.uint8).reshape(-1, s['bands']); C = np.where(raw == 0, 0, P(s['db_zero'] + s['db_grain'] * raw))
     hz = 440 * 2 ** ((np.arange(s['bands']) + s['lowest_pitch'] - 69) / 12); ix = ((np.arange(len(C)) + .5) * s['step'] - T) // bar
     part = lambda lo, hi: np.array([C[ix == b][:, (hz >= lo) & (hz < hi)].sum(1).mean() if (ix == b).any() else 0 for b in range(n)])
-    return dict(n=n, edge=edge, kicks=np.array([len(b) for b in beats], float), count=count, power=power, bass=bass, voice=voice, mids=part(250, 2500), highs=part(2500, 20000))
+    return dict(n=n, edge=edge, kicks=np.array([len(b) for b in beats], float), count=count, power=power, bass=bass, notes=notes, voice=voice, mids=part(250, 2500), highs=part(2500, 20000))
 
 
 def close(on, gap):
@@ -75,7 +82,14 @@ def measure(B):
     kick = kick & ~((close(drums < -6, 1)) & (k_rel < -1) & (B['kicks'] < usual + .5) & (np.array([k_rel[max(0, b - 1):b + 2].mean() for b in range(n)]) < -2))      # with the drums stripped, weak 'kicks' are bass notes taken for kicks
     kick = kick & ~close(~bass & (drums < -8), 1)                                     # the kick alone, with bass and other drums gone, is no groove either
     full = full & kick
-    return dict(kick=kick, bass=bass, full=full, drums=drums, highs=highs, dense=dense, snare=snare, low=dB(B['bass']) - dB(ref), active=drums / 10 + highs / 10 + dense)
+    # how much is missing against the full groove, in dB over the layers that normally play in this track. 3 dB less is nothing, over 12 dB more is no worse
+    short = {}
+    for name, x in (('kick', B['power']['kick']), ('bass', B['bass']), ('snare or clap', B['power']['snare']), ('hats', B['power']['hat'])):
+        v = dB(x) - np.median(dB(x)[full]) if full.any() else np.zeros(n)
+        if (v[full] > -7).mean() >= .75: short[name] = np.clip(-v - 3, 0, 12)
+    if 'kick' in short: short['kick'][~kick] = 12
+    if 'bass' in short: short['bass'] = np.minimum(short['bass'], np.r_[short['bass'][1:], 12])                # a bass line that rests every other block
+    return dict(short=short, kick=kick, bass=bass, full=full, drums=drums, highs=highs, dense=dense, snare=snare, low=dB(B['bass']) - dB(ref), active=drums / 10 + highs / 10 + dense)
 
 
 def buildup(A, a, b, least=.7):
@@ -86,6 +100,17 @@ def buildup(A, a, b, least=.7):
         w = step * np.sqrt((s - max(a, s - 8)) * (b - s) / (b - max(a, s - 8)))
         if step > least and A[s:b].min() > before and (best is None or w > best[0]): best = (w, s, step)
     return best
+
+
+def thin(short, n):
+    """stretches where layers that normally play are missing: clearly at the core, its edges a little less clearly"""
+    t = sum(short.values()) if short else np.zeros(n); out = []
+    for a, b in runs(close(t >= 7, 1)):
+        while a and (t[a - 1] >= 4.5 or (a > 1 and t[a - 2] >= 4.5 and t[a - 1] >= 1.5)): a -= 1
+        while b < n and (t[b] >= 5 or any(b + k < n and t[b + k] >= 5 and t[b:b + k].min() >= 1.5 for k in (1, 2))): b += 1
+        if out and a <= out[-1][1] + 1: out[-1][1] = max(b, out[-1][1])
+        else: out.append([a, b])
+    return out
 
 
 def sections(R, grid):
@@ -140,10 +165,37 @@ def sections(R, grid):
         elif u: add('buildup', s, d, why='more ' + (' and '.join([w for w, x in (('drums', M['drums']), ('highs', M['highs'])) if x[s:b].mean() - x[max(a, s - 8):s].mean() > 4]) or 'drum hits'))
         drops[d] = 'back after ' + ('the buildup' if later or busier or u else 'the breakdown, without a buildup')
     if whole and first == intro_end and first >= 2 and not any(abs(first - d) < 4 for d in drops) and not any(a == first for a, _ in breaks): drops[first] = 'the full groove starts'
+    # what is left between those: thinner stretches, short buildups into a new part, and the ending. All less sure
+    near = lambda b: next((q for q in (b, b + 1, b - 1) if q % 4 == 0), b)                                # parts usually start 4 blocks apart
+    taken = np.zeros(n + 1, bool); taken[:max(first, 0)] = True
+    for o in out: taken[o['block'] - 1:o['block'] - 1 + o['blocks']] = True
+    weak = {}; T = thin(M['short'], n); end = n
+    while end and B['kicks'][end - 1] == 0 and B['mids'][end - 1] < 1e-4 * np.median(B['mids']): end -= 1            # silence
+    tail = next((a for a, b in T if b >= end - 1 and b - a >= FEWEST and a > last_full - 24 and not taken[a:b].any()), None)
+    if tail is not None: tail = near(tail)
+    for a, b in T:
+        if tail is not None and b > tail: b = tail
+        while a < b and taken[a]: a += 1
+        while b > a and taken[b - 1]: b -= 1
+        if b - a < FEWEST or taken[a:b].any(): continue
+        a, b = (a if a and taken[a - 1] else near(a)), (b if taken[b] else near(b))
+        if b - a < FEWEST or any(abs(a - d) <= 1 for d in drops): continue
+        miss = [k for k, v in M['short'].items() if v[a:b].mean() >= 4]
+        if not miss: continue
+        add('breakdown', a, b, why='thinner, with less ' + ' and '.join(miss), sure=False); taken[a:b] = True
+        if b < n and not taken[b] and b != tail: weak[b] = 'back after a thinner part'
+    layer = lambda b, k: dB(k[b:b + 4].mean())
+    for a, b in gone:
+        if b - a not in (2, 3) or a < 8 or b + 4 > n or taken[max(0, a - 1):b + 1].any() or not solid(b): continue
+        busier = B['count']['snare'][a:b].mean() >= 1.4 * max(1, B['count']['snare'][a - 8:a].mean())
+        new = [k for k, x in (('bass', B['bass']), ('snare or clap', B['power']['snare']), ('hats', B['power']['hat']), ('percussion', B['power']['perc']), ('notes', B['notes'])) if max(layer(a - 4, x), layer(b, x)) > -30 and abs(layer(b, x) - layer(a - 4, x)) >= 6]
+        if busier and new: add('buildup', a, b, why='a short one: the kick is out and the snare gets busier', sure=False); weak[b] = 'a new part starts, with other ' + ' and '.join(new)
+    if tail is not None and tail < n: add('outro', tail, end, why='layers leave and do not come back: ' + ', '.join(k for k, v in M['short'].items() if v[tail:end].mean() >= 4))
+    drops.update({b: w for b, w in weak.items() if not any(abs(b - d) <= 1 for d in drops)})
     for d, why in sorted(drops.items()):
         c = came(d)
         j = dB((B['power']['kick'] + B['bass'])[d:d + 4].mean()) - dB((B['power']['kick'] + B['bass'])[max(0, d - 2):d].mean()) if d else 0.
-        add('drop', d, None, why=why, comes_in=c, sure=bool('after' in why and not any('blocks' in o and o.get('sure') is False and o['block'] + o['blocks'] == d + 1 for o in out) and (j >= 6 or len(c) >= 2)))
+        add('drop', d, None, why=why, comes_in=c, sure=bool(d not in weak and 'after' in why and not any('blocks' in o and o.get('sure') is False and o['block'] + o['blocks'] == d + 1 for o in out) and (j >= 6 or len(c) >= 2)))
     for o in out: o.setdefault('sure', True)
     return sorted(out, key=lambda o: (o['block'], o['what'] != 'drop')), B, M
 
