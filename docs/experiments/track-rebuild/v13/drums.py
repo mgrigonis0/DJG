@@ -92,7 +92,7 @@ def levels(D, hits, y):
     for k in range(1, 6):
         i = np.array([at[t] for t, c in hits if c == k], int)
         if not len(i): continue
-        F = comp(X[i]); F /= np.linalg.norm(F, axis=1, keepdims=True) + 1e-9; lab = split(F, max(4, .08 * len(i))) if k in (4, 5) or (together[i] == 1).mean() > .8 else np.zeros(len(i), int)
+        F = comp(X[i]); F[~F.any(1)] = 1.; F /= np.linalg.norm(F, axis=1, keepdims=True) + 1e-9; lab = split(F, max(4, .08 * len(i))) if k in (4, 5) or (together[i] == 1).mean() > .8 else np.zeros(len(i), int)
         for c in np.unique(lab): kind.append(k); member.append(i[lab == c])
     K = len(kind); on = np.zeros((len(times), K), bool)
     for c, i in enumerate(member): on[i, c] = True
